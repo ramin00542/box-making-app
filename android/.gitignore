@@ -12,4 +12,9 @@ captures/
 # کلید امضای انتشار هرگز داخل مخزن نمی‌آید
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+*password*.txt
+keystore-password*
 keystore.properties

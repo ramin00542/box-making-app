@@ -33,6 +33,17 @@ android {
         !keyAlias.isNullOrBlank() &&
         !keyPassword.isNullOrBlank()
 
+    // در CI امضای ثابت اجباری است: نبود متغیرها یعنی secret حذف یا عوض شده
+    // و ساخت باید قرمز شود، نه اینکه بی‌صدا با کلید تصادفی همان ماشین
+    // امضا شود و نصب روی نسخه قبلی کاربر را خراب کند. بیلد محلی این
+    // متغیر را ندارد و مثل قبل با کلید پیش‌فرض کار می‌کند.
+    if (System.getenv("BOXMAKING_REQUIRE_FIXED_SIGNING") == "true" && !hasFixedKey) {
+        throw GradleException(
+            "امضای ثابت در CI اجباری است ولی متغیرهای ANDROID_KEYSTORE_* کامل نیستند؛ " +
+                "secret کلید امضا را بررسی کن. ساخت متوقف شد تا APK با کلید تصادفی ساخته نشود.",
+        )
+    }
+
     signingConfigs {
         if (hasFixedKey) {
             create("fixed") {
@@ -52,7 +63,7 @@ android {
             }
         }
         release {
-            // امضای انتشار بعداً جدا انجام می‌شود؛ هیچ keystoreای داخل مخزن نیست.
+            // امضای انتشار بعداً جدا انجام می‌شود؛ کلید خام داخل مخزن نیست و فقط نسخه رمز‌شده کلید ثابت در .github هست.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
