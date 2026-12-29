@@ -62,6 +62,9 @@ jobs:
           gradle-version: "8.9"
 
       - name: تست‌های واحد و بررسی کامپایل تست رابط کاربری
+        env:
+          # تست‌ها به کلید امضا نیاز ندارند؛ اجبار امضا فقط برای ساخت APK است.
+          BOXMAKING_REQUIRE_FIXED_SIGNING: "false"
         run: gradle testDebugUnitTest :core:common:test compileDebugAndroidTestKotlin --stacktrace
 
       - name: آماده‌سازی کلید امضای ثابت
