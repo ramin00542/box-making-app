@@ -2,7 +2,8 @@ package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
+import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -81,6 +83,7 @@ fun InvoiceListRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InvoiceListScreen(
     uiState: InvoiceListUiState,
@@ -107,12 +110,17 @@ fun InvoiceListScreen(
         searchPlaceholder = "جستجو با شماره یا مشتری",
         searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
         extra = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SummaryChip(
-                    text = "مانده کل ${uiState.openRemaining.toPersianText()} تومان",
-                    emphasized = true,
-                )
-                SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
+            if (!uiState.isLoading) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SummaryChip(
+                        text = "مانده کل ${uiState.openRemaining.toPersianText()} تومان",
+                        emphasized = true,
+                    )
+                    SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
+                }
             }
             Spacer(modifier = Modifier.height(12.dp))
             // فیلترها پیش‌فرض بسته‌اند تا صفحه اول را پر نکنند.
@@ -139,6 +147,11 @@ fun InvoiceListScreen(
                             WorkshopDropdown(
                                 label = "وضعیت",
                                 selectedText = statusFilter?.label ?: "همه وضعیت‌ها",
+                                selectedIndex = if (statusFilter == null) {
+                                    0
+                                } else {
+                                    InvoiceStatus.entries.indexOf(statusFilter) + 1
+                                },
                                 options = listOf("همه وضعیت‌ها") +
                                     InvoiceStatus.entries.map { it.label },
                                 onSelectIndex = { index ->
@@ -156,6 +169,11 @@ fun InvoiceListScreen(
                             WorkshopDropdown(
                                 label = "نوع سند",
                                 selectedText = typeFilter?.label ?: "فاکتور و پیش‌فاکتور",
+                                selectedIndex = if (typeFilter == null) {
+                                    0
+                                } else {
+                                    InvoiceType.entries.indexOf(typeFilter) + 1
+                                },
                                 options = listOf("فاکتور و پیش‌فاکتور") +
                                     InvoiceType.entries.map { it.label },
                                 onSelectIndex = { index ->
@@ -197,8 +215,10 @@ fun InvoiceListScreen(
                     } else {
                         "هنوز فاکتوری صادر نشده"
                     },
-                    message = if (searchQuery.isNotBlank()) {
-                        "شماره، مشتری یا شرح دیگری را امتحان کن."
+                    message = if (searchQuery.isNotBlank() ||
+                        statusFilter != null || typeFilter != null
+                    ) {
+                        "شماره، مشتری یا شرح دیگری را امتحان کن، یا فیلترها را بردار."
                     } else {
                         "با دکمه «فاکتور تازه» اولین سند را صادر کن."
                     },
@@ -238,13 +258,10 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
         )
         Text(
-            text = "${ir.ramin00542.boxmaking.core.designsystem.component
-                .formatPersianDate(invoice.issuedAt)} · " +
+            text = "${formatPersianDate(invoice.issuedAt)} · " +
                 "${item.itemCount.toPersianText()} ردیف" +
                 (invoice.dueAt?.let {
-                    " · سررسید " +
-                        ir.ramin00542.boxmaking.core.designsystem.component
-                            .formatPersianDate(it)
+                    " · سررسید " + formatPersianDate(it)
                 } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
             color = WorkshopColors.Muted,
@@ -259,6 +276,7 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             Text(
                 text = "جمع کل ${invoice.total.toPersianText()} تومان",
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
             )
             when {
                 invoice.remaining > 0 &&

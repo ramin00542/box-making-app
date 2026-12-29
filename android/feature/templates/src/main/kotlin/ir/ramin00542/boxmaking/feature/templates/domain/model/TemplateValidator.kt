@@ -24,7 +24,9 @@ object TemplateValidator {
         }
 
         fun positive(field: String, label: String, value: Double?) {
-            if (value != null && value <= 0.0) errors[field] = "$label باید بزرگ‌تر از صفر باشد."
+            if (value != null && (!value.isFinite() || value <= 0.0)) {
+                errors[field] = "$label باید عددی بزرگ‌تر از صفر باشد."
+            }
         }
         positive("lengthMm", "طول", template.lengthMm)
         positive("widthMm", "عرض", template.widthMm)
@@ -33,8 +35,8 @@ object TemplateValidator {
         positive("sheetHeightMm", "طول ورق", template.sheetHeightMm)
         positive("thicknessMm", "ضخامت", template.thicknessMm)
 
-        if (template.perSheet != null && template.perSheet < 0) {
-            errors["perSheet"] = "تعداد در هر ورق نمی‌تواند منفی باشد."
+        if (template.perSheet != null && template.perSheet <= 0) {
+            errors["perSheet"] = "تعداد در هر ورق باید بزرگ‌تر از صفر باشد."
         }
         if (template.madeCost != null && template.madeCost < 0) {
             errors["madeCost"] = "هزینه ساخت نمی‌تواند منفی باشد."

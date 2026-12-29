@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.customers.presentation.edit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +14,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
+import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -52,16 +59,57 @@ fun CustomerEditScreen(
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
+    val requestBack: () -> Unit = {
+        when {
+            uiState.isSaving -> Unit
+            uiState.isDirty && !uiState.isSaved -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(
+        enabled = uiState.isSaving || (uiState.isDirty && !uiState.isSaved),
+    ) { requestBack() }
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = "تغییرات ذخیره نشده",
+            message = "اگر خارج شوی، تغییرهای این فرم از بین می‌رود.",
+            confirmText = "خارج شو",
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = if (uiState.isNew) "مشتری تازه" else "ویرایش مشتری",
             subtitle = "نام، برند و راه‌های تماس",
-            onBack = onBack,
+            onBack = requestBack,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
+            }
+            return@Column
+        }
+        if (uiState.notFound) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = "این مشتری پیدا نشد؛ شاید حذف شده باشد.",
+                    color = WorkshopColors.Muted,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                GhostPillButton(text = "برگشت", onClick = onBack)
             }
             return@Column
         }
@@ -72,6 +120,9 @@ fun CustomerEditScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            uiState.fieldErrors["form"]?.let { formError ->
+                Text(text = formError, color = WorkshopColors.Danger)
+            }
             FormSection(title = "مشخصات مشتری") {
                 WorkshopTextField(
                     label = "نام مشتری *",
@@ -107,6 +158,8 @@ fun CustomerEditScreen(
                     label = "نشانی",
                     value = uiState.address,
                     placeholder = "شهر، خیابان، پلاک…",
+                    singleLine = false,
+                    minLines = 2,
                     onValueChange = { value -> onUpdate { it.copy(address = value) } },
                 )
                 WorkshopTextField(
@@ -120,10 +173,18 @@ fun CustomerEditScreen(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
+        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
+            Text(
+                text = firstError,
+                color = WorkshopColors.Danger,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         PrimaryPillButton(
             text = if (uiState.isSaving) "در حال ذخیره…" else "ذخیره مشتری",
             onClick = onSave,
-            enabled = !uiState.isSaving,
+            enabled = !uiState.isSaving && !uiState.notFound,
             icon = Icons.Filled.Check,
             modifier = Modifier
                 .fillMaxWidth()

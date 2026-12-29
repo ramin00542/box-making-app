@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -243,16 +246,17 @@ private fun TemplateCard(
 
 @Composable
 private fun SmallIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     description: String,
     tint: Color,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(WorkshopColors.Surface2)
+            .semantics { role = Role.Button }
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -287,7 +291,7 @@ private fun DieSketch(modifier: Modifier = Modifier) {
         )
         val curve = Path().apply {
             moveTo(left, top + (bottom - top) * 0.28f)
-            quadraticBezierTo(
+            quadraticTo(
                 size.width / 2f,
                 top + (bottom - top) * 0.05f,
                 right,

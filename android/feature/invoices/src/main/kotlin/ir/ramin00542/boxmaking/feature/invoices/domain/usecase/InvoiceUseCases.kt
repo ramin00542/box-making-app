@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices.domain.usecase
 
+import android.database.sqlite.SQLiteConstraintException
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
@@ -66,7 +67,7 @@ class SaveInvoiceUseCase @Inject constructor(
         statusChoice: InvoiceStatus,
     ): SaveInvoiceResult {
         val cleaned = invoice.copy(
-            number = invoice.number.trim(),
+            number = invoice.number.trim().uppercase(),
             customerName = invoice.customerName?.trim()?.ifBlank { null },
             notes = invoice.notes?.trim()?.ifBlank { null },
             items = invoice.items.map {
@@ -88,7 +89,20 @@ class SaveInvoiceUseCase @Inject constructor(
             total = totals.total,
             status = deriveStatus(statusChoice, totals.total, cleaned.paidAmount),
         )
-        return SaveInvoiceResult.Success(repository.saveInvoice(ready))
+        val saved = try {
+            repository.saveInvoice(ready)
+        } catch (e: SQLiteConstraintException) {
+            return SaveInvoiceResult.Invalid(
+                mapOf("number" to "این شماره قبلاً برای سند دیگری ثبت شده است."),
+            )
+        }
+        return if (saved == null) {
+            SaveInvoiceResult.Invalid(
+                mapOf("form" to "این سند حذف شده و ذخیره انجام نشد."),
+            )
+        } else {
+            SaveInvoiceResult.Success(saved)
+        }
     }
 }
 
@@ -112,21 +126,31 @@ class RecordPaymentUseCase @Inject constructor(
         if (error != null || amount == null) {
             return RecordPaymentResult.Invalid(error ?: "مبلغ پرداخت معتبر نیست.")
         }
-        repository.recordPayment(invoice.id, amount)
-        return RecordPaymentResult.Success
+        if (invoice.status == InvoiceStatus.DRAFT ||
+            invoice.status == InvoiceStatus.CANCELLED
+        ) {
+            return RecordPaymentResult.Invalid(
+                "برای سند پیش‌نویس یا لغوشده پرداخت ثبت نمی‌شود.",
+            )
+        }
+        return if (repository.recordPayment(invoice.id, amount)) {
+            RecordPaymentResult.Success
+        } else {
+            RecordPaymentResult.Invalid("سند پیدا نشد و پرداخت ثبت نشد.")
+        }
     }
 }
 
 class MarkInvoicePaidUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
-    suspend operator fun invoke(id: Long) = repository.markPaid(id)
+    suspend operator fun invoke(id: Long): Boolean = repository.markPaid(id)
 }
 
 class SetInvoiceStatusUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
-    suspend operator fun invoke(id: Long, choice: InvoiceStatus) =
+    suspend operator fun invoke(id: Long, choice: InvoiceStatus): Boolean =
         repository.setStatus(id, choice)
 }
 

@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.edit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,17 +15,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
+import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
@@ -62,11 +70,35 @@ fun TemplateEditScreen(
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
+    val requestBack: () -> Unit = {
+        when {
+            uiState.isSaving -> Unit
+            uiState.isDirty && !uiState.isSaved -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(
+        enabled = uiState.isSaving || (uiState.isDirty && !uiState.isSaved),
+    ) { requestBack() }
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = "تغییرات ذخیره نشده",
+            message = "اگر خارج شوی، تغییرهای این فرم از بین می‌رود.",
+            confirmText = "خارج شو",
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = if (uiState.isNew) "قالب برش تازه" else "ویرایش قالب",
             subtitle = "مشخصات، ابعاد و محل نگهداری قالب",
-            onBack = onBack,
+            onBack = requestBack,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
 
@@ -80,6 +112,23 @@ fun TemplateEditScreen(
             return@Column
         }
 
+        if (uiState.notFound) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = "این قالب پیدا نشد؛ شاید حذف شده باشد.",
+                    color = WorkshopColors.Muted,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                GhostPillButton(text = "برگشت", onClick = onBack)
+            }
+            return@Column
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -87,12 +136,17 @@ fun TemplateEditScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            uiState.fieldErrors["form"]?.let { formError ->
+                Text(text = formError, color = WorkshopColors.Danger)
+            }
             FormSection(title = "مشخصات اصلی") {
                 WorkshopTextField(
                     label = "کد قالب *",
                     value = uiState.code,
                     error = uiState.fieldErrors["code"],
                     helper = "مثل D-1024؛ یکتا باشد",
+                    capitalization = KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false,
                     onValueChange = { value -> onUpdate { it.copy(code = value) } },
                 )
                 WorkshopTextField(
@@ -105,7 +159,18 @@ fun TemplateEditScreen(
                 val selectedCustomer = customerOptions.firstOrNull { it.id == uiState.customerId }
                 WorkshopDropdown(
                     label = "مشتری ثبت‌شده",
-                    selectedText = selectedCustomer?.label ?: "بدون مشتری ثبت‌شده",
+                    selectedText = selectedCustomer?.label
+                        ?: if (uiState.customerId != null) {
+                            "مشتری انتخاب‌شده…"
+                        } else {
+                            "بدون مشتری ثبت‌شده"
+                        },
+                    selectedIndex = if (uiState.customerId == null) {
+                        0
+                    } else {
+                        customerOptions.indexOfFirst { it.id == uiState.customerId }
+                            .takeIf { it >= 0 }?.plus(1)
+                    },
                     options = listOf("بدون مشتری ثبت‌شده") +
                         customerOptions.map { it.label },
                     helper = "اگر مشتری در فهرست نیست، اول از بخش مشتری‌ها ثبتش کن",
@@ -117,7 +182,12 @@ fun TemplateEditScreen(
                 WorkshopTextField(
                     label = "مشتری یا برند (متن آزاد)",
                     value = uiState.customerName,
-                    helper = "فقط وقتی مشتری ثبت‌شده انتخاب نشده",
+                    enabled = uiState.customerId == null,
+                    helper = if (uiState.customerId == null) {
+                        "فقط وقتی مشتری ثبت‌شده انتخاب نشده"
+                    } else {
+                        "مشتری ثبت‌شده انتخاب شده؛ متن آزاد استفاده نمی‌شود"
+                    },
                     onValueChange = { value -> onUpdate { it.copy(customerName = value) } },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,6 +195,8 @@ fun TemplateEditScreen(
                         WorkshopDropdown(
                             label = "نوع جعبه",
                             selectedText = uiState.boxType,
+                            selectedIndex = BOX_TYPES.indexOf(uiState.boxType)
+                                .takeIf { it >= 0 },
                             options = BOX_TYPES,
                             error = uiState.fieldErrors["boxType"],
                             onSelectIndex = { index ->
@@ -136,6 +208,7 @@ fun TemplateEditScreen(
                         WorkshopDropdown(
                             label = "وضعیت",
                             selectedText = uiState.status.label,
+                            selectedIndex = TemplateStatus.entries.indexOf(uiState.status),
                             options = TemplateStatus.entries.map { it.label },
                             onSelectIndex = { index ->
                                 onUpdate {
@@ -306,10 +379,18 @@ fun TemplateEditScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
+        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
+        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
+            Text(
+                text = firstError,
+                color = WorkshopColors.Danger,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         PrimaryPillButton(
             text = if (uiState.isSaving) "در حال ذخیره…" else "ذخیره قالب",
             onClick = onSave,
-            enabled = !uiState.isSaving,
+            enabled = !uiState.isSaving && !uiState.notFound,
             icon = Icons.Filled.Check,
             modifier = Modifier
                 .fillMaxWidth()

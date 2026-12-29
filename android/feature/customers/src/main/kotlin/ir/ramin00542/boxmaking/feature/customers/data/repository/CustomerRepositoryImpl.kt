@@ -1,6 +1,9 @@
 package ir.ramin00542.boxmaking.feature.customers.data.repository
 
-import ir.ramin00542.boxmaking.core.common.normalizePhone
+import ir.ramin00542.boxmaking.core.common.escapeLikePattern
+import ir.ramin00542.boxmaking.core.common.searchDigits
+import androidx.room.withTransaction
+import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
@@ -18,16 +21,16 @@ import kotlinx.coroutines.flow.map
 
 /** پیاده‌سازی محلی Repository مشتری با Room؛ آفلاین و روی گوشی. */
 class CustomerRepositoryImpl @Inject constructor(
+    private val database: BoxMakingDatabase,
     private val customerDao: CustomerDao,
     private val templateDao: CuttingTemplateDao,
     private val invoiceDao: InvoiceDao,
 ) : CustomerRepository {
 
     override fun observeCustomers(query: String): Flow<List<CustomerListItem>> {
-        val digits = normalizePhone(query)
-            .takeIf { it.count { ch -> ch.isDigit() } >= 3 }
-            .orEmpty()
-        return customerDao.observeAll(query, digits).map { rows ->
+        val digits = searchDigits(query).takeIf { it.length >= 3 }.orEmpty()
+        return customerDao.observeAll(escapeLikePattern(query), escapeLikePattern(digits))
+            .map { rows ->
             rows.map {
                 CustomerListItem(
                     customer = it.customer.toDomain(),
@@ -58,7 +61,7 @@ class CustomerRepositoryImpl @Inject constructor(
             )
         }
 
-    override suspend fun saveCustomer(customer: Customer): Customer {
+    override suspend fun saveCustomer(customer: Customer): Customer? {
         val now = System.currentTimeMillis()
         return if (customer.id == 0L) {
             val toInsert = customer.copy(createdAt = now, updatedAt = now)
@@ -66,15 +69,18 @@ class CustomerRepositoryImpl @Inject constructor(
             toInsert.copy(id = id)
         } else {
             val toUpdate = customer.copy(updatedAt = now)
-            customerDao.update(toUpdate.toEntity())
-            toUpdate
+            if (customerDao.update(toUpdate.toEntity()) == 0) null else toUpdate
         }
     }
 
     override suspend fun deleteCustomer(customer: Customer) {
         // قالب‌ها می‌مانند و اتصالشان جدا می‌شود؛ فاکتورها با کلید خارجی
         // SET NULL خودکار جدا می‌شوند و سندها سالم می‌مانند.
-        templateDao.detachCustomer(customer.id)
-        customerDao.delete(customer.toEntity())
+        // جدا کردن قالب‌ها و حذف مشتری یک تراکنش است تا مرگ پروسه بین
+        // آن‌ها اتصال‌ها را بی‌برگشت از بین نبرد.
+        database.withTransaction {
+            templateDao.detachCustomer(customer.id)
+            customerDao.delete(customer.toEntity())
+        }
     }
 }

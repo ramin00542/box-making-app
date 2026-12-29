@@ -75,11 +75,11 @@ fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
     )
 
 fun InvoiceListRow.toDomain(): InvoiceListItem = InvoiceListItem(
-    invoice = invoice.toDomain(customerLabel = customer?.brand ?: customer?.name),
+    invoice = invoice.toDomain(customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name),
     itemCount = itemCount,
 )
 
 fun InvoiceWithItems.toDomain(): Invoice = invoice.toDomain(
-    customerLabel = customer?.brand ?: customer?.name,
+    customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name,
     items = items.sortedBy { it.sortOrder }.map { it.toDomain() },
 )

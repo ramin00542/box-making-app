@@ -29,18 +29,20 @@ interface InvoiceRepository {
     /** شماره پیشنهادی بعدی از ۱۰۰۱. */
     suspend fun suggestNextNumber(): String
 
-    suspend fun saveInvoice(invoice: Invoice): Invoice
+    /** null یعنی رکورد هنگام ویرایش حذف شده بود و چیزی ذخیره نشد. */
+    suspend fun saveInvoice(invoice: Invoice): Invoice?
 
     suspend fun deleteInvoice(invoice: Invoice)
 
     /** ثبت پرداخت؛ مانده و وضعیت دوباره از مبلغ‌ها حساب می‌شود. */
-    suspend fun recordPayment(id: Long, amount: Long)
+    /** false یعنی سند پیدا نشد یا وضعیتش اجازه پرداخت نمی‌دهد. */
+    suspend fun recordPayment(id: Long, amount: Long): Boolean
 
     /** تسویه کامل فاکتور. */
-    suspend fun markPaid(id: Long)
+    suspend fun markPaid(id: Long): Boolean
 
     /** تغییر وضعیت دستی: صدور، لغو یا برگرداندن از لغو. */
-    suspend fun setStatus(id: Long, choice: InvoiceStatus)
+    suspend fun setStatus(id: Long, choice: InvoiceStatus): Boolean
 
     fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>>
 

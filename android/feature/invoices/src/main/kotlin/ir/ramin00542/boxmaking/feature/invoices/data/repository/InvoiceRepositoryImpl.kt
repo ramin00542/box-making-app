@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.feature.invoices.data.repository
 
-import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.core.common.escapeLikePattern
+import ir.ramin00542.boxmaking.core.common.searchDigits
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
@@ -32,12 +33,10 @@ class InvoiceRepositoryImpl @Inject constructor(
         status: InvoiceStatus?,
         type: InvoiceType?,
     ): Flow<List<InvoiceListItem>> {
-        val digits = normalizeNumberText(query)
-            .takeIf { it.any { ch -> ch.isDigit() } }
-            .orEmpty()
+        val digits = searchDigits(query)
         return invoiceDao.observeAll(
-            query = query,
-            digits = digits,
+            query = escapeLikePattern(query),
+            digits = escapeLikePattern(digits),
             status = status?.value.orEmpty(),
             type = type?.value.orEmpty(),
         ).map { rows -> rows.map { it.toDomain() } }
@@ -58,12 +57,36 @@ class InvoiceRepositoryImpl @Inject constructor(
     override suspend fun suggestNextNumber(): String =
         nextInvoiceNumber(invoiceDao.allNumbers())
 
-    override suspend fun saveInvoice(invoice: Invoice): Invoice {
+    override suspend fun saveInvoice(invoice: Invoice): Invoice? {
+        // مشتری یا قالب حذف‌شده نباید ذخیره را با نقض کلید خارجی بخواباند:
+        // اتصال ناموجود جدا می‌شود و نام مشتری روی سند snapshot می‌ماند تا
+        // بعد از حذف مشتری، سند مالی بی‌نام نشود.
+        val customer = invoice.customerId?.let { customerDao.getById(it) }
+        val resolvedItems = invoice.items.map { item ->
+            val templateId = item.templateId
+            if (templateId != null && templateDao.getById(templateId) == null) {
+                item.copy(templateId = null, templateCode = null)
+            } else {
+                item
+            }
+        }
+        val resolved = invoice.copy(
+            customerId = customer?.id,
+            customerName = if (customer != null) {
+                listOfNotNull(
+                    customer.name,
+                    customer.brand?.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+            } else {
+                invoice.customerName
+            },
+            items = resolvedItems,
+        )
         val now = System.currentTimeMillis()
-        val toSave = if (invoice.id == 0L) {
-            invoice.copy(createdAt = now, updatedAt = now)
+        val toSave = if (resolved.id == 0L) {
+            resolved.copy(createdAt = now, updatedAt = now)
         } else {
-            invoice.copy(updatedAt = now)
+            resolved.copy(updatedAt = now)
         }
         val id = invoiceDao.saveWithItems(
             invoice = toSave.toEntity(),
@@ -71,17 +94,24 @@ class InvoiceRepositoryImpl @Inject constructor(
                 item.toEntity(invoiceId = toSave.id, sortOrder = index)
             },
         )
-        return toSave.copy(id = id)
+        return if (id < 0) null else toSave.copy(id = id)
     }
 
     override suspend fun deleteInvoice(invoice: Invoice) {
         invoiceDao.delete(invoice.toEntity())
     }
 
-    override suspend fun recordPayment(id: Long, amount: Long) {
-        val entity = invoiceDao.getById(id) ?: return
+    override suspend fun recordPayment(id: Long, amount: Long): Boolean {
+        if (amount <= 0) return false
+        val entity = invoiceDao.getById(id) ?: return false
+        // سند پیش‌نویس یا لغوشده با پرداخت زنده نمی‌شود.
+        if (entity.status == InvoiceStatus.DRAFT.value ||
+            entity.status == InvoiceStatus.CANCELLED.value
+        ) {
+            return false
+        }
         val paidAmount = minOf(entity.total, entity.paidAmount + amount)
-        invoiceDao.update(
+        return invoiceDao.update(
             entity.copy(
                 paidAmount = paidAmount,
                 status = deriveStatus(
@@ -91,12 +121,17 @@ class InvoiceRepositoryImpl @Inject constructor(
                 ).value,
                 updatedAt = System.currentTimeMillis(),
             ),
-        )
+        ) > 0
     }
 
-    override suspend fun markPaid(id: Long) {
-        val entity = invoiceDao.getById(id) ?: return
-        invoiceDao.update(
+    override suspend fun markPaid(id: Long): Boolean {
+        val entity = invoiceDao.getById(id) ?: return false
+        if (entity.status == InvoiceStatus.DRAFT.value ||
+            entity.status == InvoiceStatus.CANCELLED.value
+        ) {
+            return false
+        }
+        return invoiceDao.update(
             entity.copy(
                 paidAmount = entity.total,
                 status = deriveStatus(
@@ -106,17 +141,17 @@ class InvoiceRepositoryImpl @Inject constructor(
                 ).value,
                 updatedAt = System.currentTimeMillis(),
             ),
-        )
+        ) > 0
     }
 
-    override suspend fun setStatus(id: Long, choice: InvoiceStatus) {
-        val entity = invoiceDao.getById(id) ?: return
-        invoiceDao.update(
+    override suspend fun setStatus(id: Long, choice: InvoiceStatus): Boolean {
+        val entity = invoiceDao.getById(id) ?: return false
+        return invoiceDao.update(
             entity.copy(
                 status = deriveStatus(choice, entity.total, entity.paidAmount).value,
                 updatedAt = System.currentTimeMillis(),
             ),
-        )
+        ) > 0
     }
 
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =

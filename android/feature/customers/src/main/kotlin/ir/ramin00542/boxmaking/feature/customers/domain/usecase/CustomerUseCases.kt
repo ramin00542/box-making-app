@@ -55,7 +55,14 @@ class SaveCustomerUseCase @Inject constructor(
         val cleaned = CustomerValidator.cleaned(customer)
         val errors = CustomerValidator.validate(cleaned)
         if (errors.isNotEmpty()) return SaveCustomerResult.Invalid(errors)
-        return SaveCustomerResult.Success(repository.saveCustomer(cleaned))
+        val saved = repository.saveCustomer(cleaned)
+        return if (saved == null) {
+            SaveCustomerResult.Invalid(
+                mapOf("form" to "این مشتری حذف شده و ذخیره انجام نشد."),
+            )
+        } else {
+            SaveCustomerResult.Success(saved)
+        }
     }
 }
 

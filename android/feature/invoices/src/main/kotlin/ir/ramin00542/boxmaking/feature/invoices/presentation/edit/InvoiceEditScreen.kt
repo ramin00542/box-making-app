@@ -2,6 +2,7 @@ package ir.ramin00542.boxmaking.feature.invoices.presentation.edit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,9 +37,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.formatJalaliDateInput
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
@@ -83,15 +90,39 @@ fun InvoiceEditScreen(
     onAddRow: () -> Unit,
     onRemoveRow: (Int) -> Unit,
     onUpdateRow: (Int, (InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
-    onPickTemplate: (Int, InvoiceTemplateOption?) -> Unit,
+    onPickTemplate: (Int, InvoiceTemplateOption?, String?) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
+    val requestBack: () -> Unit = {
+        when {
+            uiState.isSaving -> Unit
+            uiState.isDirty && !uiState.isSaved -> showDiscardConfirm = true
+            else -> onBack()
+        }
+    }
+    BackHandler(
+        enabled = uiState.isSaving || (uiState.isDirty && !uiState.isSaved),
+    ) { requestBack() }
+    if (showDiscardConfirm) {
+        ConfirmDialog(
+            title = "تغییرات ذخیره نشده",
+            message = "اگر خارج شوی، تغییرهای این فرم از بین می‌رود.",
+            confirmText = "خارج شو",
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = if (uiState.isNew) "فاکتور تازه" else "ویرایش فاکتور",
             subtitle = "سند، ردیف‌ها و مبلغ‌ها",
-            onBack = onBack,
+            onBack = requestBack,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         if (uiState.isLoading) {
@@ -101,6 +132,23 @@ fun InvoiceEditScreen(
             return@Column
         }
 
+        if (uiState.notFound) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = "این سند پیدا نشد؛ شاید حذف شده باشد.",
+                    color = WorkshopColors.Muted,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                GhostPillButton(text = "برگشت", onClick = onBack)
+            }
+            return@Column
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -108,6 +156,9 @@ fun InvoiceEditScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            uiState.fieldErrors["form"]?.let { formError ->
+                Text(text = formError, color = WorkshopColors.Danger)
+            }
             FormSection(title = "مشخصات سند") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -126,6 +177,7 @@ fun InvoiceEditScreen(
                         WorkshopDropdown(
                             label = "نوع سند",
                             selectedText = uiState.type.label,
+                            selectedIndex = InvoiceType.entries.indexOf(uiState.type),
                             options = InvoiceType.entries.map { it.label },
                             onSelectIndex = { index ->
                                 onUpdate { it.copy(type = InvoiceType.entries[index]) }
@@ -137,7 +189,18 @@ fun InvoiceEditScreen(
                     customerOptions.firstOrNull { it.id == uiState.customerId }
                 WorkshopDropdown(
                     label = "مشتری ثبت‌شده",
-                    selectedText = selectedCustomer?.label ?: "بدون مشتری ثبت‌شده",
+                    selectedText = selectedCustomer?.label
+                        ?: if (uiState.customerId != null) {
+                            "مشتری انتخاب‌شده…"
+                        } else {
+                            "بدون مشتری ثبت‌شده"
+                        },
+                    selectedIndex = if (uiState.customerId == null) {
+                        0
+                    } else {
+                        customerOptions.indexOfFirst { it.id == uiState.customerId }
+                            .takeIf { it >= 0 }?.plus(1)
+                    },
                     options = listOf("بدون مشتری ثبت‌شده") +
                         customerOptions.map { it.label },
                     helper = "اگر مشتری در فهرست نیست، اول از بخش مشتری‌ها ثبتش کن",
@@ -149,7 +212,12 @@ fun InvoiceEditScreen(
                 WorkshopTextField(
                     label = "مشتری (متن آزاد)",
                     value = uiState.customerName,
-                    helper = "فقط وقتی مشتری ثبت‌شده انتخاب نشده",
+                    enabled = uiState.customerId == null,
+                    helper = if (uiState.customerId == null) {
+                        "فقط وقتی مشتری ثبت‌شده انتخاب نشده"
+                    } else {
+                        "مشتری ثبت‌شده انتخاب شده؛ متن آزاد استفاده نمی‌شود"
+                    },
                     placeholder = "نام مشتری…",
                     onValueChange = { value ->
                         onUpdate { it.copy(customerName = value) }
@@ -164,7 +232,7 @@ fun InvoiceEditScreen(
                             helper = "شمسی، مثل ۱۴۰۵/۰۹/۰۸",
                             keyboardType = KeyboardType.Number,
                             onValueChange = { value ->
-                                onUpdate { it.copy(issuedAtText = value) }
+                                onUpdate { it.copy(issuedAtText = formatJalaliDateInput(value)) }
                             },
                         )
                     }
@@ -176,7 +244,7 @@ fun InvoiceEditScreen(
                             helper = "شمسی و اختیاری",
                             keyboardType = KeyboardType.Number,
                             onValueChange = { value ->
-                                onUpdate { it.copy(dueAtText = value) }
+                                onUpdate { it.copy(dueAtText = formatJalaliDateInput(value)) }
                             },
                         )
                     }
@@ -184,6 +252,8 @@ fun InvoiceEditScreen(
                 WorkshopDropdown(
                     label = "وضعیت",
                     selectedText = uiState.statusChoice.label,
+                    selectedIndex = InvoiceStatus.choices.indexOf(uiState.statusChoice)
+                        .takeIf { it >= 0 },
                     options = InvoiceStatus.choices.map { it.label },
                     helper = "پرداخت‌شده و مانده‌دار از مبلغ پرداخت خودکار حساب می‌شود",
                     onSelectIndex = { index ->
@@ -197,6 +267,7 @@ fun InvoiceEditScreen(
                     Text(text = error, color = WorkshopColors.Danger)
                 }
                 uiState.rows.forEachIndexed { index, row ->
+                    key(row.rowId) {
                     InvoiceRowEditor(
                         index = index,
                         row = row,
@@ -204,9 +275,12 @@ fun InvoiceEditScreen(
                         error = uiState.fieldErrors["item-$index"],
                         canRemove = uiState.rows.size > 1,
                         onUpdateRow = { transform -> onUpdateRow(index, transform) },
-                        onPickTemplate = { template -> onPickTemplate(index, template) },
+                        onPickTemplate = { template, previous ->
+                            onPickTemplate(index, template, previous)
+                        },
                         onRemove = { onRemoveRow(index) },
                     )
+                    }
                 }
                 GhostPillButton(
                     text = "افزودن ردیف",
@@ -267,10 +341,18 @@ fun InvoiceEditScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
+        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
+        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
+            Text(
+                text = firstError,
+                color = WorkshopColors.Danger,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         PrimaryPillButton(
             text = if (uiState.isSaving) "در حال ذخیره…" else "ذخیره فاکتور",
             onClick = onSave,
-            enabled = !uiState.isSaving,
+            enabled = !uiState.isSaving && !uiState.notFound,
             icon = Icons.Filled.Check,
             modifier = Modifier
                 .fillMaxWidth()
@@ -288,7 +370,7 @@ private fun InvoiceRowEditor(
     error: String?,
     canRemove: Boolean,
     onUpdateRow: ((InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
-    onPickTemplate: (InvoiceTemplateOption?) -> Unit,
+    onPickTemplate: (InvoiceTemplateOption?, String?) -> Unit,
     onRemove: () -> Unit,
 ) {
     val quantity = try {
@@ -301,7 +383,28 @@ private fun InvoiceRowEditor(
     } catch (e: NumberFormatException) {
         0
     }
-    val lineTotal = if (quantity > 0 && price >= 0) quantity * price else 0
+    val lineTotal = if (quantity > 0 && price >= 0) {
+        try {
+            Math.multiplyExact(quantity, price)
+        } catch (e: ArithmeticException) {
+            Long.MAX_VALUE
+        }
+    } else {
+        0
+    }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    if (showDeleteConfirm) {
+        ConfirmDialog(
+            title = "حذف ردیف ${index + 1}",
+            message = "این ردیف از سند حذف شود؟",
+            confirmText = "حذف کن",
+            onConfirm = {
+                showDeleteConfirm = false
+                onRemove()
+            },
+            onDismiss = { showDeleteConfirm = false },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -319,12 +422,24 @@ private fun InvoiceRowEditor(
         val selectedTemplate = templateOptions.firstOrNull { it.id == row.templateId }
         WorkshopDropdown(
             label = "قالب برش (اختیاری)",
-            selectedText = selectedTemplate?.label ?: "بدون قالب — شرح دستی",
+            selectedText = selectedTemplate?.label
+                ?: if (row.templateId != null) {
+                    "قالب انتخاب‌شده…"
+                } else {
+                    "بدون قالب — شرح دستی"
+                },
+            selectedIndex = if (row.templateId == null) {
+                0
+            } else {
+                templateOptions.indexOfFirst { it.id == row.templateId }
+                    .takeIf { it >= 0 }?.plus(1)
+            },
             options = listOf("بدون قالب — شرح دستی") +
                 templateOptions.map { it.label },
             onSelectIndex = { selected ->
                 onPickTemplate(
                     if (selected == 0) null else templateOptions[selected - 1],
+                    selectedTemplate?.description,
                 )
             },
         )
@@ -379,7 +494,7 @@ private fun InvoiceRowEditor(
                 Spacer(modifier = Modifier.padding(horizontal = 5.dp))
                 GhostPillButton(
                     text = "حذف ردیف",
-                    onClick = onRemove,
+                    onClick = { showDeleteConfirm = true },
                     icon = Icons.Filled.Delete,
                 )
             }

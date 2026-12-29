@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,10 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -118,9 +123,18 @@ private fun BoxMakingApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val selectedTab = TAB_ROUTES.indexOf(currentRoute)
+    // در صفحه جزئیات و فرم ناوبری محو می‌شود؛ نشان روی آخرین تب می‌ماند
+    // تا حین محوشدن به سمت تب اول نلغزد.
+    var lastSelectedTab by remember { mutableIntStateOf(0) }
+    if (selectedTab >= 0) lastSelectedTab = selectedTab
+
+    // دوبار کلیک سریع روی کارت یا دکمه، مقصد را دوبار روی پشته نمی‌گذارد.
+    fun navigateSingle(route: String) {
+        navController.navigate(route) { launchSingleTop = true }
+    }
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = Color.Transparent,
         bottomBar = {
             AnimatedVisibility(
                 visible = selectedTab >= 0,
@@ -144,7 +158,7 @@ private fun BoxMakingApp() {
                             BottomNavItem("مشتری‌ها", Icons.Filled.Person),
                             BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
                         ),
-                        selectedIndex = selectedTab.coerceAtLeast(0),
+                        selectedIndex = lastSelectedTab,
                         onSelect = { index ->
                             navController.navigate(TAB_ROUTES[index]) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -162,7 +176,11 @@ private fun BoxMakingApp() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                // با بازشدن صفحه‌کلید، فرم و دکمه ذخیره بالای آن می‌مانند.
+                // در صفحه‌های فهرست padding اسکفولد ارتفاع ناوبری را دارد و
+                // imePadding فضای اضافه می‌ساخت، پس فقط در فرم و جزئیات است.
+                .then(if (selectedTab < 0) Modifier.imePadding() else Modifier),
         ) {
             NavHost(
                 navController = navController,
@@ -198,9 +216,9 @@ private fun BoxMakingApp() {
             ) {
                 composable(Routes.TEMPLATES) {
                     TemplateListRoute(
-                        onAddTemplate = { navController.navigate(Routes.TEMPLATE_NEW) },
+                        onAddTemplate = { navigateSingle(Routes.TEMPLATE_NEW) },
                         onEditTemplate = { id ->
-                            navController.navigate(Routes.templateEdit(id))
+                            navigateSingle(Routes.templateEdit(id))
                         },
                     )
                 }
@@ -220,9 +238,9 @@ private fun BoxMakingApp() {
 
                 composable(Routes.CUSTOMERS) {
                     CustomerListRoute(
-                        onAddCustomer = { navController.navigate(Routes.CUSTOMER_NEW) },
+                        onAddCustomer = { navigateSingle(Routes.CUSTOMER_NEW) },
                         onOpenCustomer = { id ->
-                            navController.navigate(Routes.customerDetail(id))
+                            navigateSingle(Routes.customerDetail(id))
                         },
                     )
                 }
@@ -240,16 +258,16 @@ private fun BoxMakingApp() {
                     CustomerDetailRoute(
                         onBack = { navController.popBackStack() },
                         onEditCustomer = { id ->
-                            navController.navigate(Routes.customerEdit(id))
+                            navigateSingle(Routes.customerEdit(id))
                         },
                         onOpenTemplate = { id ->
-                            navController.navigate(Routes.templateEdit(id))
+                            navigateSingle(Routes.templateEdit(id))
                         },
                         onOpenInvoice = { id ->
-                            navController.navigate(Routes.invoiceDetail(id))
+                            navigateSingle(Routes.invoiceDetail(id))
                         },
                         onNewInvoice = { customerId ->
-                            navController.navigate(Routes.invoiceNew(customerId))
+                            navigateSingle(Routes.invoiceNew(customerId))
                         },
                     )
                 }
@@ -266,9 +284,9 @@ private fun BoxMakingApp() {
 
                 composable(Routes.INVOICES) {
                     InvoiceListRoute(
-                        onAddInvoice = { navController.navigate(Routes.invoiceNew()) },
+                        onAddInvoice = { navigateSingle(Routes.invoiceNew()) },
                         onOpenInvoice = { id ->
-                            navController.navigate(Routes.invoiceDetail(id))
+                            navigateSingle(Routes.invoiceDetail(id))
                         },
                     )
                 }
@@ -294,7 +312,7 @@ private fun BoxMakingApp() {
                     InvoiceDetailRoute(
                         onBack = { navController.popBackStack() },
                         onEditInvoice = { id ->
-                            navController.navigate(Routes.invoiceEdit(id))
+                            navigateSingle(Routes.invoiceEdit(id))
                         },
                     )
                 }

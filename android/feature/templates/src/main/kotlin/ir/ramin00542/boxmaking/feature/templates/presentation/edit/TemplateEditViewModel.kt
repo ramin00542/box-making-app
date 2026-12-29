@@ -52,6 +52,8 @@ data class TemplateEditUiState(
     val notes: String = "",
     val tags: String = "",
     val fieldErrors: Map<String, String> = emptyMap(),
+    val notFound: Boolean = false,
+    val isDirty: Boolean = false,
 ) {
     val isNew: Boolean get() = templateId == 0L
 }
@@ -72,6 +74,10 @@ class TemplateEditViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         TemplateEditUiState(templateId = templateId, isLoading = templateId != 0L),
     )
+
+    /** نسخه اولیه فرم برای تشخیص تغییرات ذخیره‌نشده. */
+    private var initialState: TemplateEditUiState? =
+        if (templateId == 0L) _uiState.value else null
     val uiState: StateFlow<TemplateEditUiState> = _uiState.asStateFlow()
 
     /** مشتری‌های ثبت‌شده برای انتخاب در فرم. */
@@ -89,7 +95,7 @@ class TemplateEditViewModel @Inject constructor(
                 existing = template
                 _uiState.update { state ->
                     if (template == null) {
-                        state.copy(isLoading = false)
+                        state.copy(isLoading = false, notFound = true)
                     } else {
                         state.copy(
                             isLoading = false,
@@ -117,17 +123,34 @@ class TemplateEditViewModel @Inject constructor(
                         )
                     }
                 }
+                initialState = _uiState.value
             }
         }
     }
 
     fun update(transform: (TemplateEditUiState) -> TemplateEditUiState) {
-        _uiState.update { state -> transform(state).copy(fieldErrors = emptyMap()) }
+        _uiState.update { state ->
+            val next = transform(state).copy(fieldErrors = emptyMap())
+            val initial = initialState
+            next.copy(
+                isDirty = initial != null &&
+                    next.normalized() != initial.normalized(),
+            )
+        }
     }
+
+    private fun TemplateEditUiState.normalized(): TemplateEditUiState = copy(
+        isLoading = false,
+        isSaving = false,
+        isSaved = false,
+        fieldErrors = emptyMap(),
+        notFound = false,
+        isDirty = false,
+    )
 
     fun save() {
         val state = _uiState.value
-        if (state.isSaving) return
+        if (state.isSaving || state.notFound || state.isLoading) return
 
         val errors = mutableMapOf<String, String>()
         fun doubleField(field: String, label: String, raw: String): Double? =

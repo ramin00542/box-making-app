@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.detail
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
-import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
@@ -52,7 +52,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
-import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
 
@@ -90,14 +89,17 @@ fun InvoiceDetailScreen(
     onDelete: () -> Unit,
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showCancelConfirm by remember { mutableStateOf(false) }
     val invoice = uiState.invoice
+    // حین پرداخت/حذف/تغییر وضعیت برگشت عملیات را نیمه‌کاره نمی‌کند.
+    BackHandler(enabled = uiState.isBusy) { }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = invoice?.let { "${it.type.label} ${it.number.toPersianDigits()}" }
                 ?: "فاکتور",
             subtitle = invoice?.displayCustomer,
-            onBack = onBack,
+            onBack = { if (!uiState.isBusy) onBack() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             action = invoice?.let { { InvoiceStatusChip(status = it.status) } },
         )
@@ -154,7 +156,9 @@ fun InvoiceDetailScreen(
                             text = "${item.quantity.toPersianText()} × " +
                                 "${item.unitPrice.toPersianText()} تومان",
                             color = WorkshopColors.Muted,
+                            modifier = Modifier.weight(1f),
                         )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "${item.lineTotal.toPersianText()} تومان",
                             fontWeight = FontWeight.ExtraBold,
@@ -210,6 +214,14 @@ fun InvoiceDetailScreen(
                 }
             }
 
+            if (uiState.paymentDone) {
+                Text(
+                    text = "پرداخت ثبت شد.",
+                    color = WorkshopColors.Ok,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             if (invoice.status != InvoiceStatus.CANCELLED &&
                 invoice.status != InvoiceStatus.DRAFT &&
                 invoice.remaining > 0
@@ -219,12 +231,8 @@ fun InvoiceDetailScreen(
                         label = "ثبت پرداخت تازه (تومان)",
                         value = uiState.paymentText,
                         error = uiState.paymentError,
-                        helper = if (uiState.paymentDone) {
-                            "پرداخت ثبت شد."
-                        } else {
-                            "مانده فعلی ${invoice.remaining.toPersianText()} تومان؛ " +
-                                "رقم فارسی هم قبول است"
-                        },
+                        helper = "مانده فعلی ${invoice.remaining.toPersianText()} تومان؛ " +
+                            "رقم فارسی هم قبول است",
                         placeholder = invoice.remaining.toString().toPersianDigits(),
                         keyboardType = KeyboardType.Number,
                         onValueChange = onPaymentTextChange,
@@ -233,12 +241,14 @@ fun InvoiceDetailScreen(
                         PrimaryPillButton(
                             text = "ثبت پرداخت",
                             onClick = onRecordPayment,
+                            enabled = !uiState.isBusy,
                             icon = Icons.Filled.Check,
                             modifier = Modifier.weight(1f),
                         )
                         GhostPillButton(
                             text = "تسویه کامل",
                             onClick = onMarkPaid,
+                            enabled = !uiState.isBusy,
                         )
                     }
                 }
@@ -249,12 +259,14 @@ fun InvoiceDetailScreen(
                 PrimaryPillButton(
                     text = "ویرایش فاکتور",
                     onClick = onEdit,
+                    enabled = !uiState.isBusy,
                     icon = Icons.Filled.Edit,
                     modifier = Modifier.weight(1f),
                 )
                 DangerPillButton(
                     text = "حذف",
                     onClick = { showDeleteConfirm = true },
+                    enabled = !uiState.isBusy,
                     icon = Icons.Filled.Delete,
                 )
             }
@@ -263,23 +275,36 @@ fun InvoiceDetailScreen(
                     InvoiceStatus.DRAFT -> GhostPillButton(
                         text = "صدور سند",
                         onClick = { onSetStatus(InvoiceStatus.ISSUED) },
+                        enabled = !uiState.isBusy,
                     )
                     InvoiceStatus.CANCELLED -> GhostPillButton(
                         text = "برگرداندن از لغو",
                         onClick = { onSetStatus(InvoiceStatus.ISSUED) },
+                        enabled = !uiState.isBusy,
                     )
                     else -> GhostPillButton(
                         text = "لغو سند",
-                        onClick = { onSetStatus(InvoiceStatus.CANCELLED) },
+                        onClick = { showCancelConfirm = true },
+                        enabled = !uiState.isBusy,
                     )
                 }
-                Spacer(modifier = Modifier.width(2.dp))
-                CodePill(text = invoice.number.toPersianDigits())
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
 
+    if (showCancelConfirm) {
+        ConfirmDialog(
+            title = "لغو سند",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} لغو شود؟",
+            confirmText = "لغو کن",
+            onConfirm = {
+                showCancelConfirm = false
+                onSetStatus(InvoiceStatus.CANCELLED)
+            },
+            onDismiss = { showCancelConfirm = false },
+        )
+    }
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = "حذف فاکتور",

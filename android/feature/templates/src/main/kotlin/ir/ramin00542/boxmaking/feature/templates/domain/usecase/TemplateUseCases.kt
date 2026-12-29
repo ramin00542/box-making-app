@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.domain.usecase
 
+import android.database.sqlite.SQLiteConstraintException
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
@@ -37,7 +38,9 @@ class SaveTemplateUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(template: CuttingTemplate): SaveTemplateResult {
         val cleaned = template.copy(
-            code = template.code.trim(),
+            // کد شناسه کارگاه است؛ حروف لاتینش همیشه بزرگ ذخیره می‌شود تا
+            // D-1024 و d-1024 دو قالب جدا نشوند.
+            code = template.code.trim().uppercase(),
             name = template.name.trim(),
             customerName = template.customerName?.trim()?.ifBlank { null },
             material = template.material?.trim()?.ifBlank { null },
@@ -55,7 +58,21 @@ class SaveTemplateUseCase @Inject constructor(
             }
         }
         if (errors.isNotEmpty()) return SaveTemplateResult.Invalid(errors)
-        return SaveTemplateResult.Success(repository.saveTemplate(cleaned))
+        val saved = try {
+            repository.saveTemplate(cleaned)
+        } catch (e: SQLiteConstraintException) {
+            // نقض یکتایی بین بررسی و ذخیره نباید اپ را بخواباند.
+            return SaveTemplateResult.Invalid(
+                mapOf("code" to "این کد قبلاً برای قالب دیگری ثبت شده است."),
+            )
+        }
+        return if (saved == null) {
+            SaveTemplateResult.Invalid(
+                mapOf("form" to "این قالب حذف شده و ذخیره انجام نشد."),
+            )
+        } else {
+            SaveTemplateResult.Success(saved)
+        }
     }
 }
 

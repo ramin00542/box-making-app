@@ -33,7 +33,7 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
     override suspend fun findByCode(code: String): CuttingTemplate? =
         items.value.firstOrNull { it.code == code }
 
-    override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate {
+    override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? {
         val saved = if (template.id == 0L) template.copy(id = nextId++) else template
         items.value = items.value.filterNot { it.id == saved.id } + saved
         return saved
@@ -95,5 +95,23 @@ class SaveTemplateUseCaseTest {
             setOf("code", "name", "boxType", "lengthMm"),
             errors.keys,
         )
+    }
+
+    @Test
+    fun `code is stored uppercase and case variant is duplicate`() = runTest {
+        val useCase = SaveTemplateUseCase(FakeTemplateRepository())
+        val saved = (useCase(validTemplate(code = "d-1024"))
+            as SaveTemplateResult.Success).template
+        assertEquals("D-1024", saved.code)
+        val result = useCase(validTemplate(code = "D-1024"))
+        assertTrue(result is SaveTemplateResult.Invalid)
+    }
+
+    @Test
+    fun `per sheet zero and nan dimension are rejected`() {
+        val errors = TemplateValidator.validate(
+            validTemplate().copy(perSheet = 0, lengthMm = Double.NaN),
+        )
+        assertEquals(setOf("perSheet", "lengthMm"), errors.keys)
     }
 }

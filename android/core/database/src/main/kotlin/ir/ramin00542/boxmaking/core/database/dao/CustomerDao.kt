@@ -29,12 +29,12 @@ interface CustomerDao {
             AS templateCount
         FROM customers c
         WHERE :query = ''
-            OR c.name LIKE '%' || :query || '%'
-            OR IFNULL(c.brand, '') LIKE '%' || :query || '%'
-            OR IFNULL(c.address, '') LIKE '%' || :query || '%'
+            OR c.name LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(c.brand, '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(c.address, '') LIKE '%' || :query || '%' ESCAPE '\'
             OR (:digits != '' AND (
-                IFNULL(c.mobile, '') LIKE '%' || :digits || '%'
-                OR IFNULL(c.phone, '') LIKE '%' || :digits || '%'
+                IFNULL(c.mobile, '') LIKE '%' || :digits || '%' ESCAPE '\'
+                OR IFNULL(c.phone, '') LIKE '%' || :digits || '%' ESCAPE '\'
             ))
         ORDER BY c.isSample ASC, c.name ASC
         """,
@@ -55,7 +55,7 @@ interface CustomerDao {
     suspend fun insert(entity: CustomerEntity): Long
 
     @Update
-    suspend fun update(entity: CustomerEntity)
+    suspend fun update(entity: CustomerEntity): Int
 
     @Delete
     suspend fun delete(entity: CustomerEntity)

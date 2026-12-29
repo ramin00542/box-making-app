@@ -39,7 +39,7 @@ object WorkshopColors {
     val HeaderSub = Color(0xFFDCCDB2)
     val HeaderButtonText = Color(0xFF4A351C)
 
-    val KraftGradient: Brush = Brush.linearGradient(listOf(Color(0xFFC98F3F), Color(0xFF8A5C22)))
+    val KraftGradient: Brush = Brush.linearGradient(listOf(Color(0xFF96682A), Color(0xFF7D531F)))
     val DarkGradient: Brush = Brush.linearGradient(
         listOf(Color(0xFF3A2D1E), Color(0xFF2A2118), Color(0xFF4A351C)),
     )
@@ -57,7 +57,7 @@ object WorkshopColors {
 object WorkshopSizes {
     val ScreenPadding = 16.dp
     val HeaderHeight = 128.dp
-    val HeaderActionWidth = 150.dp
+    val HeaderActionWidth = 164.dp
     val HeaderActionHeight = 56.dp
     val SearchHeight = 72.dp
     val SectionGap = 14.dp
@@ -96,7 +96,15 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-private fun appTypography(fontFamily: FontFamily) = Typography(
+private fun appTypography(fontFamily: FontFamily): Typography {
+    val base = Typography()
+    return Typography(
+    displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
+    displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
+    displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
+    headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
+    headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
+    labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
     headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 38.sp),
     titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 32.sp),
     titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 27.sp),
@@ -106,7 +114,8 @@ private fun appTypography(fontFamily: FontFamily) = Typography(
     bodySmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 22.sp),
     labelMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, lineHeight = 19.sp),
-)
+    )
+}
 
 /**
  * تم برنامه؛ فونت وزیرمتن از ماژول app داده می‌شود (فایل فونت آنجاست)

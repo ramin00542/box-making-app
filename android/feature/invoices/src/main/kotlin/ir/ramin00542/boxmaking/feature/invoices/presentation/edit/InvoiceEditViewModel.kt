@@ -32,11 +32,16 @@ import kotlinx.coroutines.launch
 
 /** یک ردیف فرم فاکتور؛ ورودی‌ها متن‌اند تا رقم فارسی ساده باشد. */
 data class InvoiceItemRowState(
+    val rowId: Long = nextInvoiceRowId(),
     val templateId: Long? = null,
     val description: String = "",
     val quantity: String = "",
     val unitPrice: String = "",
 )
+
+private val invoiceRowIdCounter = java.util.concurrent.atomic.AtomicLong(0)
+
+private fun nextInvoiceRowId(): Long = invoiceRowIdCounter.incrementAndGet()
 
 private fun safeLong(raw: String): Long = try {
     parseOptionalLong(raw) ?: 0
@@ -61,15 +66,30 @@ data class InvoiceEditUiState(
     val paidAmount: String = "",
     val notes: String = "",
     val fieldErrors: Map<String, String> = emptyMap(),
+    val notFound: Boolean = false,
+    val isDirty: Boolean = false,
 ) {
     val isNew: Boolean get() = invoiceId == 0L
 
     /** جمع زنده فرم، مثل نسخه وب. */
     val subtotal: Long
-        get() = rows.sumOf { row ->
+        get() = rows.fold(0L) { acc, row ->
             val quantity = safeLong(row.quantity)
             val price = safeLong(row.unitPrice)
-            if (quantity > 0 && price >= 0) quantity * price else 0
+            val line = if (quantity > 0 && price >= 0) {
+                try {
+                    Math.multiplyExact(quantity, price)
+                } catch (e: ArithmeticException) {
+                    Long.MAX_VALUE
+                }
+            } else {
+                0
+            }
+            try {
+                Math.addExact(acc, line)
+            } catch (e: ArithmeticException) {
+                Long.MAX_VALUE
+            }
         }
     val total: Long
         get() = maxOf(0L, subtotal - safeLong(discount).coerceAtLeast(0))
@@ -101,6 +121,9 @@ class InvoiceEditViewModel @Inject constructor(
     )
     val uiState: StateFlow<InvoiceEditUiState> = _uiState.asStateFlow()
 
+    private var initialState: InvoiceEditUiState? =
+        if (invoiceId == 0L) _uiState.value else null
+
     val customerOptions: StateFlow<List<InvoiceCustomerOption>> =
         observeCustomerOptions().stateIn(
             scope = viewModelScope,
@@ -127,12 +150,14 @@ class InvoiceEditViewModel @Inject constructor(
                         state
                     }
                 }
+                // شماره پیشنهادی تغییر کاربر نیست؛ مبنای تشخیص تغییر است.
+                if (!_uiState.value.isDirty) initialState = _uiState.value
             } else {
                 val invoice = getInvoice(invoiceId)
                 existing = invoice
                 _uiState.update { state ->
                     if (invoice == null) {
-                        state.copy(isLoading = false)
+                        state.copy(isLoading = false, notFound = true)
                     } else {
                         state.copy(
                             isLoading = false,
@@ -163,13 +188,30 @@ class InvoiceEditViewModel @Inject constructor(
                         )
                     }
                 }
+                initialState = _uiState.value
             }
         }
     }
 
     fun update(transform: (InvoiceEditUiState) -> InvoiceEditUiState) {
-        _uiState.update { state -> transform(state).copy(fieldErrors = emptyMap()) }
+        _uiState.update { state ->
+            val next = transform(state).copy(fieldErrors = emptyMap())
+            val initial = initialState
+            next.copy(
+                isDirty = initial != null &&
+                    next.normalized() != initial.normalized(),
+            )
+        }
     }
+
+    private fun InvoiceEditUiState.normalized(): InvoiceEditUiState = copy(
+        isLoading = false,
+        isSaving = false,
+        isSaved = false,
+        fieldErrors = emptyMap(),
+        notFound = false,
+        isDirty = false,
+    )
 
     fun addRow() {
         update { it.copy(rows = it.rows + InvoiceItemRowState()) }
@@ -195,20 +237,32 @@ class InvoiceEditViewModel @Inject constructor(
         }
     }
 
-    /** انتخاب قالب در ردیف، شرح را با نام و ابعاد قالب پر می‌کند. */
-    fun pickTemplate(index: Int, template: InvoiceTemplateOption?) {
+    /**
+     * انتخاب قالب در ردیف، شرح را با نام و ابعاد قالب پر می‌کند؛ ولی شرحی
+     * که کاربر خودش تایپ کرده بی‌هشدار بازنویسی نمی‌شود.
+     */
+    fun pickTemplate(
+        index: Int,
+        template: InvoiceTemplateOption?,
+        previousDescription: String? = null,
+    ) {
         updateRow(index) { row ->
             if (template == null) {
                 row.copy(templateId = null)
             } else {
-                row.copy(templateId = template.id, description = template.description)
+                val keepTyped = row.description.isNotBlank() &&
+                    row.description != previousDescription
+                row.copy(
+                    templateId = template.id,
+                    description = if (keepTyped) row.description else template.description,
+                )
             }
         }
     }
 
     fun save() {
         val state = _uiState.value
-        if (state.isSaving) return
+        if (state.isSaving || state.notFound || state.isLoading) return
 
         val errors = mutableMapOf<String, String>()
         val issuedAt = parseJalaliText(state.issuedAtText)
@@ -268,6 +322,10 @@ class InvoiceEditViewModel @Inject constructor(
                     unitPrice = unitPrice,
                 )
             }
+        }
+
+        if (issuedAt != null && dueAt != null && dueAt < issuedAt) {
+            errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
 
         val invoice = Invoice(

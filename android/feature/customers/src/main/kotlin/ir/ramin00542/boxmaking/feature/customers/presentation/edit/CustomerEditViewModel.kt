@@ -27,6 +27,8 @@ data class CustomerEditUiState(
     val address: String = "",
     val notes: String = "",
     val fieldErrors: Map<String, String> = emptyMap(),
+    val notFound: Boolean = false,
+    val isDirty: Boolean = false,
 ) {
     val isNew: Boolean get() = customerId == 0L
 }
@@ -44,6 +46,8 @@ class CustomerEditViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         CustomerEditUiState(customerId = customerId, isLoading = customerId != 0L),
     )
+    private var initialState: CustomerEditUiState? =
+        if (customerId == 0L) _uiState.value else null
     val uiState: StateFlow<CustomerEditUiState> = _uiState.asStateFlow()
 
     init {
@@ -53,7 +57,7 @@ class CustomerEditViewModel @Inject constructor(
                 existing = customer
                 _uiState.update { state ->
                     if (customer == null) {
-                        state.copy(isLoading = false)
+                        state.copy(isLoading = false, notFound = true)
                     } else {
                         state.copy(
                             isLoading = false,
@@ -66,17 +70,34 @@ class CustomerEditViewModel @Inject constructor(
                         )
                     }
                 }
+                initialState = _uiState.value
             }
         }
     }
 
     fun update(transform: (CustomerEditUiState) -> CustomerEditUiState) {
-        _uiState.update { state -> transform(state).copy(fieldErrors = emptyMap()) }
+        _uiState.update { state ->
+            val next = transform(state).copy(fieldErrors = emptyMap())
+            val initial = initialState
+            next.copy(
+                isDirty = initial != null &&
+                    next.normalized() != initial.normalized(),
+            )
+        }
     }
+
+    private fun CustomerEditUiState.normalized(): CustomerEditUiState = copy(
+        isLoading = false,
+        isSaving = false,
+        isSaved = false,
+        fieldErrors = emptyMap(),
+        notFound = false,
+        isDirty = false,
+    )
 
     fun save() {
         val state = _uiState.value
-        if (state.isSaving) return
+        if (state.isSaving || state.notFound || state.isLoading) return
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
             val customer = Customer(

@@ -33,7 +33,7 @@
 
 ## نسخه‌ها
 
-AGP 8.7.3، Kotlin 2.0.21، KSP 2.0.21-1.0.28، Compose BOM 2024.12.01، Room 2.6.1، Hilt 2.52، Navigation Compose 2.8.5، Lifecycle 2.8.7، Coroutines 1.9.0، Gradle wrapper 8.9، compileSdk و targetSdk برابر 35، minSdk برابر 26، JDK 17. نسخه برنامه 0.3.0 با versionCode برابر ۳ تا روی نسخه نصب‌شده به‌روزرسانی شود.
+AGP 8.7.3، Kotlin 2.0.21، KSP 2.0.21-1.0.28، Compose BOM 2024.12.01، Room 2.6.1، Hilt 2.52، Navigation Compose 2.8.5، Lifecycle 2.8.7، Coroutines 1.9.0، Gradle wrapper 8.9، compileSdk و targetSdk برابر 35، minSdk برابر 26، JDK 17. نسخه برنامه 0.3.1 با versionCode برابر ۴ تا روی نسخه نصب‌شده به‌روزرسانی شود.
 
 فونت وزیرمتن چهار وزن (Regular و Medium و Bold و ExtraBold) از مخزن رسمی پروژه با مجوز SIL OFL 1.1 در `android/app/src/main/res/font` است و سند مجوز در `docs/Vazirmatn-OFL.txt` نگه داشته شده. فایل‌های فونت باینری‌اند و هنگام push باید جدا آپلود شوند.
 

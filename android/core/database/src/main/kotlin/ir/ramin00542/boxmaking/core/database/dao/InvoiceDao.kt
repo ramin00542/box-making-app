@@ -49,15 +49,15 @@ interface InvoiceDao {
         WHERE (:status = '' OR i.status = :status)
             AND (:type = '' OR i.type = :type)
             AND (:query = ''
-                OR i.number LIKE '%' || :query || '%'
-                OR (:digits != '' AND i.number LIKE '%' || :digits || '%')
-                OR IFNULL(i.customerName, '') LIKE '%' || :query || '%'
-                OR IFNULL(c.name, '') LIKE '%' || :query || '%'
-                OR IFNULL(c.brand, '') LIKE '%' || :query || '%'
-                OR (:digits != '' AND IFNULL(c.mobile, '') LIKE '%' || :digits || '%')
+                OR i.number LIKE '%' || :query || '%' ESCAPE '\'
+                OR (:digits != '' AND i.number LIKE '%' || :digits || '%' ESCAPE '\')
+                OR IFNULL(i.customerName, '') LIKE '%' || :query || '%' ESCAPE '\'
+                OR IFNULL(c.name, '') LIKE '%' || :query || '%' ESCAPE '\'
+                OR IFNULL(c.brand, '') LIKE '%' || :query || '%' ESCAPE '\'
+                OR (:digits != '' AND IFNULL(c.mobile, '') LIKE '%' || :digits || '%' ESCAPE '\')
                 OR EXISTS (
                     SELECT 1 FROM invoice_items it
-                    WHERE it.invoiceId = i.id AND it.description LIKE '%' || :query || '%'
+                    WHERE it.invoiceId = i.id AND it.description LIKE '%' || :query || '%' ESCAPE '\'
                 )
             )
         ORDER BY i.issuedAt DESC, i.createdAt DESC
@@ -94,7 +94,7 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE id = :id")
     suspend fun getById(id: Long): InvoiceEntity?
 
-    @Query("SELECT * FROM invoices WHERE number = :number LIMIT 1")
+    @Query("SELECT * FROM invoices WHERE number = :number COLLATE NOCASE LIMIT 1")
     suspend fun getByNumber(number: String): InvoiceEntity?
 
     /** همه شماره‌ها برای پیشنهاد شماره بعدی (از ۱۰۰۱). */
@@ -114,7 +114,7 @@ interface InvoiceDao {
     suspend fun insert(entity: InvoiceEntity): Long
 
     @Update
-    suspend fun update(entity: InvoiceEntity)
+    suspend fun update(entity: InvoiceEntity): Int
 
     @Delete
     suspend fun delete(entity: InvoiceEntity)
@@ -134,7 +134,8 @@ interface InvoiceDao {
         val id = if (invoice.id == 0L) {
             insert(invoice)
         } else {
-            update(invoice)
+            // فاکتور حذف‌شده: صفر یعنی رکوردی نیست و ردیفی هم نوشته نمی‌شود.
+            if (update(invoice) == 0) return -1L
             deleteItems(invoice.id)
             invoice.id
         }

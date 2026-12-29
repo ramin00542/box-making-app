@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.feature.templates.data.repository
 
-import ir.ramin00542.boxmaking.core.common.normalizePhone
+import ir.ramin00542.boxmaking.core.common.escapeLikePattern
+import ir.ramin00542.boxmaking.core.common.searchDigits
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.feature.templates.data.mapper.toDomain
@@ -22,8 +23,8 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
 ) : CuttingTemplateRepository {
 
     override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> {
-        val digits = normalizePhone(query).takeIf { it.any { ch -> ch.isDigit() } }.orEmpty()
-        return dao.observeAll(query, digits)
+        val digits = searchDigits(query)
+        return dao.observeAll(escapeLikePattern(query), escapeLikePattern(digits))
             .map { rows -> rows.map { it.toDomain() } }
     }
 
@@ -33,16 +34,31 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
     override suspend fun findByCode(code: String): CuttingTemplate? =
         dao.getByCode(code)?.toDomain()
 
-    override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate {
+    override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? {
+        // مشتری انتخاب‌شده اگر حذف شده باشد اتصالش جدا می‌شود و نامش روی
+        // قالب می‌ماند؛ مشتری موجود نام و برندش را روی قالب snapshot می‌کند
+        // تا بعد از حذف مشتری هم قالب بی‌نام نشود.
+        val customer = template.customerId?.let { customerDao.getById(it) }
+        val resolved = if (template.customerId == null) {
+            template
+        } else if (customer == null) {
+            template.copy(customerId = null)
+        } else {
+            template.copy(
+                customerName = listOfNotNull(
+                    customer.name,
+                    customer.brand?.takeIf { it.isNotBlank() },
+                ).joinToString(" · "),
+            )
+        }
         val now = System.currentTimeMillis()
-        return if (template.id == 0L) {
-            val toInsert = template.copy(createdAt = now, updatedAt = now)
+        return if (resolved.id == 0L) {
+            val toInsert = resolved.copy(createdAt = now, updatedAt = now)
             val id = dao.insert(toInsert.toEntity())
             toInsert.copy(id = id)
         } else {
-            val toUpdate = template.copy(updatedAt = now)
-            dao.update(toUpdate.toEntity())
-            toUpdate
+            val toUpdate = resolved.copy(updatedAt = now)
+            if (dao.update(toUpdate.toEntity()) == 0) null else toUpdate
         }
     }
 

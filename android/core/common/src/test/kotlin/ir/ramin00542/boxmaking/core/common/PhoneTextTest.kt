@@ -18,4 +18,10 @@ class PhoneTextTest {
         assertEquals("۰۹۱۲", "0912".toPersianDigits())
         assertEquals("۱٬۰۰۱", 1001.toPersianText())
     }
+
+    @Test
+    fun `country code with trunk zero normalizes`() {
+        assertEquals("09123456789", normalizePhone("+98 (0)912 345 6789"))
+        assertEquals("09123456789", normalizePhone("989123456789"))
+    }
 }

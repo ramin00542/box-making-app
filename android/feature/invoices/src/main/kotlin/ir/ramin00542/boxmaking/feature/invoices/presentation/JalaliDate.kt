@@ -16,7 +16,8 @@ fun jalaliText(millis: Long?): String {
     val year = calendar.get(Calendar.YEAR)
     val month = calendar.get(Calendar.MONTH) + 1
     val day = calendar.get(Calendar.DAY_OF_MONTH)
-    return "%04d/%02d/%02d".format(year, month, day).toPersianDigits()
+    return "%04d/%02d/%02d".format(java.util.Locale.ROOT, year, month, day)
+        .toPersianDigits()
 }
 
 /** متن تاریخ شمسی به میلی‌ثانیه؛ نامعتبر یعنی null. */

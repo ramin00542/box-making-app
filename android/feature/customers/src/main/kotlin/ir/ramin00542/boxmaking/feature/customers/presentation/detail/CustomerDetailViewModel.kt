@@ -12,10 +12,12 @@ import ir.ramin00542.boxmaking.feature.customers.domain.usecase.ObserveCustomerI
 import ir.ramin00542.boxmaking.feature.customers.domain.usecase.ObserveCustomerTemplatesUseCase
 import ir.ramin00542.boxmaking.feature.customers.domain.usecase.ObserveCustomerUseCase
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CustomerDetailUiState(
@@ -24,6 +26,7 @@ data class CustomerDetailUiState(
     val templates: List<CustomerTemplateSummary> = emptyList(),
     val invoices: CustomerInvoices = CustomerInvoices(emptyList(), 0),
     val isDeleted: Boolean = false,
+    val isBusy: Boolean = false,
 )
 
 @HiltViewModel
@@ -37,20 +40,19 @@ class CustomerDetailViewModel @Inject constructor(
 
     val customerId: Long = savedStateHandle.get<Long>(ARG_CUSTOMER_ID) ?: 0L
 
-    private val deleted = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val local = MutableStateFlow(CustomerDetailUiState(isLoading = false))
 
     val uiState: StateFlow<CustomerDetailUiState> = combine(
         observeCustomer(customerId),
         observeTemplates(customerId),
         observeInvoices(customerId),
-        deleted,
-    ) { customer, templates, invoices, isDeleted ->
-        CustomerDetailUiState(
+        local,
+    ) { customer, templates, invoices, localState ->
+        localState.copy(
             isLoading = false,
             customer = customer,
             templates = templates,
             invoices = invoices,
-            isDeleted = isDeleted,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -59,10 +61,16 @@ class CustomerDetailViewModel @Inject constructor(
     )
 
     fun onDelete() {
+        if (local.value.isBusy) return
         val customer = uiState.value.customer ?: return
+        local.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            deleteCustomer(customer)
-            deleted.value = true
+            try {
+                deleteCustomer(customer)
+                local.update { it.copy(isDeleted = true) }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
         }
     }
 

@@ -1,7 +1,10 @@
 package ir.ramin00542.boxmaking.feature.customers.presentation.detail
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +80,7 @@ fun CustomerDetailRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CustomerDetailScreen(
     uiState: CustomerDetailUiState,
@@ -89,12 +93,13 @@ fun CustomerDetailScreen(
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val customer = uiState.customer
+    BackHandler(enabled = uiState.isBusy) { }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = customer?.name ?: "مشتری",
             subtitle = customer?.brand ?: "مشخصات و حساب مشتری",
-            onBack = onBack,
+            onBack = { if (!uiState.isBusy) onBack() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
 
@@ -118,7 +123,10 @@ fun CustomerDetailScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SummaryChip(
                     text = "مانده حساب ${uiState.invoices.totalRemaining.toPersianText()} تومان",
                     emphasized = true,
@@ -164,12 +172,14 @@ fun CustomerDetailScreen(
                 PrimaryPillButton(
                     text = "ویرایش مشتری",
                     onClick = onEdit,
+                    enabled = !uiState.isBusy,
                     icon = Icons.Filled.Edit,
                     modifier = Modifier.weight(1f),
                 )
                 DangerPillButton(
                     text = "حذف",
                     onClick = { showDeleteConfirm = true },
+                    enabled = !uiState.isBusy,
                     icon = Icons.Filled.Delete,
                 )
             }

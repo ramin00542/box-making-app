@@ -17,7 +17,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -30,6 +29,7 @@ data class InvoiceDetailUiState(
     val paymentError: String? = null,
     val paymentDone: Boolean = false,
     val isDeleted: Boolean = false,
+    val isBusy: Boolean = false,
 )
 
 @HiltViewModel
@@ -62,37 +62,65 @@ class InvoiceDetailViewModel @Inject constructor(
     }
 
     fun onRecordPayment() {
+        if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
         val amount = try {
             parseOptionalLong(local.value.paymentText)
         } catch (e: NumberFormatException) {
             null
         }
+        local.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            when (val result = recordPayment(invoice, amount)) {
-                is RecordPaymentResult.Success -> local.update {
-                    it.copy(paymentText = "", paymentError = null, paymentDone = true)
+            try {
+                when (val result = recordPayment(invoice, amount)) {
+                    is RecordPaymentResult.Success -> local.update {
+                        it.copy(paymentText = "", paymentError = null, paymentDone = true)
+                    }
+                    is RecordPaymentResult.Invalid -> local.update {
+                        it.copy(paymentError = result.message, paymentDone = false)
+                    }
                 }
-                is RecordPaymentResult.Invalid -> local.update {
-                    it.copy(paymentError = result.message, paymentDone = false)
-                }
+            } finally {
+                local.update { it.copy(isBusy = false) }
             }
         }
     }
 
     fun onMarkPaid() {
-        viewModelScope.launch { markPaid(invoiceId) }
+        if (local.value.isBusy) return
+        local.update { it.copy(isBusy = true, paymentDone = true) }
+        viewModelScope.launch {
+            try {
+                markPaid(invoiceId)
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
     }
 
     fun onSetStatus(choice: InvoiceStatus) {
-        viewModelScope.launch { setStatus(invoiceId, choice) }
+        if (local.value.isBusy) return
+        local.update { it.copy(isBusy = true) }
+        viewModelScope.launch {
+            try {
+                setStatus(invoiceId, choice)
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
     }
 
     fun onDelete() {
+        if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
+        local.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            deleteInvoice(invoice)
-            local.update { it.copy(isDeleted = true) }
+            try {
+                deleteInvoice(invoice)
+                local.update { it.copy(isDeleted = true) }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
         }
     }
 

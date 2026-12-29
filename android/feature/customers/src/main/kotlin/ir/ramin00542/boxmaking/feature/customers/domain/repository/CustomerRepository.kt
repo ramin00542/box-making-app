@@ -21,7 +21,8 @@ interface CustomerRepository {
     /** فاکتورهای این مشتری و مانده حسابش. */
     fun observeInvoices(customerId: Long): Flow<CustomerInvoices>
 
-    suspend fun saveCustomer(customer: Customer): Customer
+    /** null یعنی رکورد هنگام ویرایش حذف شده بود و چیزی ذخیره نشد. */
+    suspend fun saveCustomer(customer: Customer): Customer?
 
     /** حذف مشتری قالب و فاکتورهایش را حذف نمی‌کند؛ فقط اتصالشان جدا می‌شود. */
     suspend fun deleteCustomer(customer: Customer)

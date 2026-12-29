@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.padding
@@ -30,11 +30,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,10 +54,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -63,8 +67,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,13 +90,19 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import java.util.Date
 
 /** نمایش تاریخ شمسی از میلی‌ثانیه epoch، مثل `faDate` نسخه وب. */
-fun formatPersianDate(millis: Long?): String {
-    if (millis == null) return "—"
-    val format = DateFormat.getDateInstance(
+private val persianDateFormat: DateFormat by lazy {
+    DateFormat.getDateInstance(
         DateFormat.MEDIUM,
         ULocale("fa_IR@calendar=persian"),
     )
-    return format.format(Date(millis))
+}
+
+fun formatPersianDate(millis: Long?): String {
+    if (millis == null) return "—"
+    // DateFormat نخ‌امن نیست؛ نمونه مشترک با قفل استفاده می‌شود.
+    return synchronized(persianDateFormat) {
+        persianDateFormat.format(Date(millis))
+    }
 }
 
 /** زمینه کرافت گرم با هاله‌های کهربایی ملایم، مثل پس‌زمینه نسخه وب. */
@@ -161,9 +182,10 @@ fun CurvedHeader(
             if (onBack != null) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFF6E8CF).copy(alpha = 0.16f))
+                        .semantics { role = Role.Button }
                         .clickable { onBack() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -225,8 +247,10 @@ fun PrimaryPillButton(
             .shadow(4.dp, RoundedCornerShape(50), clip = false)
             .clip(RoundedCornerShape(50))
             .background(brush)
+            .alpha(if (enabled) 1f else 0.55f)
+            .semantics { role = Role.Button }
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,8 +285,10 @@ fun GhostPillButton(
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.Surface)
             .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
+            .alpha(if (enabled) 1f else 0.55f)
+            .semantics { role = Role.Button }
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,6 +305,8 @@ fun GhostPillButton(
                 style = MaterialTheme.typography.labelLarge,
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -290,6 +318,7 @@ fun DangerPillButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
     Box(
@@ -297,8 +326,10 @@ fun DangerPillButton(
             .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.DangerGradient)
-            .clickable { onClick() }
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .alpha(if (enabled) 1f else 0.55f)
+            .semantics { role = Role.Button }
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -311,6 +342,8 @@ fun DangerPillButton(
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -332,7 +365,13 @@ fun WorkshopCard(
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.CardGradient)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.semantics { role = Role.Button }.clickable { onClick() }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Canvas(
             modifier = Modifier
@@ -392,11 +431,34 @@ fun PillSearchField(
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Filled.Search,
-                    contentDescription = "جستجو",
+                    contentDescription = null,
                     tint = WorkshopColors.KraftDeep,
                 )
             },
+            trailingIcon = if (value.isNotEmpty()) {
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .semantics { role = Role.Button }
+                            .clickable { onValueChange("") },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "پاک‌کردن جستجو",
+                            tint = WorkshopColors.Muted,
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { }),
             singleLine = true,
+            textStyle = fieldTextStyle(),
             shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color.White,
@@ -422,6 +484,8 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelLarge,
             color = Color(0xFFF3E5CD),
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -453,6 +517,8 @@ fun StatusChip(
             style = MaterialTheme.typography.labelMedium,
             color = contentColor,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -476,6 +542,8 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelLarge,
             color = Color(0xFF5F421A),
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -599,11 +667,18 @@ fun WorkshopTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
     minLines: Int = 1,
+    enabled: Boolean = true,
+    isError: Boolean = error != null,
+    imeAction: ImeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled: Boolean = true,
 ) {
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
         )
         OutlinedTextField(
@@ -611,6 +686,7 @@ fun WorkshopTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { contentDescription = label }
                 .then(
                     if (singleLine) {
                         Modifier.height(WorkshopSizes.FieldHeight)
@@ -622,20 +698,25 @@ fun WorkshopTextField(
                 {
                     Text(
                         text = it,
+                        style = fieldTextStyle(),
                         color = WorkshopColors.Muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             },
-            isError = error != null,
-            supportingText = {
-                when {
-                    error != null -> Text(text = error, color = WorkshopColors.Danger)
-                    helper != null -> Text(text = helper, color = WorkshopColors.Muted)
-                }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            enabled = enabled,
+            isError = isError,
+            // متن راهنما و خطا بیرون فیلد و زیر آن رندر می‌شود؛ اگر داخل
+            // supportingText خود OutlinedTextField باشد، ارتفاع ثابت فیلد
+            // شامل آن می‌شود و کادر ورودی فشرده و متن بریده می‌شود.
+            textStyle = fieldTextStyle(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                imeAction = imeAction,
+                capitalization = capitalization,
+                autoCorrectEnabled = autoCorrectEnabled,
+            ),
             singleLine = singleLine,
             minLines = minLines,
             shape = RoundedCornerShape(18.dp),
@@ -648,8 +729,48 @@ fun WorkshopTextField(
                 errorBorderColor = WorkshopColors.Danger,
             ),
         )
+        // جای ثابت یک خط برای راهنما/خطا تا فرم با آمدن خطا نپرد و
+        // فیلدهای کنار هم هم‌ارتفاع بمانند.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 20.dp)
+                .padding(start = 8.dp, top = 4.dp),
+        ) {
+            when {
+                error != null -> Text(
+                    text = error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Danger,
+                )
+                helper != null -> Text(
+                    text = helper,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                )
+            }
+        }
     }
 }
+
+/**
+ * سبک متن داخل فیلدها: بدون padding اضافه فونت و با برش متقارن ارتفاع خط
+ * تا متن تایپ‌شده و placeholder وزیرمتن در ارتفاع ثابت فیلد از بالا و
+ * پایین بریده نشوند و وسط‌چین عمودی دیده شوند.
+ */
+@Composable
+private fun fieldTextStyle(): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both,
+        ),
+    )
 
 /**
  * انتخاب از فهرست با برگه پایینی گرد و نرم هم‌سبک برنامه؛ منوی پیش‌فرض
@@ -666,8 +787,10 @@ fun WorkshopDropdown(
     modifier: Modifier = Modifier,
     error: String? = null,
     helper: String? = null,
+    selectedIndex: Int? = null,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     val chevronRotation by animateFloatAsState(
         targetValue = if (sheetOpen) 180f else 0f,
         animationSpec = tween(durationMillis = 220),
@@ -686,6 +809,8 @@ fun WorkshopDropdown(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
         )
         Row(
@@ -695,7 +820,14 @@ fun WorkshopDropdown(
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.White)
                 .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
-                .clickable { sheetOpen = true }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "$label: $selectedText"
+                }
+                .clickable {
+                    focusManager.clearFocus()
+                    sheetOpen = true
+                }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -714,19 +846,28 @@ fun WorkshopDropdown(
                 modifier = Modifier.rotate(chevronRotation),
             )
         }
-        when {
-            error != null -> Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = WorkshopColors.Danger,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-            )
-            helper != null -> Text(
-                text = helper,
-                style = MaterialTheme.typography.bodySmall,
-                color = WorkshopColors.Muted,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 20.dp)
+                .padding(start = 8.dp, top = 4.dp),
+        ) {
+            when {
+                error != null -> Text(
+                    text = error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Danger,
+                )
+                helper != null -> Text(
+                    text = helper,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                )
+            }
         }
     }
 
@@ -763,7 +904,11 @@ fun WorkshopDropdown(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     itemsIndexed(options, key = { index, option -> "$index-$option" }) { index, option ->
-                        val selected = option == selectedText
+                        val selected = if (selectedIndex != null) {
+                            index == selectedIndex
+                        } else {
+                            option == selectedText
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -785,6 +930,10 @@ fun WorkshopDropdown(
                                     },
                                     shape = RoundedCornerShape(22.dp),
                                 )
+                                .semantics {
+                                    role = Role.Button
+                                    this.selected = selected
+                                }
                                 .clickable {
                                     onSelectIndex(index)
                                     sheetOpen = false
@@ -850,6 +999,7 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
             )
         }
         DashedDivider()
@@ -900,6 +1050,8 @@ fun SummaryChip(
             style = MaterialTheme.typography.labelLarge,
             color = if (emphasized) Color(0xFFF3DFBA) else WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1037,7 +1189,12 @@ fun FloatingBottomNav(
         ) {
             val gap = 4.dp
             val itemWidth = (maxWidth - gap * (items.size - 1)) / items.size
-            val indicatorTarget = (itemWidth + gap) * (items.size - 1 - selectedIndex)
+            // ردیف در راست‌چین از راست چیده می‌شود: گزینه اول سمت راست و
+            // گزینه آخر سمت چپ است. جای نشان فیزیکی از لبه چپ حساب و با
+            // absoluteOffset اعمال می‌شود تا آینه‌شدن خودکار offset در
+            // راست‌چین آن را دوباره برعکس نکند.
+            val physicalIndex = items.size - 1 - selectedIndex
+            val indicatorTarget = (itemWidth + gap) * physicalIndex
             val indicatorOffset by animateDpAsState(
                 targetValue = indicatorTarget,
                 animationSpec = spring(
@@ -1048,7 +1205,8 @@ fun FloatingBottomNav(
             )
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffset)
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset(x = indicatorOffset)
                     .width(itemWidth)
                     .fillMaxSize()
                     .clip(RoundedCornerShape(24.dp))
@@ -1078,13 +1236,17 @@ fun FloatingBottomNav(
                             .weight(1f)
                             .fillMaxSize()
                             .clip(RoundedCornerShape(24.dp))
+                            .semantics {
+                                role = Role.Tab
+                                this.selected = selected
+                            }
                             .clickable { onSelect(index) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             imageVector = item.icon,
-                            contentDescription = item.label,
+                            contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier
                                 .size(23.dp)

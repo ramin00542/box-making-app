@@ -18,7 +18,8 @@ interface CuttingTemplateRepository {
     suspend fun findByCode(code: String): CuttingTemplate?
 
     /** ذخیره قالب تازه یا ویرایش‌شده و برگرداندن نسخه ذخیره‌شده با شناسه. */
-    suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate
+    /** null یعنی رکورد هنگام ویرایش حذف شده بود و چیزی ذخیره نشد. */
+    suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate?
 
     suspend fun deleteTemplate(template: CuttingTemplate)
 

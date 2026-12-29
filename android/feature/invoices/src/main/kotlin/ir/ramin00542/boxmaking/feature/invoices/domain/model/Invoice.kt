@@ -39,7 +39,12 @@ data class InvoiceItem(
     val quantity: Int,
     val unitPrice: Long,
 ) {
-    val lineTotal: Long get() = quantity.toLong() * unitPrice
+    val lineTotal: Long
+        get() = try {
+            Math.multiplyExact(quantity.toLong(), unitPrice)
+        } catch (e: ArithmeticException) {
+            Long.MAX_VALUE
+        }
 }
 
 /**
@@ -135,7 +140,8 @@ fun computeTotals(
 fun deriveStatus(choice: InvoiceStatus, total: Long, paidAmount: Long): InvoiceStatus =
     when {
         choice == InvoiceStatus.DRAFT || choice == InvoiceStatus.CANCELLED -> choice
-        total > 0 && paidAmount >= total -> InvoiceStatus.PAID
+        // سند با جمع صفر (ردیف رایگان یا تخفیف کامل) هم تسویه است.
+        paidAmount >= total -> InvoiceStatus.PAID
         paidAmount > 0 -> InvoiceStatus.PARTIAL
         else -> InvoiceStatus.ISSUED
     }

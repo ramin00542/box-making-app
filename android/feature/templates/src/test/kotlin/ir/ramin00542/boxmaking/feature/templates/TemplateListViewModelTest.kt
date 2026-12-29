@@ -11,7 +11,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,7 +55,7 @@ class TemplateListViewModelTest {
 
             override suspend fun getTemplate(id: Long): CuttingTemplate? = null
             override suspend fun findByCode(code: String): CuttingTemplate? = null
-            override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate =
+            override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? =
                 template
 
             override suspend fun deleteTemplate(template: CuttingTemplate) = Unit

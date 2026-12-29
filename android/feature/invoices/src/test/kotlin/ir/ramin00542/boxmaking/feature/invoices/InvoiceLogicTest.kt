@@ -33,14 +33,14 @@ private class FakeInvoiceRepository : InvoiceRepository {
     override suspend fun getInvoice(id: Long): Invoice? = null
     override suspend fun findByNumber(number: String): Invoice? = null
     override suspend fun suggestNextNumber(): String = "1001"
-    override suspend fun saveInvoice(invoice: Invoice): Invoice {
+    override suspend fun saveInvoice(invoice: Invoice): Invoice? {
         saved = invoice.copy(id = 9)
         return saved!!
     }
     override suspend fun deleteInvoice(invoice: Invoice) = Unit
-    override suspend fun recordPayment(id: Long, amount: Long) = Unit
-    override suspend fun markPaid(id: Long) = Unit
-    override suspend fun setStatus(id: Long, choice: InvoiceStatus) = Unit
+    override suspend fun recordPayment(id: Long, amount: Long) = true
+    override suspend fun markPaid(id: Long) = true
+    override suspend fun setStatus(id: Long, choice: InvoiceStatus) = true
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =
         flowOf(emptyList())
     override fun observeTemplateOptions(): Flow<List<InvoiceTemplateOption>> =
@@ -138,5 +138,17 @@ class InvoiceLogicTest {
         assertEquals(9_500_000L, repository.saved?.subtotal)
         assertEquals(9_000_000L, repository.saved?.total)
         assertEquals(InvoiceStatus.PARTIAL, repository.saved?.status)
+    }
+
+    @Test
+    fun `zero total issued invoice is settled`() {
+        assertEquals(
+            InvoiceStatus.PAID,
+            deriveStatus(InvoiceStatus.ISSUED, total = 0, paidAmount = 0),
+        )
+        assertEquals(
+            InvoiceStatus.DRAFT,
+            deriveStatus(InvoiceStatus.DRAFT, total = 0, paidAmount = 0),
+        )
     }
 }

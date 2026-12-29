@@ -33,19 +33,19 @@ interface CuttingTemplateDao {
         SELECT t.* FROM cutting_templates t
         LEFT JOIN customers c ON c.id = t.customerId
         WHERE :query = ''
-            OR t.code LIKE '%' || :query || '%'
-            OR t.name LIKE '%' || :query || '%'
-            OR IFNULL(t.customerName, '') LIKE '%' || :query || '%'
-            OR IFNULL(c.name, '') LIKE '%' || :query || '%'
-            OR IFNULL(c.brand, '') LIKE '%' || :query || '%'
-            OR (:digits != '' AND IFNULL(c.mobile, '') LIKE '%' || :digits || '%')
-            OR t.boxType LIKE '%' || :query || '%'
-            OR IFNULL(t.storageLocation, '') LIKE '%' || :query || '%'
-            OR IFNULL(t.tags, '') LIKE '%' || :query || '%'
+            OR t.code LIKE '%' || :query || '%' ESCAPE '\'
+            OR t.name LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(t.customerName, '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(c.name, '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(c.brand, '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR (:digits != '' AND IFNULL(c.mobile, '') LIKE '%' || :digits || '%' ESCAPE '\')
+            OR t.boxType LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(t.storageLocation, '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR IFNULL(t.tags, '') LIKE '%' || :query || '%' ESCAPE '\'
             OR (:digits != '' AND (
-                CAST(CAST(t.lengthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
-                OR CAST(CAST(t.widthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
-                OR CAST(CAST(t.heightMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
+                CAST(CAST(t.lengthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%' ESCAPE '\'
+                OR CAST(CAST(t.widthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%' ESCAPE '\'
+                OR CAST(CAST(t.heightMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%' ESCAPE '\'
             ))
         ORDER BY t.updatedAt DESC, t.code ASC
         """,
@@ -70,7 +70,7 @@ interface CuttingTemplateDao {
     @Query("SELECT * FROM cutting_templates WHERE id = :id")
     suspend fun getById(id: Long): CuttingTemplateEntity?
 
-    @Query("SELECT * FROM cutting_templates WHERE code = :code LIMIT 1")
+    @Query("SELECT * FROM cutting_templates WHERE code = :code COLLATE NOCASE LIMIT 1")
     suspend fun getByCode(code: String): CuttingTemplateEntity?
 
     /**
@@ -84,7 +84,7 @@ interface CuttingTemplateDao {
     suspend fun insert(entity: CuttingTemplateEntity): Long
 
     @Update
-    suspend fun update(entity: CuttingTemplateEntity)
+    suspend fun update(entity: CuttingTemplateEntity): Int
 
     @Delete
     suspend fun delete(entity: CuttingTemplateEntity)

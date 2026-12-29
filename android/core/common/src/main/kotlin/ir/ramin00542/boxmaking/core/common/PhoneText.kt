@@ -18,8 +18,13 @@ fun normalizePhone(raw: String): String {
     }
     var result = builder.toString()
     result = when {
+        // فرم رایج +98 (0)912... هم به شماره محلی برمی‌گردد.
+        result.startsWith("+980") -> "0" + result.drop(4)
         result.startsWith("+98") -> "0" + result.drop(3)
+        result.startsWith("00980") -> "0" + result.drop(5)
         result.startsWith("0098") -> "0" + result.drop(4)
+        // 98912... بدون + و صفر آغازین، اگر بقیه‌اش شماره کامل باشد.
+        result.startsWith("98") && result.length == 12 -> "0" + result.drop(2)
         else -> result
     }
     return result

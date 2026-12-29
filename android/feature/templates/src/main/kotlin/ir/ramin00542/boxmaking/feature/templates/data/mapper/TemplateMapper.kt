@@ -66,4 +66,4 @@ fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
 
 /** قالب با برچسب مشتری ثبت‌شده برای کارت فهرست. */
 fun TemplateWithCustomer.toDomain(): CuttingTemplate =
-    template.toDomain().copy(customerLabel = customer?.brand ?: customer?.name)
+    template.toDomain().copy(customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name)
