@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
@@ -238,6 +243,34 @@ fun CurvedHeader(
     }
 }
 
+/**
+ * بازخورد لمس نرم: هنگام فشار، عنصر کمی کوچک می‌شود و با فنر برمی‌گردد؛
+ * فقط مقیاس گرافیکی است و چیدمان و بازترکیب صفحه را سنگین نمی‌کند.
+ */
+private fun Modifier.pressClickable(
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+        label = "pressScale",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = ripple(),
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
 /** دکمه قرصی اصلی با گرادیان کرافت؛ روی سربرگ تیره نسخه روشن آن می‌آید. */
 @Composable
 fun PrimaryPillButton(
@@ -267,7 +300,7 @@ fun PrimaryPillButton(
             .background(brush)
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
-            .clickable(enabled = enabled) { onClick() }
+            .pressClickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -310,7 +343,7 @@ fun GhostPillButton(
             .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
-            .clickable(enabled = enabled) { onClick() }
+            .pressClickable(enabled = enabled) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -351,7 +384,7 @@ fun DangerPillButton(
             .background(WorkshopColors.DangerGradient)
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
-            .clickable(enabled = enabled) { onClick() }
+            .pressClickable(enabled = enabled) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -389,7 +422,7 @@ fun WorkshopCard(
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
             .then(
                 if (onClick != null) {
-                    Modifier.semantics { role = Role.Button }.clickable { onClick() }
+                    Modifier.semantics { role = Role.Button }.pressClickable { onClick() }
                 } else {
                     Modifier
                 },
@@ -858,7 +891,7 @@ fun WorkshopDropdown(
                     role = Role.Button
                     contentDescription = "$label: $selectedText"
                 }
-                .clickable {
+                .pressClickable {
                     focusManager.clearFocus()
                     sheetOpen = true
                 }
@@ -911,6 +944,7 @@ fun WorkshopDropdown(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = WorkshopColors.Surface,
+            scrimColor = Color.Black.copy(alpha = 0.45f),
             dragHandle = {
                 Box(
                     modifier = Modifier
@@ -969,7 +1003,7 @@ fun WorkshopDropdown(
                                     role = Role.Button
                                     this.selected = selected
                                 }
-                                .clickable {
+                                .pressClickable {
                                     onSelectIndex(index)
                                     sheetOpen = false
                                 }
@@ -1240,9 +1274,11 @@ fun FloatingBottomNav(
             val indicatorTarget = (itemWidth + gap) * physicalIndex
             val indicatorOffset by animateDpAsState(
                 targetValue = indicatorTarget,
+                // فنر نرم با کمی ردشدن از مقصد و برگشت آرام، مثل
+                // نشان ناوبری Carbon؛ پرش و توقف ناگهانی ندارد.
                 animationSpec = spring(
-                    dampingRatio = 1f,
-                    stiffness = 520f,
+                    dampingRatio = 0.82f,
+                    stiffness = 380f,
                 ),
                 label = "bottomNavIndicator",
             )
@@ -1263,12 +1299,12 @@ fun FloatingBottomNav(
                     val selected = index == selectedIndex
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) WorkshopColors.OnKraft else Color(0xFFD9CBAE),
-                        animationSpec = tween(durationMillis = 140),
+                        animationSpec = tween(durationMillis = 220),
                         label = "bottomNavContent",
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = tween(durationMillis = 140),
+                        targetValue = if (selected) 1.14f else 1f,
+                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
                         label = "bottomNavIconScale",
                     )
                     Column(
@@ -1280,7 +1316,7 @@ fun FloatingBottomNav(
                                 role = Role.Tab
                                 this.selected = selected
                             }
-                            .clickable { onSelect(index) },
+                            .pressClickable { onSelect(index) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -1305,6 +1341,11 @@ fun FloatingBottomNav(
                             color = contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer {
+                                val labelScale = 1f + (iconScale - 1f) * 0.45f
+                                scaleX = labelScale
+                                scaleY = labelScale
+                            },
                         )
                     }
                 }

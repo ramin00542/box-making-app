@@ -5,9 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -31,6 +38,9 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -100,6 +110,99 @@ private val TAB_ROUTES = listOf(
     Routes.SETTINGS,
 )
 
+/**
+ * زبان حرکت برنامه، با الهام از نرمی Carbon (بدون کپی کد یا دارایی):
+ * گذار تب جهت‌دار و پیوسته است و هر صفحه پس‌زمینه مات خودش را دارد تا
+ * متن دو صفحه روی هم نیفتد و شبح نسازد. فرم و جزئیات از پایین می‌آیند
+ * و برگشت معکوس همان حرکت است.
+ */
+private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val TAB_TRANSITION_MS = 290
+private const val DETAIL_TRANSITION_MS = 300
+
+private fun tabIndexOf(route: String?): Int = TAB_ROUTES.indexOf(route)
+
+/**
+ * ورود صفحه تازه. تب به تب: از سمت تب مقصد وارد می‌شود؛ در راست‌چین
+ * تب بعدی سمت چپ است، پس رفتن به تب جلوتر یعنی ورود از چپ. رفتن به
+ * فرم و جزئیات: اسلاید نرم از پایین، مثل برگه‌ای روی صفحه فعلی.
+ */
+private fun pageEnter(from: String?, to: String?): EnterTransition {
+    val fromTab = tabIndexOf(from)
+    val toTab = tabIndexOf(to)
+    return when {
+        fromTab >= 0 && toTab >= 0 && fromTab != toTab ->
+            slideInHorizontally(
+                animationSpec = tween(TAB_TRANSITION_MS, easing = EmphasizedEasing),
+            ) { width -> if (toTab > fromTab) -width else width }
+        toTab < 0 ->
+            slideInVertically(
+                animationSpec = tween(DETAIL_TRANSITION_MS, easing = EmphasizedEasing),
+            ) { height -> height }
+        else -> fadeIn(animationSpec = tween(220, easing = EmphasizedEasing))
+    }
+}
+
+/** خروج صفحه قبلی، هم‌جهت و هم‌زمان با ورود صفحه تازه. */
+private fun pageExit(from: String?, to: String?): ExitTransition {
+    val fromTab = tabIndexOf(from)
+    val toTab = tabIndexOf(to)
+    return when {
+        fromTab >= 0 && toTab >= 0 && fromTab != toTab ->
+            slideOutHorizontally(
+                animationSpec = tween(TAB_TRANSITION_MS, easing = EmphasizedEasing),
+            ) { width -> if (toTab > fromTab) width else -width }
+        // زیر برگه فرم و جزئیات می‌ماند و آرام محو می‌شود؛ صفحه تازه
+        // مات است، پس متن‌ها روی هم دیده نمی‌شوند.
+        else -> fadeOut(animationSpec = tween(200, easing = EmphasizedEasing))
+    }
+}
+
+/** برگشت: صفحه زیرین آرام ظاهر می‌شود و فرم و جزئیات به پایین می‌روند. */
+private fun pagePopEnter(from: String?, to: String?): EnterTransition {
+    val fromTab = tabIndexOf(from)
+    val toTab = tabIndexOf(to)
+    return when {
+        fromTab >= 0 && toTab >= 0 && fromTab != toTab ->
+            slideInHorizontally(
+                animationSpec = tween(TAB_TRANSITION_MS, easing = EmphasizedEasing),
+            ) { width -> if (toTab > fromTab) -width else width }
+        else -> fadeIn(animationSpec = tween(240, easing = EmphasizedEasing))
+    }
+}
+
+private fun pagePopExit(from: String?, to: String?): ExitTransition {
+    val fromTab = tabIndexOf(from)
+    val toTab = tabIndexOf(to)
+    return when {
+        fromTab >= 0 && toTab >= 0 && fromTab != toTab ->
+            slideOutHorizontally(
+                animationSpec = tween(TAB_TRANSITION_MS, easing = EmphasizedEasing),
+            ) { width -> if (toTab > fromTab) width else -width }
+        fromTab < 0 ->
+            slideOutVertically(
+                animationSpec = tween(280, easing = EmphasizedEasing),
+            ) { height -> height }
+        else -> fadeOut(animationSpec = tween(160, easing = EmphasizedEasing))
+    }
+}
+
+/**
+ * هر مقصد پس‌زمینه مات خودش را دارد؛ حین اسلاید، صفحه زیر از میان
+ * صفحه تازه دیده نمی‌شود و متن‌ها شبح نمی‌سازند.
+ */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(route = route, arguments = arguments) { entry ->
+        WorkshopBackground {
+            content(entry)
+        }
+    }
+}
+
 /** فونت وزیرمتن داخل برنامه، با مجوز OFL (سندش در docs پروژه است). */
 private val Vazirmatn = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
@@ -154,8 +257,16 @@ private fun BoxMakingApp() {
         bottomBar = {
             AnimatedVisibility(
                 visible = selectedTab >= 0,
-                enter = fadeIn(animationSpec = tween(durationMillis = 120)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 90)),
+                // هم‌زمان و هم‌جهت با گذار صفحه: هنگام رفتن به فرم به
+                // پایین می‌لغزد و هنگام برگشت از پایین برمی‌گردد.
+                enter = slideInVertically(
+                    animationSpec = tween(280, easing = EmphasizedEasing),
+                ) { height -> height } +
+                    fadeIn(animationSpec = tween(240, easing = EmphasizedEasing)),
+                exit = slideOutVertically(
+                    animationSpec = tween(240, easing = EmphasizedEasing),
+                ) { height -> height } +
+                    fadeOut(animationSpec = tween(180, easing = EmphasizedEasing)),
             ) {
                 Box(
                     modifier = Modifier
@@ -196,22 +307,20 @@ private fun BoxMakingApp() {
             NavHost(
                 navController = navController,
                 startDestination = Routes.TEMPLATES,
-                // یک گذار واحد و ملایم؛ ترکیب fade و slide و محوشدن
-                // ناوبری روی هم می‌افتاد و حرکت تیک‌تیک دیده می‌شد.
                 enterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 110))
+                    pageEnter(initialState.destination.route, targetState.destination.route)
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 70))
+                    pageExit(initialState.destination.route, targetState.destination.route)
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 110))
+                    pagePopEnter(initialState.destination.route, targetState.destination.route)
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 70))
+                    pagePopExit(initialState.destination.route, targetState.destination.route)
                 },
             ) {
-                composable(Routes.TEMPLATES) {
+                page(Routes.TEMPLATES) {
                     TemplateListRoute(
                         onAddTemplate = { navigateSingle(Routes.TEMPLATE_NEW) },
                         onEditTemplate = { id ->
@@ -219,10 +328,10 @@ private fun BoxMakingApp() {
                         },
                     )
                 }
-                composable(Routes.TEMPLATE_NEW) {
+                page(Routes.TEMPLATE_NEW) {
                     TemplateEditRoute(onBack = { navController.popBackStack() })
                 }
-                composable(
+                page(
                     route = Routes.TEMPLATE_EDIT,
                     arguments = listOf(
                         navArgument(TemplateEditViewModel.ARG_TEMPLATE_ID) {
@@ -233,7 +342,7 @@ private fun BoxMakingApp() {
                     TemplateEditRoute(onBack = { navController.popBackStack() })
                 }
 
-                composable(Routes.CUSTOMERS) {
+                page(Routes.CUSTOMERS) {
                     CustomerListRoute(
                         onAddCustomer = { navigateSingle(Routes.CUSTOMER_NEW) },
                         onOpenCustomer = { id ->
@@ -241,10 +350,10 @@ private fun BoxMakingApp() {
                         },
                     )
                 }
-                composable(Routes.CUSTOMER_NEW) {
+                page(Routes.CUSTOMER_NEW) {
                     CustomerEditRoute(onBack = { navController.popBackStack() })
                 }
-                composable(
+                page(
                     route = Routes.CUSTOMER_DETAIL,
                     arguments = listOf(
                         navArgument(CustomerDetailViewModel.ARG_CUSTOMER_ID) {
@@ -268,7 +377,7 @@ private fun BoxMakingApp() {
                         },
                     )
                 }
-                composable(
+                page(
                     route = Routes.CUSTOMER_EDIT,
                     arguments = listOf(
                         navArgument(CustomerEditViewModel.ARG_CUSTOMER_ID) {
@@ -279,7 +388,7 @@ private fun BoxMakingApp() {
                     CustomerEditRoute(onBack = { navController.popBackStack() })
                 }
 
-                composable(Routes.INVOICES) {
+                page(Routes.INVOICES) {
                     InvoiceListRoute(
                         onAddInvoice = { navigateSingle(Routes.invoiceNew()) },
                         onOpenInvoice = { id ->
@@ -287,7 +396,7 @@ private fun BoxMakingApp() {
                         },
                     )
                 }
-                composable(
+                page(
                     route = Routes.INVOICE_NEW,
                     arguments = listOf(
                         navArgument(InvoiceEditViewModel.ARG_CUSTOMER_ID) {
@@ -298,7 +407,7 @@ private fun BoxMakingApp() {
                 ) {
                     InvoiceEditRoute(onBack = { navController.popBackStack() })
                 }
-                composable(
+                page(
                     route = Routes.INVOICE_DETAIL,
                     arguments = listOf(
                         navArgument(InvoiceDetailViewModel.ARG_INVOICE_ID) {
@@ -313,10 +422,10 @@ private fun BoxMakingApp() {
                         },
                     )
                 }
-                composable(Routes.SETTINGS) {
+                page(Routes.SETTINGS) {
                     SettingsRoute()
                 }
-                composable(
+                page(
                     route = Routes.INVOICE_EDIT,
                     arguments = listOf(
                         navArgument(InvoiceEditViewModel.ARG_INVOICE_ID) {
