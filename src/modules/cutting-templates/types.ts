@@ -11,7 +11,7 @@ export function statusLabel(value: string): string {
 export const BOX_TYPES = ["درب‌دار", "کشویی", "کیبوردی", "ته‌چسبی", "پنجره‌دار", "دسته‌دار", "سایر"] as const;
 
 export interface TemplateInput {
-  code: string; name: string; customerName: string | null; boxType: string; status: string;
+  code: string; name: string; customerName: string | null; customerId: string | null; boxType: string; status: string;
   lengthMm: number | null; widthMm: number | null; heightMm: number | null;
   sheetWidthMm: number | null; sheetHeightMm: number | null; perSheet: number | null;
   material: string | null; thicknessMm: number | null; printCoating: string | null;

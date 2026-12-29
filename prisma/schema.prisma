@@ -12,6 +12,8 @@ model CuttingTemplate {
   code            String         @unique
   name            String
   customerName    String?
+  customerId      String?
+  customer        Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
   boxType         String
   status          String         @default("active")
   lengthMm        Float?
@@ -47,4 +49,18 @@ model TemplateFile {
   mimeType     String
   sizeBytes    Int
   createdAt    DateTime        @default(now())
+}
+
+model Customer {
+  id        String            @id @default(cuid())
+  name      String
+  brand     String?
+  mobile    String?
+  phone     String?
+  address   String?
+  notes     String?
+  isSample  Boolean           @default(false)
+  templates CuttingTemplate[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 }

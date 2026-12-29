@@ -13,6 +13,9 @@ export function buildSearchWhere(filter: ListFilter) {
     const or: Record<string, unknown>[] = [
       { name: { contains: q } }, { code: { contains: q } },
       { customerName: { contains: q } }, { tags: { contains: q } },
+      { customer: { is: { name: { contains: q } } } },
+      { customer: { is: { brand: { contains: q } } } },
+      { customer: { is: { mobile: { contains: q } } } },
       { storageLocation: { contains: q } },
     ];
     const pair = q.replace(/[×xX*]/g, " ").split(/\s+/).map(Number).filter((n) => Number.isFinite(n) && n > 0);
@@ -30,14 +33,14 @@ export function buildSearchWhere(filter: ListFilter) {
 export async function listTemplates(filter: ListFilter) {
   return prisma.cuttingTemplate.findMany({
     where: buildSearchWhere(filter),
-    include: { files: { where: { kind: "photo" }, take: 1, orderBy: { createdAt: "asc" } } },
+    include: { files: { where: { kind: "photo" }, take: 1, orderBy: { createdAt: "asc" } }, customer: { select: { id: true, name: true, brand: true } } },
     orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
   });
 }
 export async function getTemplate(id: string) {
   return prisma.cuttingTemplate.findUnique({
     where: { id },
-    include: { files: { orderBy: { createdAt: "asc" } } },
+    include: { files: { orderBy: { createdAt: "asc" } }, customer: { select: { id: true, name: true, brand: true } } },
   });
 }
 export async function countTemplates() {

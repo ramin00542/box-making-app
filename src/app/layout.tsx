@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="brand-text">کارگاه جعبه‌سازی<small>میز برش و قالب‌ها</small></span>
             </Link>
             <SideNav />
-            <p className="side-note">قدم ۱: قالب‌های برش<br />بخش‌های بعدی به‌مرور اضافه می‌شوند.</p>
+            <p className="side-note">قدم ۲: مشتری‌ها<br />بخش‌های بعدی به‌مرور اضافه می‌شوند.</p>
           </aside>
           <main id="main" className="main">{children}</main>
           <BottomNav />

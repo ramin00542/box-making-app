@@ -25,7 +25,7 @@ export default async function TemplateDetailPage({ params }: { params: Promise<{
       <header className="page-head">
         <div>
           <h1>{t.name}</h1>
-          <p className="page-sub"><span className="card-code" dir="ltr">{t.code}</span> · {t.customerName ?? "بدون مشتری"} · {t.boxType}</p>
+          <p className="page-sub"><span className="card-code" dir="ltr">{t.code}</span> · {t.customer ? <Link href={`/customers/${t.customer.id}`} className="head-link">{t.customer.brand ?? t.customer.name}</Link> : (t.customerName ?? "بدون مشتری")} · {t.boxType}</p>
         </div>
         <span className={`status-badge status-${t.status}`}>{statusLabel(t.status)}</span>
       </header>

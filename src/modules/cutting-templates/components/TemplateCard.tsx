@@ -4,6 +4,7 @@ import { statusLabel } from "../types";
 
 type CardTemplate = {
   id: string; code: string; name: string; customerName: string | null; boxType: string; status: string;
+  customer?: { id: string; name: string; brand: string | null } | null;
   lengthMm: number | null; widthMm: number | null; heightMm: number | null;
   storageLocation: string | null; isSample: boolean;
   files: { id: string }[];
@@ -36,7 +37,7 @@ export function TemplateCard({ template }: { template: CardTemplate }) {
         </span>
       )}
       <span className="card-name">{template.name}</span>
-      <span className="card-meta">{template.customerName ?? "بدون مشتری"} · {template.boxType}</span>
+      <span className="card-meta">{template.customer ? (template.customer.brand ?? template.customer.name) : (template.customerName ?? "بدون مشتری")} · {template.boxType}</span>
       <span className="card-dims"><bdi dir="ltr">{dims(template)}</bdi></span>
       <span className="card-meta">محل نگهداری: {template.storageLocation ?? "ثبت نشده"}</span>
       {template.isSample && <span className="sample-tag">داده نمونه — قابل حذف</span>}

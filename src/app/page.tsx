@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { countTemplates } from "@/modules/cutting-templates/services/templates";
 import { faNumber } from "@/shared/format";
-import { IconPlus, IconScissors } from "@/shared/icons";
+import { IconPlus, IconScissors, IconUsers } from "@/shared/icons";
+import { countCustomers } from "@/modules/customers/services/customers";
 export const dynamic = "force-dynamic";
 export default async function HomePage() {
-  const { total, active } = await countTemplates();
+  const [{ total, active }, customers] = await Promise.all([countTemplates(), countCustomers()]);
   return (
     <div className="page">
       <header className="page-head">
@@ -17,13 +18,15 @@ export default async function HomePage() {
       <section className="stat-strip" aria-label="خلاصه قالب‌ها">
         <div className="stat"><strong>{faNumber(total)}</strong><span>قالب ثبت‌شده</span></div>
         <div className="stat"><strong>{faNumber(active)}</strong><span>قالب فعال</span></div>
+        <div className="stat"><strong>{faNumber(customers)}</strong><span>مشتری ثبت‌شده</span></div>
         <Link href="/templates" className="stat stat-link"><IconScissors className="icon" /><span>دیدن همه قالب‌ها</span></Link>
+        <Link href="/customers" className="stat stat-link stat-link-alt"><IconUsers className="icon" /><span>دیدن همه مشتری‌ها</span></Link>
       </section>
       <section className="next-steps">
         <h2>قدم‌های بعدی ساخت</h2>
         <ol>
           <li className="done">قالب‌های برش — در حال استفاده</li>
-          <li>مشتری‌ها و اتصال قالب به مشتری</li>
+          <li className="done">مشتری‌ها و اتصال قالب به مشتری — در حال استفاده</li>
           <li>فاکتور و پیش‌فاکتور</li>
           <li>سفارش و وضعیت تولید</li>
         </ol>

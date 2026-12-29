@@ -225,3 +225,17 @@ button,input,select,textarea{font:inherit;color:inherit}
   *{transition:none!important;scroll-behavior:auto!important}
   .template-card:hover,.btn:hover,.stat-link:hover,.nav-link:hover{transform:none}
 }
+
+/* customers (step 2) — same curved modern language */
+.customer-card{gap:.55rem}
+.customer-top{display:flex;align-items:center;gap:.85rem;margin-top:.25rem}
+.customer-avatar{flex:none;width:58px;height:58px;border-radius:20px;display:grid;place-items:center;
+  font-size:1.45rem;font-weight:800;color:#4a351c;background:linear-gradient(135deg,#f3dfba,#e0ba76);
+  box-shadow:0 12px 24px -14px rgba(125,83,31,.7)}
+.customer-head{display:flex;flex-direction:column;min-width:0;flex:1}
+.customer-head .card-name{margin-top:0;overflow-wrap:anywhere}
+.customer-icon{color:var(--kraft);opacity:.75}
+.section-title{font-size:1.25rem;margin:1.4rem .4rem .9rem}
+.head-link{color:#f3dfba;font-weight:800;text-decoration:underline;text-underline-offset:4px}
+.stat-link-alt{background:var(--grad-dark)}
+@media (min-width:1024px){.stat-strip{grid-template-columns:repeat(3,1fr)}}

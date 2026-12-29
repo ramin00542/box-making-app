@@ -15,9 +15,10 @@ function Field({ name, label, errors, children, hint }: { name: string; label: s
     </div>
   );
 }
-export function TemplateForm({ action, initial, submitLabel, cancelHref }: {
+export function TemplateForm({ action, initial, submitLabel, cancelHref, customers = [] }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   initial: Values; submitLabel: string; cancelHref: string;
+  customers?: { id: string; name: string; brand: string | null }[];
 }) {
   const [state, formAction, pending] = useActionState(action, { errors: {}, values: initial });
   const v = { ...initial, ...state.values };
@@ -33,7 +34,13 @@ export function TemplateForm({ action, initial, submitLabel, cancelHref }: {
         <div className="form-grid">
           <Field name="code" label="کد قالب *" errors={e} hint="یکتا، مثل D-1024">{inp("code", { placeholder: "D-1024…", dir: "ltr", autoComplete: "off" })}</Field>
           <Field name="name" label="نام قالب / جعبه *" errors={e}>{inp("name", { placeholder: "مثلاً جعبه درب‌دار شیرینی…" })}</Field>
-          <Field name="customerName" label="مشتری یا برند" errors={e}>{inp("customerName", { placeholder: "نام مشتری…" })}</Field>
+          <Field name="customerId" label="مشتری ثبت‌شده" errors={e} hint="اگر مشتری در فهرست نیست، اول از بخش مشتری‌ها ثبتش کن">
+            <select id="customerId" name="customerId" defaultValue={v.customerId ?? ""}>
+              <option value="">بدون مشتری ثبت‌شده</option>
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.brand ? `${c.name} · ${c.brand}` : c.name}</option>)}
+            </select>
+          </Field>
+          <Field name="customerName" label="مشتری یا برند (متن آزاد)" errors={e} hint="فقط وقتی مشتری ثبت‌شده انتخاب نشده">{inp("customerName", { placeholder: "نام مشتری…" })}</Field>
           <Field name="boxType" label="نوع جعبه *" errors={e}>
             <select id="boxType" name="boxType" defaultValue={v.boxType ?? ""} aria-invalid={!!e.boxType}>
               <option value="">انتخاب کن…</option>

@@ -53,7 +53,7 @@ export function parseTemplateForm(get: (name: string) => FormDataEntryValue | st
 
   const usage = num("usageCount", "تعداد استفاده", { int: true });
   const data: TemplateInput = {
-    code, name, customerName: optText(get("customerName")), boxType, status,
+    code, name, customerName: optText(get("customerName")), customerId: optText(get("customerId")), boxType, status,
     lengthMm: num("lengthMm", "طول"), widthMm: num("widthMm", "عرض"), heightMm: num("heightMm", "ارتفاع"),
     sheetWidthMm: num("sheetWidthMm", "عرض ورق"), sheetHeightMm: num("sheetHeightMm", "طول ورق"),
     perSheet: num("perSheet", "تعداد در هر ورق", { int: true }),
