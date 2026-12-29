@@ -37,9 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.formatJalaliDateInput
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
-import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -48,6 +46,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -164,9 +163,10 @@ fun InvoiceEditScreen(
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
                             label = "شماره سند *",
-                            value = uiState.number.toPersianDigits(),
+                            value = uiState.number,
                             error = uiState.fieldErrors["number"],
                             helper = "شماره بعدی خودکار پیشنهاد شده؛ قابل ویرایش است",
+                            placeholder = "۱۰۰۱",
                             keyboardType = KeyboardType.Number,
                             onValueChange = { value ->
                                 onUpdate { it.copy(number = value) }
@@ -225,26 +225,27 @@ fun InvoiceEditScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
+                        WorkshopDateField(
                             label = "تاریخ صدور *",
-                            value = uiState.issuedAtText,
+                            millis = uiState.issuedAtMillis,
                             error = uiState.fieldErrors["issuedAt"],
-                            helper = "شمسی، مثل ۱۴۰۵/۰۹/۰۸",
-                            keyboardType = KeyboardType.Number,
-                            onValueChange = { value ->
-                                onUpdate { it.copy(issuedAtText = formatJalaliDateInput(value)) }
+                            helper = "از تقویم شمسی انتخاب کن",
+                            onSelect = { millis ->
+                                if (millis != null) {
+                                    onUpdate { it.copy(issuedAtMillis = millis) }
+                                }
                             },
                         )
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
+                        WorkshopDateField(
                             label = "تاریخ سررسید",
-                            value = uiState.dueAtText,
+                            millis = uiState.dueAtMillis,
                             error = uiState.fieldErrors["dueAt"],
-                            helper = "شمسی و اختیاری",
-                            keyboardType = KeyboardType.Number,
-                            onValueChange = { value ->
-                                onUpdate { it.copy(dueAtText = formatJalaliDateInput(value)) }
+                            helper = "اختیاری؛ از تقویم انتخاب کن",
+                            allowClear = true,
+                            onSelect = { millis ->
+                                onUpdate { it.copy(dueAtMillis = millis) }
                             },
                         )
                     }
@@ -269,6 +270,7 @@ fun InvoiceEditScreen(
                 uiState.rows.forEachIndexed { index, row ->
                     key(row.rowId) {
                     InvoiceRowEditor(
+                        currencyLabel = uiState.currencyUnit.label,
                         index = index,
                         row = row,
                         templateOptions = templateOptions,
@@ -289,7 +291,7 @@ fun InvoiceEditScreen(
                 )
             }
 
-            FormSection(title = "مبلغ‌ها (تومان)") {
+            FormSection(title = "مبلغ‌ها (${uiState.currencyUnit.label})") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
@@ -319,15 +321,15 @@ fun InvoiceEditScreen(
                 }
                 DetailRow(
                     label = "جمع ردیف‌ها",
-                    value = "${uiState.subtotal.toPersianText()} تومان",
+                    value = "${uiState.subtotal.toPersianText()} ${uiState.currencyUnit.label}",
                 )
                 DetailRow(
                     label = "جمع کل",
-                    value = "${uiState.total.toPersianText()} تومان",
+                    value = "${uiState.total.toPersianText()} ${uiState.currencyUnit.label}",
                 )
                 DetailRow(
                     label = "مانده",
-                    value = "${uiState.remaining.toPersianText()} تومان",
+                    value = "${uiState.remaining.toPersianText()} ${uiState.currencyUnit.label}",
                 )
                 WorkshopTextField(
                     label = "توضیحات",
@@ -364,6 +366,7 @@ fun InvoiceEditScreen(
 /** یک ردیف فاکتور در فرم؛ قالب اختیاری شرح را خودکار پر می‌کند. */
 @Composable
 private fun InvoiceRowEditor(
+    currencyLabel: String,
     index: Int,
     row: InvoiceItemRowState,
     templateOptions: List<InvoiceTemplateOption>,
@@ -461,7 +464,7 @@ private fun InvoiceRowEditor(
             }
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
-                    label = "قیمت واحد (تومان) *",
+                    label = "قیمت واحد ($currencyLabel) *",
                     value = row.unitPrice,
                     placeholder = "۸۵۰۰",
                     keyboardType = KeyboardType.Number,
@@ -486,7 +489,7 @@ private fun InvoiceRowEditor(
                     color = WorkshopColors.Muted,
                 )
                 Text(
-                    text = "${lineTotal.toPersianText()} تومان",
+                    text = "${lineTotal.toPersianText()} $currencyLabel",
                     fontWeight = FontWeight.ExtraBold,
                 )
             }

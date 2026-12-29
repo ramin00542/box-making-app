@@ -72,18 +72,3 @@ fun Double.toPersianMeasureText(): String {
     return text.map { ch -> if (ch.isDigit()) persian[ch - '0'] else if (ch == '.') '٫' else ch }
         .joinToString("")
 }
-
-/**
- * ماسک ورود تاریخ شمسی: کاربر فقط رقم می‌زند و جداکننده خودش می‌آید،
- * چون صفحه‌کلید عددی اسلش ندارد. خروجی با رقم فارسی نمایش داده می‌شود.
- */
-fun formatJalaliDateInput(raw: String): String {
-    val digits = normalizeNumberText(raw).filter { it.isDigit() }.take(8)
-    val persian = "۰۱۲۳۴۵۶۷۸۹"
-    val builder = StringBuilder()
-    digits.forEachIndexed { index, ch ->
-        if (index == 4 || index == 6) builder.append('/')
-        builder.append(persian[ch - '0'])
-    }
-    return builder.toString()
-}

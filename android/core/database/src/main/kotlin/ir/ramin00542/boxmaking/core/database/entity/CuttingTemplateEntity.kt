@@ -21,6 +21,8 @@ data class CuttingTemplateEntity(
     /** اتصال به مشتری ثبت‌شده؛ ماژول مشتری در قدم بعدی می‌آید. */
     val customerId: Long? = null,
     val boxType: String,
+    /** نوع تیغه بر اساس پوینت؛ مقدار BladeType یا null یعنی ثبت نشده. */
+    val bladeType: String? = null,
     val status: String = "active",
     val lengthMm: Double? = null,
     val widthMm: Double? = null,

@@ -1,0 +1,78 @@
+package ir.ramin00542.boxmaking.feature.settings.data
+
+import android.content.Context
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import ir.ramin00542.boxmaking.core.common.AppSettings
+import ir.ramin00542.boxmaking.core.common.BladeType
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
+import ir.ramin00542.boxmaking.core.common.ThemeMode
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * ذخیره تنظیمات در SharedPreferences گوشی؛ هر تغییر همان لحظه ذخیره و
+ * در [settings] منتشر می‌شود تا تم و واحد پول همه صفحه‌ها عوض شود.
+ */
+@Singleton
+class SettingsRepositoryImpl @Inject constructor(
+    @ApplicationContext context: Context,
+) : SettingsRepository {
+
+    private val preferences =
+        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    private val _settings = MutableStateFlow(read())
+    override val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private fun read(): AppSettings = AppSettings(
+        workshopName = preferences.getString(KEY_WORKSHOP_NAME, "").orEmpty(),
+        themeMode = ThemeMode.fromValue(preferences.getString(KEY_THEME, null)),
+        currencyUnit = CurrencyUnit.fromValue(
+            preferences.getString(KEY_CURRENCY, null),
+        ),
+        defaultBladeType = BladeType.fromValue(
+            preferences.getString(KEY_DEFAULT_BLADE, null),
+        ),
+    )
+
+    override fun update(transform: (AppSettings) -> AppSettings) {
+        _settings.update { current ->
+            val next = transform(current)
+            preferences.edit()
+                .putString(KEY_WORKSHOP_NAME, next.workshopName)
+                .putString(KEY_THEME, next.themeMode.value)
+                .putString(KEY_CURRENCY, next.currencyUnit.value)
+                .putString(KEY_DEFAULT_BLADE, next.defaultBladeType?.value)
+                .apply()
+            next
+        }
+    }
+
+    private companion object {
+        const val PREFERENCES_NAME = "box-making-settings"
+        const val KEY_WORKSHOP_NAME = "workshop_name"
+        const val KEY_THEME = "theme_mode"
+        const val KEY_CURRENCY = "currency_unit"
+        const val KEY_DEFAULT_BLADE = "default_blade_type"
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object SettingsModule {
+
+    @Provides
+    @Singleton
+    fun provideSettingsRepository(
+        impl: SettingsRepositoryImpl,
+    ): SettingsRepository = impl
+}

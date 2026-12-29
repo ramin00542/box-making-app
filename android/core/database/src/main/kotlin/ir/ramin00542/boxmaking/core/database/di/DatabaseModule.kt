@@ -12,6 +12,7 @@ import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_2_3
 import javax.inject.Singleton
 
 @Module
@@ -27,7 +28,7 @@ object DatabaseModule {
             BoxMakingDatabase.NAME,
         )
             // مهاجرت واقعی تا داده قالب‌های نسخه ۱ کاربر پاک نشود.
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides

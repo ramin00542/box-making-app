@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.data.mapper
 
+import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.database.dao.TemplateWithCustomer
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
@@ -13,6 +14,7 @@ fun CuttingTemplateEntity.toDomain(): CuttingTemplate = CuttingTemplate(
     customerName = customerName,
     customerId = customerId,
     boxType = boxType,
+    bladeType = BladeType.fromValue(bladeType),
     status = TemplateStatus.fromValue(status),
     lengthMm = lengthMm,
     widthMm = widthMm,
@@ -42,6 +44,7 @@ fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
     customerName = customerName,
     customerId = customerId,
     boxType = boxType,
+    bladeType = bladeType?.value,
     status = status.value,
     lengthMm = lengthMm,
     widthMm = widthMm,

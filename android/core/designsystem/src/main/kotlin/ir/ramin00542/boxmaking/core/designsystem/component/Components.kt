@@ -153,7 +153,7 @@ fun CurvedHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.HeaderHeight)
-            .shadow(6.dp, RoundedCornerShape(32.dp), clip = false)
+            .shadow(2.dp, RoundedCornerShape(32.dp), clip = false)
             .clip(RoundedCornerShape(32.dp))
             .background(WorkshopColors.DarkGradient),
     ) {
@@ -244,7 +244,7 @@ fun PrimaryPillButton(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .height(WorkshopSizes.HeaderActionHeight)
-            .shadow(4.dp, RoundedCornerShape(50), clip = false)
+            .shadow(1.dp, RoundedCornerShape(50), clip = false)
             .clip(RoundedCornerShape(50))
             .background(brush)
             .alpha(if (enabled) 1f else 0.55f)
@@ -361,7 +361,7 @@ fun WorkshopCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
+            .shadow(1.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.CardGradient)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
@@ -407,7 +407,7 @@ fun PillSearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.SearchHeight)
-            .shadow(3.dp, RoundedCornerShape(30.dp), clip = false)
+            .shadow(1.dp, RoundedCornerShape(30.dp), clip = false)
             .clip(RoundedCornerShape(30.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(30.dp))
@@ -461,8 +461,8 @@ fun PillSearchField(
             textStyle = fieldTextStyle(),
             shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
+                focusedContainerColor = WorkshopColors.Surface,
+                unfocusedContainerColor = WorkshopColors.Surface,
                 focusedBorderColor = WorkshopColors.Kraft,
                 unfocusedBorderColor = WorkshopColors.Line,
             ),
@@ -476,7 +476,7 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(WorkshopColors.Ink)
+            .background(Color(0xFF2A2118))
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Text(
@@ -501,7 +501,7 @@ fun StatusChip(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(containerColor)
+            .background(contentColor.copy(alpha = 0.16f))
             .padding(horizontal = 13.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -540,7 +540,7 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFF5F421A),
+            color = WorkshopColors.KraftDeep,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -554,7 +554,7 @@ fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(58.dp)
-            .shadow(3.dp, RoundedCornerShape(20.dp), clip = false)
+            .shadow(1.dp, RoundedCornerShape(20.dp), clip = false)
             .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
@@ -626,7 +626,7 @@ fun FormSection(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
+            .shadow(1.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.Surface)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp)),
@@ -721,9 +721,9 @@ fun WorkshopTextField(
             minLines = minLines,
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                errorContainerColor = Color.White,
+                focusedContainerColor = WorkshopColors.Surface,
+                unfocusedContainerColor = WorkshopColors.Surface,
+                errorContainerColor = WorkshopColors.Surface,
                 focusedBorderColor = WorkshopColors.Kraft,
                 unfocusedBorderColor = WorkshopColors.Line,
                 errorBorderColor = WorkshopColors.Danger,
@@ -818,7 +818,7 @@ fun WorkshopDropdown(
                 .fillMaxWidth()
                 .height(WorkshopSizes.FieldHeight)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
+                .background(WorkshopColors.Surface)
                 .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
                 .semantics {
                     role = Role.Button
@@ -1033,7 +1033,7 @@ fun SummaryChip(
 ) {
     Box(
         modifier = modifier
-            .shadow(2.dp, RoundedCornerShape(50), clip = false)
+            .shadow(1.dp, RoundedCornerShape(50), clip = false)
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
@@ -1178,9 +1178,9 @@ fun FloatingBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight)
-            .shadow(8.dp, RoundedCornerShape(32.dp), clip = false),
+            .shadow(2.dp, RoundedCornerShape(32.dp), clip = false),
         shape = RoundedCornerShape(32.dp),
-        color = WorkshopColors.Ink.copy(alpha = 0.96f),
+        color = Color(0xFF241C14).copy(alpha = 0.97f),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -1198,8 +1198,8 @@ fun FloatingBottomNav(
             val indicatorOffset by animateDpAsState(
                 targetValue = indicatorTarget,
                 animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = 420f,
+                    dampingRatio = 1f,
+                    stiffness = 320f,
                 ),
                 label = "bottomNavIndicator",
             )
@@ -1225,10 +1225,7 @@ fun FloatingBottomNav(
                     )
                     val iconScale by animateFloatAsState(
                         targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = 0.7f,
-                            stiffness = 500f,
-                        ),
+                        animationSpec = tween(durationMillis = 180),
                         label = "bottomNavIconScale",
                     )
                     Column(

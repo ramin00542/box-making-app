@@ -84,3 +84,15 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۲ به ۳: ستون نوع تیغه به قالب اضافه می‌شود. ستون تازه
+ * nullable است و داده قالب‌های موجود دست نمی‌خورد؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `bladeType` TEXT",
+        )
+    }
+}

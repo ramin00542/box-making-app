@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates
 
+import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
@@ -89,7 +90,7 @@ class SaveTemplateUseCaseTest {
     @Test
     fun `validator reports persian errors for bad fields`() {
         val errors = TemplateValidator.validate(
-            CuttingTemplate(code = "کد فارسی", name = "", boxType = "نامعتبر", lengthMm = 0.0),
+            CuttingTemplate(code = "کد فارسی", name = "", boxType = "", lengthMm = 0.0),
         )
         assertEquals(
             setOf("code", "name", "boxType", "lengthMm"),
@@ -105,6 +106,19 @@ class SaveTemplateUseCaseTest {
         assertEquals("D-1024", saved.code)
         val result = useCase(validTemplate(code = "D-1024"))
         assertTrue(result is SaveTemplateResult.Invalid)
+    }
+
+    @Test
+    fun `custom box type and blade type are saved`() = runTest {
+        val useCase = SaveTemplateUseCase(FakeTemplateRepository())
+        val result = useCase(
+            validTemplate().copy(boxType = "جعبه بالشتی", bladeType = BladeType.PT_2),
+        )
+        assertTrue(result is SaveTemplateResult.Success)
+        val saved = (result as SaveTemplateResult.Success).template
+        assertEquals("جعبه بالشتی", saved.boxType)
+        assertEquals(BladeType.PT_2, saved.bladeType)
+        assertEquals(0.71, saved.bladeType?.thicknessMm ?: 0.0, 0.001)
     }
 
     @Test

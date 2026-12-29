@@ -1,0 +1,63 @@
+package ir.ramin00542.boxmaking.core.common
+
+import kotlinx.coroutines.flow.StateFlow
+
+/** حالت تم برنامه؛ انتخاب کاربر در تنظیمات ذخیره می‌شود. */
+enum class ThemeMode(val value: String, val label: String) {
+    SYSTEM("system", "پیروی از سیستم"),
+    LIGHT("light", "روشن"),
+    DARK("dark", "تیره"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): ThemeMode =
+            entries.firstOrNull { it.value == value } ?: SYSTEM
+    }
+}
+
+/**
+ * واحد نمایش و ورودی پول. مبلغ ذخیره‌شده در دیتابیس همیشه تومان صحیح است
+ * تا داده موجود خراب نشود؛ ریال فقط هنگام نمایش و ورودی تبدیل می‌شود.
+ */
+enum class CurrencyUnit(val value: String, val label: String) {
+    TOMAN("toman", "تومان"),
+    RIAL("rial", "ریال"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): CurrencyUnit =
+            entries.firstOrNull { it.value == value } ?: TOMAN
+    }
+}
+
+/** نوع تیغه قالب برش بر اساس ضخامت؛ مقدار ذخیره‌شده در دیتابیس [value] است. */
+enum class BladeType(val value: String, val label: String, val thicknessMm: Double) {
+    PT_1("1pt", "۱ پوینت (۰٫۳۵ میلی‌متر)", 0.35),
+    PT_1_5("1.5pt", "۱٫۵ پوینت (۰٫۵۳ میلی‌متر)", 0.53),
+    PT_2("2pt", "۲ پوینت (۰٫۷۱ میلی‌متر)", 0.71),
+    PT_3("3pt", "۳ پوینت (۱٫۰۵ میلی‌متر)", 1.05),
+    PT_4("4pt", "۴ پوینت (۱٫۴۱ میلی‌متر)", 1.41),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): BladeType? =
+            entries.firstOrNull { it.value == value }
+    }
+}
+
+/** تنظیمات ماندگار برنامه که روی گوشی ذخیره می‌شود. */
+data class AppSettings(
+    val workshopName: String = "",
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
+    val defaultBladeType: BladeType? = null,
+)
+
+/**
+ * قرارداد خواندن و نوشتن تنظیمات. پیاده‌سازی در ماژول تنظیمات است و
+ * بقیه ماژول‌ها فقط همین قرارداد مشترک را می‌بینند.
+ */
+interface SettingsRepository {
+    val settings: StateFlow<AppSettings>
+    fun update(transform: (AppSettings) -> AppSettings)
+}

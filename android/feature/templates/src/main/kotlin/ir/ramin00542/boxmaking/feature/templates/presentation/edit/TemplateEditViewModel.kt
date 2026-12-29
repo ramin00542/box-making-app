@@ -6,7 +6,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.parseOptionalDouble
 import ir.ramin00542.boxmaking.core.common.parseOptionalInt
-import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.BladeType
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
@@ -35,6 +39,10 @@ data class TemplateEditUiState(
     val customerName: String = "",
     val customerId: Long? = null,
     val boxType: String = BOX_TYPES.first(),
+    /** متن نوع سفارشی وقتی گزینه «سایر» انتخاب شده است. */
+    val customBoxType: String = "",
+    val bladeType: BladeType? = null,
+    val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val status: TemplateStatus = TemplateStatus.ACTIVE,
     val lengthMm: String = "",
     val widthMm: String = "",
@@ -64,6 +72,7 @@ class TemplateEditViewModel @Inject constructor(
     private val getTemplate: GetTemplateUseCase,
     private val saveTemplate: SaveTemplateUseCase,
     observeCustomerOptions: ObserveCustomerOptionsUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val templateId: Long = savedStateHandle.get<Long>(ARG_TEMPLATE_ID) ?: 0L
@@ -72,7 +81,17 @@ class TemplateEditViewModel @Inject constructor(
     private var existing: CuttingTemplate? = null
 
     private val _uiState = MutableStateFlow(
-        TemplateEditUiState(templateId = templateId, isLoading = templateId != 0L),
+        TemplateEditUiState(
+            templateId = templateId,
+            isLoading = templateId != 0L,
+            // قالب تازه با تیغه پیش‌فرض تنظیمات شروع می‌شود.
+            bladeType = if (templateId == 0L) {
+                settingsRepository.settings.value.defaultBladeType
+            } else {
+                null
+            },
+            currencyUnit = settingsRepository.settings.value.currencyUnit,
+        ),
     )
 
     /** نسخه اولیه فرم برای تشخیص تغییرات ذخیره‌نشده. */
@@ -103,7 +122,17 @@ class TemplateEditViewModel @Inject constructor(
                             name = template.name,
                             customerName = template.customerName.orEmpty(),
                             customerId = template.customerId,
-                            boxType = template.boxType,
+                            boxType = if (template.boxType in BOX_TYPES) {
+                                template.boxType
+                            } else {
+                                "سایر"
+                            },
+                            customBoxType = if (template.boxType in BOX_TYPES) {
+                                ""
+                            } else {
+                                template.boxType
+                            },
+                            bladeType = template.bladeType,
                             status = template.status,
                             lengthMm = template.lengthMm.asFieldText(),
                             widthMm = template.widthMm.asFieldText(),
@@ -116,7 +145,7 @@ class TemplateEditViewModel @Inject constructor(
                             printCoating = template.printCoating.orEmpty(),
                             storageLocation = template.storageLocation.orEmpty(),
                             maker = template.maker.orEmpty(),
-                            madeCost = template.madeCost?.toString().orEmpty(),
+                            madeCost = template.madeCost?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             usageCount = template.usageCount.toString(),
                             notes = template.notes.orEmpty(),
                             tags = template.tags.orEmpty(),
@@ -169,13 +198,21 @@ class TemplateEditViewModel @Inject constructor(
                 null
             }
 
+        if (state.boxType == "سایر" && state.customBoxType.isBlank()) {
+            errors["customBoxType"] = "نوع جعبه را بنویس."
+        }
         val template = CuttingTemplate(
             id = state.templateId,
             code = state.code,
             name = state.name,
             customerName = state.customerName.ifBlank { null },
             customerId = state.customerId,
-            boxType = state.boxType,
+            boxType = if (state.boxType == "سایر") {
+                state.customBoxType.trim()
+            } else {
+                state.boxType
+            },
+            bladeType = state.bladeType,
             status = state.status,
             lengthMm = doubleField("lengthMm", "طول", state.lengthMm),
             widthMm = doubleField("widthMm", "عرض", state.widthMm),
@@ -190,9 +227,10 @@ class TemplateEditViewModel @Inject constructor(
             madeAt = existing?.madeAt,
             maker = state.maker.ifBlank { null },
             madeCost = try {
-                parseOptionalLong(state.madeCost)
+                parseMoneyInput(state.madeCost, state.currencyUnit)
             } catch (e: NumberFormatException) {
-                errors["madeCost"] = "هزینه ساخت باید عدد صحیح باشد."
+                errors["madeCost"] =
+                    "هزینه ساخت باید عدد صحیح ${state.currencyUnit.label} باشد."
                 null
             },
             usageCount = intField("usageCount", "تعداد استفاده", state.usageCount) ?: 0,

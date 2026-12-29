@@ -8,10 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -20,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -27,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.Font
@@ -41,6 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
+import javax.inject.Inject
 import ir.ramin00542.boxmaking.core.designsystem.component.BottomNavItem
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingBottomNav
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopBackground
@@ -57,6 +57,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceEditVie
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceListRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditViewModel
+import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListRoute
 
 /**
@@ -76,6 +77,7 @@ private object Routes {
         "customers/{${CustomerEditViewModel.ARG_CUSTOMER_ID}}/edit"
 
     const val INVOICES = "invoices"
+    const val SETTINGS = "settings"
     const val INVOICE_NEW =
         "invoices/new?${InvoiceEditViewModel.ARG_CUSTOMER_ID}=" +
             "{${InvoiceEditViewModel.ARG_CUSTOMER_ID}}"
@@ -91,7 +93,12 @@ private object Routes {
     fun invoiceEdit(id: Long): String = "invoices/$id/edit"
 }
 
-private val TAB_ROUTES = listOf(Routes.TEMPLATES, Routes.CUSTOMERS, Routes.INVOICES)
+private val TAB_ROUTES = listOf(
+    Routes.TEMPLATES,
+    Routes.CUSTOMERS,
+    Routes.INVOICES,
+    Routes.SETTINGS,
+)
 
 /** فونت وزیرمتن داخل برنامه، با مجوز OFL (سندش در docs پروژه است). */
 private val Vazirmatn = FontFamily(
@@ -104,11 +111,20 @@ private val Vazirmatn = FontFamily(
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BoxMakingTheme(fontFamily = Vazirmatn) {
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+            BoxMakingTheme(
+                fontFamily = Vazirmatn,
+                themeMode = settings.themeMode,
+                currencyUnit = settings.currencyUnit,
+                workshopName = settings.workshopName,
+            ) {
                 WorkshopBackground {
                     BoxMakingApp()
                 }
@@ -138,14 +154,8 @@ private fun BoxMakingApp() {
         bottomBar = {
             AnimatedVisibility(
                 visible = selectedTab >= 0,
-                enter = slideInVertically(
-                    animationSpec = tween(durationMillis = 260),
-                    initialOffsetY = { it },
-                ) + fadeIn(animationSpec = tween(durationMillis = 200)),
-                exit = slideOutVertically(
-                    animationSpec = tween(durationMillis = 200),
-                    targetOffsetY = { it },
-                ) + fadeOut(animationSpec = tween(durationMillis = 160)),
+                enter = fadeIn(animationSpec = tween(durationMillis = 180)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 140)),
             ) {
                 Box(
                     modifier = Modifier
@@ -157,6 +167,7 @@ private fun BoxMakingApp() {
                             BottomNavItem("قالب‌های برش", Icons.Filled.Build),
                             BottomNavItem("مشتری‌ها", Icons.Filled.Person),
                             BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
+                            BottomNavItem("تنظیمات", Icons.Filled.Settings),
                         ),
                         selectedIndex = lastSelectedTab,
                         onSelect = { index ->
@@ -185,33 +196,19 @@ private fun BoxMakingApp() {
             NavHost(
                 navController = navController,
                 startDestination = Routes.TEMPLATES,
+                // یک گذار واحد و ملایم؛ ترکیب fade و slide و محوشدن
+                // ناوبری روی هم می‌افتاد و حرکت تیک‌تیک دیده می‌شد.
                 enterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 220)) +
-                        slideInHorizontally(
-                            animationSpec = tween(durationMillis = 260),
-                            initialOffsetX = { it / 10 },
-                        )
+                    fadeIn(animationSpec = tween(durationMillis = 180))
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 160)) +
-                        slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 200),
-                            targetOffsetX = { -it / 14 },
-                        )
+                    fadeOut(animationSpec = tween(durationMillis = 140))
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 220)) +
-                        slideInHorizontally(
-                            animationSpec = tween(durationMillis = 260),
-                            initialOffsetX = { -it / 10 },
-                        )
+                    fadeIn(animationSpec = tween(durationMillis = 180))
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 160)) +
-                        slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 200),
-                            targetOffsetX = { it / 14 },
-                        )
+                    fadeOut(animationSpec = tween(durationMillis = 140))
                 },
             ) {
                 composable(Routes.TEMPLATES) {
@@ -315,6 +312,9 @@ private fun BoxMakingApp() {
                             navigateSingle(Routes.invoiceEdit(id))
                         },
                     )
+                }
+                composable(Routes.SETTINGS) {
+                    SettingsRoute()
                 }
                 composable(
                     route = Routes.INVOICE_EDIT,

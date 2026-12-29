@@ -4,7 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
@@ -40,6 +41,7 @@ class InvoiceDetailViewModel @Inject constructor(
     private val markPaid: MarkInvoicePaidUseCase,
     private val setStatus: SetInvoiceStatusUseCase,
     private val deleteInvoice: DeleteInvoiceUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     val invoiceId: Long = savedStateHandle.get<Long>(ARG_INVOICE_ID) ?: 0L
@@ -65,7 +67,10 @@ class InvoiceDetailViewModel @Inject constructor(
         if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
         val amount = try {
-            parseOptionalLong(local.value.paymentText)
+            parseMoneyInput(
+                local.value.paymentText,
+                settingsRepository.settings.value.currencyUnit,
+            )
         } catch (e: NumberFormatException) {
             null
         }

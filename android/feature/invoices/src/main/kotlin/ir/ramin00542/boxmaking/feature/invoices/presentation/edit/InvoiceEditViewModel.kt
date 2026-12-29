@@ -4,8 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
@@ -18,9 +22,6 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceTem
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceResult
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SuggestNextInvoiceNumberUseCase
-import ir.ramin00542.boxmaking.feature.invoices.presentation.jalaliText
-import ir.ramin00542.boxmaking.feature.invoices.presentation.parseJalaliText
-import ir.ramin00542.boxmaking.feature.invoices.presentation.todayJalaliText
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,8 +60,9 @@ data class InvoiceEditUiState(
     val statusChoice: InvoiceStatus = InvoiceStatus.ISSUED,
     val customerId: Long? = null,
     val customerName: String = "",
-    val issuedAtText: String = todayJalaliText(),
-    val dueAtText: String = "",
+    val issuedAtMillis: Long = System.currentTimeMillis(),
+    val dueAtMillis: Long? = null,
+    val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val rows: List<InvoiceItemRowState> = listOf(InvoiceItemRowState()),
     val discount: String = "",
     val paidAmount: String = "",
@@ -105,6 +107,7 @@ class InvoiceEditViewModel @Inject constructor(
     private val suggestNextNumber: SuggestNextInvoiceNumberUseCase,
     observeCustomerOptions: ObserveInvoiceCustomerOptionsUseCase,
     observeTemplateOptions: ObserveInvoiceTemplateOptionsUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val invoiceId: Long = savedStateHandle.get<Long>(ARG_INVOICE_ID) ?: 0L
@@ -117,6 +120,7 @@ class InvoiceEditViewModel @Inject constructor(
             invoiceId = invoiceId,
             customerId = presetCustomerId.takeIf { it != 0L },
             isLoading = invoiceId != 0L,
+            currencyUnit = settingsRepository.settings.value.currencyUnit,
         ),
     )
     val uiState: StateFlow<InvoiceEditUiState> = _uiState.asStateFlow()
@@ -170,20 +174,20 @@ class InvoiceEditViewModel @Inject constructor(
                             },
                             customerId = invoice.customerId,
                             customerName = invoice.customerName.orEmpty(),
-                            issuedAtText = jalaliText(invoice.issuedAt),
-                            dueAtText = jalaliText(invoice.dueAt),
+                            issuedAtMillis = invoice.issuedAt,
+                            dueAtMillis = invoice.dueAt,
                             rows = invoice.items.map { item ->
                                 InvoiceItemRowState(
                                     templateId = item.templateId,
                                     description = item.description,
                                     quantity = item.quantity.toString(),
-                                    unitPrice = item.unitPrice.toString(),
+                                    unitPrice = item.unitPrice.toMoneyInputText(state.currencyUnit),
                                 )
                             }.ifEmpty { listOf(InvoiceItemRowState()) },
                             discount = invoice.discount.takeIf { it != 0L }
-                                ?.toString().orEmpty(),
+                                ?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             paidAmount = invoice.paidAmount.takeIf { it != 0L }
-                                ?.toString().orEmpty(),
+                                ?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             notes = invoice.notes.orEmpty(),
                         )
                     }
@@ -265,27 +269,16 @@ class InvoiceEditViewModel @Inject constructor(
         if (state.isSaving || state.notFound || state.isLoading) return
 
         val errors = mutableMapOf<String, String>()
-        val issuedAt = parseJalaliText(state.issuedAtText)
-        if (issuedAt == null) {
-            errors["issuedAt"] = "تاریخ صدور را شمسی وارد کن؛ مثل ۱۴۰۵/۰۹/۰۸."
-        }
-        val dueAt = if (state.dueAtText.isBlank()) {
-            null
-        } else {
-            parseJalaliText(state.dueAtText).also {
-                if (it == null) {
-                    errors["dueAt"] = "تاریخ سررسید را شمسی وارد کن؛ مثل ۱۴۰۵/۰۹/۲۰."
-                }
-            }
-        }
+        val issuedAt = state.issuedAtMillis
+        val dueAt = state.dueAtMillis
 
         fun money(field: String, label: String, raw: String): Long =
             try {
-                val value = parseOptionalLong(raw) ?: 0
+                val value = parseMoneyInput(raw, state.currencyUnit) ?: 0
                 if (value < 0) errors[field] = "$label نمی‌تواند منفی باشد."
                 value
             } catch (e: NumberFormatException) {
-                errors[field] = "$label باید عدد صحیح تومان باشد."
+                errors[field] = "$label باید عدد صحیح ${state.currencyUnit.label} باشد."
                 0
             }
 
@@ -302,7 +295,7 @@ class InvoiceEditViewModel @Inject constructor(
                 null
             }
             val unitPrice = try {
-                parseOptionalLong(row.unitPrice)
+                parseMoneyInput(row.unitPrice, state.currencyUnit)
             } catch (e: NumberFormatException) {
                 null
             }
@@ -314,7 +307,7 @@ class InvoiceEditViewModel @Inject constructor(
                         "تعداد ردیف ${index + 1} باید عدد صحیح بزرگ‌تر از صفر باشد."
                 unitPrice == null || unitPrice < 0 ->
                     errors["item-$index"] =
-                        "قیمت واحد ردیف ${index + 1} باید عدد صحیح تومان و نامنفی باشد."
+                        "قیمت واحد ردیف ${index + 1} باید عدد صحیح ${state.currencyUnit.label} و نامنفی باشد."
                 else -> items += InvoiceItem(
                     templateId = row.templateId,
                     description = row.description,
@@ -324,7 +317,7 @@ class InvoiceEditViewModel @Inject constructor(
             }
         }
 
-        if (issuedAt != null && dueAt != null && dueAt < issuedAt) {
+        if (dueAt != null && dueAt < issuedAt) {
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
 
@@ -332,7 +325,7 @@ class InvoiceEditViewModel @Inject constructor(
             id = state.invoiceId,
             number = normalizeNumberText(state.number),
             type = state.type,
-            issuedAt = issuedAt ?: 0,
+            issuedAt = issuedAt,
             dueAt = dueAt,
             customerId = state.customerId,
             customerName = state.customerName.ifBlank { null },

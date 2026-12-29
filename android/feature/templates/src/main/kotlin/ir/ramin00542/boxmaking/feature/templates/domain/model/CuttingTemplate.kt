@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.templates.domain.model
 
+import ir.ramin00542.boxmaking.core.common.BladeType
+
 /** وضعیت قالب؛ همان مقادیر نسخه وب تا داده‌ها بین دو نسخه قابل انتقال بمانند. */
 enum class TemplateStatus(val value: String, val label: String) {
     ACTIVE("active", "فعال"),
@@ -38,6 +40,8 @@ data class CuttingTemplate(
     /** نام نمایشی مشتری ثبت‌شده (برند یا نام) برای کارت؛ از اتصال خوانده می‌شود. */
     val customerLabel: String? = null,
     val boxType: String,
+    /** نوع تیغه قالب برش؛ null یعنی ثبت نشده. */
+    val bladeType: BladeType? = null,
     val status: TemplateStatus = TemplateStatus.ACTIVE,
     val lengthMm: Double? = null,
     val widthMm: Double? = null,

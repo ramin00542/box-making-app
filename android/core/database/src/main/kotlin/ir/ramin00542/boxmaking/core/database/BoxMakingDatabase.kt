@@ -22,7 +22,7 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
         InvoiceEntity::class,
         InvoiceItemEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {

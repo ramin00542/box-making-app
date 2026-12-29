@@ -4,9 +4,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -16,38 +22,106 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.ThemeMode
 
 /**
  * سیستم طراحی «میز برش کارگاه»؛ دقیقاً همان توکن‌های نسخه وب (`globals.css`)
  * که کاربر پسندیده بود: زمینه کرافت گرم، سربرگ گرافیت تیره با هاله کهربایی،
  * کارت‌های منحنی ۲۸ تا ۳۲، دکمه و جستجوی قرصی، بدون ایموجی.
+ *
+ * رنگ‌های جاری برنامه. مقدارها state هستند تا با عوض‌شدن تم روشن/تیره
+ * همه صفحه‌ها بدون بازسازی دستی دوباره رنگ بگیرند؛ [BoxMakingTheme]
+ * قبل از نمایش محتوا پالت درست را اعمال می‌کند.
  */
 object WorkshopColors {
-    val Bg = Color(0xFFF5EFE3)
-    val Surface = Color(0xFFFFFDF8)
-    val Surface2 = Color(0xFFFAF3E6)
-    val Ink = Color(0xFF2A2118)
-    val Muted = Color(0xFF756552)
-    val Line = Color(0xFFE6D9C2)
-    val Kraft = Color(0xFFB57E35)
-    val KraftDeep = Color(0xFF7D531F)
-    val KraftSoft = Color(0xFFF6E8CF)
-    val Danger = Color(0xFFA83A28)
-    val Ok = Color(0xFF3F6D43)
-    val Warn = Color(0xFF8F620D)
+    var Bg by mutableStateOf(Color(0xFFF5EFE3))
+    var Surface by mutableStateOf(Color(0xFFFFFDF8))
+    var Surface2 by mutableStateOf(Color(0xFFFAF3E6))
+    var Ink by mutableStateOf(Color(0xFF2A2118))
+    var Muted by mutableStateOf(Color(0xFF756552))
+    var Line by mutableStateOf(Color(0xFFE6D9C2))
+    var Kraft by mutableStateOf(Color(0xFFB57E35))
+    var KraftDeep by mutableStateOf(Color(0xFF7D531F))
+    var KraftSoft by mutableStateOf(Color(0xFFF6E8CF))
+    var Danger by mutableStateOf(Color(0xFFA83A28))
+    var Ok by mutableStateOf(Color(0xFF3F6D43))
+    var Warn by mutableStateOf(Color(0xFF8F620D))
     val HeaderText = Color(0xFFF7EFE0)
     val HeaderSub = Color(0xFFDCCDB2)
     val HeaderButtonText = Color(0xFF4A351C)
 
-    val KraftGradient: Brush = Brush.linearGradient(listOf(Color(0xFF96682A), Color(0xFF7D531F)))
+    var KraftGradient by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFF96682A), Color(0xFF7D531F))),
+    )
     val DarkGradient: Brush = Brush.linearGradient(
         listOf(Color(0xFF3A2D1E), Color(0xFF2A2118), Color(0xFF4A351C)),
     )
-    val CardGradient: Brush = Brush.linearGradient(listOf(Color(0xFFFFFDF8), Color(0xFFFAF1DE)))
-    val HeaderButtonGradient: Brush = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE3C07E)))
-    val AvatarGradient: Brush = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE0BA76)))
-    val DangerGradient: Brush = Brush.linearGradient(listOf(Color(0xFFC04A33), Color(0xFF93301F)))
+    var CardGradient by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFFFFFDF8), Color(0xFFFAF1DE))),
+    )
+    val HeaderButtonGradient: Brush =
+        Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE3C07E)))
+    val AvatarGradient: Brush =
+        Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE0BA76)))
+    val DangerGradient: Brush =
+        Brush.linearGradient(listOf(Color(0xFFC04A33), Color(0xFF93301F)))
+
+    private var paletteDark: Boolean? = null
+
+    /** اعمال پالت روشن یا تیره؛ هویت کرافت و گرافیت در هر دو می‌ماند. */
+    fun applyPalette(dark: Boolean) {
+        // فقط هنگام تغییر تم؛ وگرنه گرادیان تازه در هر بازترکیب خواننده‌ها
+        // را دوباره باطل می‌کند و حرکت تیک‌تیک می‌شود.
+        if (paletteDark == dark) return
+        paletteDark = dark
+        if (dark) {
+            Bg = Color(0xFF17120D)
+            Surface = Color(0xFF241C14)
+            Surface2 = Color(0xFF2E2418)
+            Ink = Color(0xFFF3E9D7)
+            Muted = Color(0xFFC4B096)
+            Line = Color(0xFF4A3A28)
+            Kraft = Color(0xFFD29A4A)
+            KraftDeep = Color(0xFFE3B96F)
+            KraftSoft = Color(0xFF3D2E1B)
+            Danger = Color(0xFFE08A76)
+            Ok = Color(0xFF9CC49A)
+            Warn = Color(0xFFE3C07E)
+            KraftGradient = Brush.linearGradient(
+                listOf(Color(0xFFB57E35), Color(0xFF96682A)),
+            )
+            CardGradient = Brush.linearGradient(
+                listOf(Color(0xFF2A2118), Color(0xFF241C14)),
+            )
+        } else {
+            Bg = Color(0xFFF5EFE3)
+            Surface = Color(0xFFFFFDF8)
+            Surface2 = Color(0xFFFAF3E6)
+            Ink = Color(0xFF2A2118)
+            Muted = Color(0xFF756552)
+            Line = Color(0xFFE6D9C2)
+            Kraft = Color(0xFFB57E35)
+            KraftDeep = Color(0xFF7D531F)
+            KraftSoft = Color(0xFFF6E8CF)
+            Danger = Color(0xFFA83A28)
+            Ok = Color(0xFF3F6D43)
+            Warn = Color(0xFF8F620D)
+            KraftGradient = Brush.linearGradient(
+                listOf(Color(0xFF96682A), Color(0xFF7D531F)),
+            )
+            CardGradient = Brush.linearGradient(
+                listOf(Color(0xFFFFFDF8), Color(0xFFFAF1DE)),
+            )
+        }
+    }
 }
+
+/** واحد پول انتخابی کاربر برای نمایش مبلغ‌ها در همه صفحه‌ها. */
+val LocalCurrencyUnit = staticCompositionLocalOf { CurrencyUnit.TOMAN }
+
+/** نام کارگاه از تنظیمات، برای سربرگ فاکتور و صفحه تنظیمات. */
+val LocalWorkshopName = staticCompositionLocalOf { "" }
 
 /**
  * اندازه‌های ثابت چیدمان؛ همه بخش‌ها از همین توکن‌ها می‌خوانند تا سربرگ،
@@ -67,24 +141,46 @@ object WorkshopSizes {
     val FieldHeight = 60.dp
 }
 
+// رنگ‌های ثابت روشن؛ از WorkshopColors خوانده نمی‌شود چون آن پالت جاری
+// (ممکن است تیره) را نگه می‌دارد و مقدار اشتباه در اسکیم روشن قفل می‌شد.
 private val LightColors = lightColorScheme(
-    primary = WorkshopColors.KraftDeep,
+    primary = Color(0xFF7D531F),
     onPrimary = Color.White,
-    primaryContainer = WorkshopColors.KraftSoft,
-    onPrimaryContainer = WorkshopColors.HeaderButtonText,
-    secondary = WorkshopColors.Muted,
+    primaryContainer = Color(0xFFF6E8CF),
+    onPrimaryContainer = Color(0xFF4A351C),
+    secondary = Color(0xFF756552),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFEFE6D4),
-    onSecondaryContainer = WorkshopColors.Ink,
-    background = WorkshopColors.Bg,
-    onBackground = WorkshopColors.Ink,
-    surface = WorkshopColors.Surface,
-    onSurface = WorkshopColors.Ink,
-    surfaceVariant = WorkshopColors.Surface2,
-    onSurfaceVariant = WorkshopColors.Muted,
-    outline = WorkshopColors.Line,
-    error = WorkshopColors.Danger,
+    onSecondaryContainer = Color(0xFF2A2118),
+    background = Color(0xFFF5EFE3),
+    onBackground = Color(0xFF2A2118),
+    surface = Color(0xFFFFFDF8),
+    onSurface = Color(0xFF2A2118),
+    surfaceVariant = Color(0xFFFAF3E6),
+    onSurfaceVariant = Color(0xFF756552),
+    outline = Color(0xFFE6D9C2),
+    error = Color(0xFFA83A28),
     onError = Color.White,
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFE3B96F),
+    onPrimary = Color(0xFF2A2118),
+    primaryContainer = Color(0xFF3D2E1B),
+    onPrimaryContainer = Color(0xFFF3DFBA),
+    secondary = Color(0xFFC4B096),
+    onSecondary = Color(0xFF241C14),
+    secondaryContainer = Color(0xFF2E2418),
+    onSecondaryContainer = Color(0xFFF3E9D7),
+    background = Color(0xFF17120D),
+    onBackground = Color(0xFFF3E9D7),
+    surface = Color(0xFF241C14),
+    onSurface = Color(0xFFF3E9D7),
+    surfaceVariant = Color(0xFF2E2418),
+    onSurfaceVariant = Color(0xFFC4B096),
+    outline = Color(0xFF4A3A28),
+    error = Color(0xFFE08A76),
+    onError = Color(0xFF2A2118),
 )
 
 /** گوشه‌های نرم و منحنی در همه‌جا؛ کارت‌ها بزرگ‌ترین شعاع را دارند. */
@@ -118,17 +214,30 @@ private fun appTypography(fontFamily: FontFamily): Typography {
 }
 
 /**
- * تم برنامه؛ فونت وزیرمتن از ماژول app داده می‌شود (فایل فونت آنجاست)
- * و جهت چیدمان همیشه راست‌به‌چپ است.
+ * تم برنامه؛ فونت وزیرمتن از ماژول app داده می‌شود (فایل فونت آنجاست)،
+ * جهت چیدمان همیشه راست‌به‌چپ است و تم روشن/تیره/سیستم از تنظیمات می‌آید.
  */
 @Composable
 fun BoxMakingTheme(
     fontFamily: FontFamily = FontFamily.Default,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
+    workshopName: String = "",
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    WorkshopColors.applyPalette(dark)
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalCurrencyUnit provides currencyUnit,
+        LocalWorkshopName provides workshopName,
+    ) {
         MaterialTheme(
-            colorScheme = LightColors,
+            colorScheme = if (dark) DarkColors else LightColors,
             shapes = AppShapes,
             typography = appTypography(fontFamily),
             content = content,

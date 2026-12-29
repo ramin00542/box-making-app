@@ -232,9 +232,15 @@ private fun TemplateCard(
         )
 
         Spacer(modifier = Modifier.height(10.dp))
-        MeasurePill(
-            text = template.dimensionsText?.let { "$it میلی‌متر" } ?: "ابعاد ثبت نشده",
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MeasurePill(
+                text = template.dimensionsText?.let { "$it میلی‌متر" }
+                    ?: "ابعاد ثبت نشده",
+            )
+            template.bladeType?.let { blade ->
+                MeasurePill(text = "تیغه ${blade.label}")
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "محل نگهداری: ${template.storageLocation ?: "ثبت نشده"}",

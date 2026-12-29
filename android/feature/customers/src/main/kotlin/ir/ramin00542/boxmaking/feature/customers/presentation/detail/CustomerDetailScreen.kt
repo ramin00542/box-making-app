@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
@@ -52,6 +53,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
@@ -128,7 +130,7 @@ fun CustomerDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SummaryChip(
-                    text = "مانده حساب ${uiState.invoices.totalRemaining.toPersianText()} تومان",
+                    text = "مانده حساب ${uiState.invoices.totalRemaining.toMoneyText(LocalCurrencyUnit.current)}",
                     emphasized = true,
                 )
                 SummaryChip(
@@ -291,7 +293,7 @@ private fun CustomerInvoiceCard(
             Spacer(modifier = Modifier.width(10.dp))
             val (label, container, content) = when (invoice.statusValue) {
                 "issued" -> Triple("صادرشده", Color(0xFFF7E8C3), WorkshopColors.Warn)
-                "partial" -> Triple("مانده دارد", Color(0xFFF9DFC4), Color(0xFF9A5A12))
+                "partial" -> Triple("مانده دارد", Color(0xFFF9DFC4), WorkshopColors.Warn)
                 "paid" -> Triple("پرداخت‌شده", Color(0xFFE0EDD8), WorkshopColors.Ok)
                 "cancelled" -> Triple("لغوشده", Color(0xFFF6DCD4), WorkshopColors.Danger)
                 else -> Triple("پیش‌نویس", Color(0xFFE9E2D4), WorkshopColors.Muted)
@@ -312,7 +314,7 @@ private fun CustomerInvoiceCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "جمع کل ${invoice.total.toPersianText()} تومان",
+                text = "جمع کل ${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
                 fontWeight = FontWeight.Bold,
             )
             if (invoice.remaining > 0 &&
@@ -320,8 +322,8 @@ private fun CustomerInvoiceCard(
                 invoice.statusValue != "draft"
             ) {
                 Text(
-                    text = "مانده ${invoice.remaining.toPersianText()} تومان",
-                    color = Color(0xFF9A5A12),
+                    text = "مانده ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}",
+                    color = WorkshopColors.Warn,
                     fontWeight = FontWeight.ExtraBold,
                 )
             } else if (invoice.statusValue == "paid") {

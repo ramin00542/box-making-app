@@ -32,13 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -51,6 +52,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
@@ -125,6 +128,10 @@ fun InvoiceDetailScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FormSection(title = "مشخصات سند") {
+                val workshopName = LocalWorkshopName.current
+                if (workshopName.isNotBlank()) {
+                    DetailRow(label = "کارگاه", value = workshopName)
+                }
                 DetailRow(label = "مشتری", value = invoice.displayCustomer)
                 DetailRow(
                     label = "تاریخ صدور",
@@ -154,13 +161,13 @@ fun InvoiceDetailScreen(
                     ) {
                         Text(
                             text = "${item.quantity.toPersianText()} × " +
-                                "${item.unitPrice.toPersianText()} تومان",
+                                "${item.unitPrice.toMoneyText(LocalCurrencyUnit.current)}",
                             color = WorkshopColors.Muted,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "${item.lineTotal.toPersianText()} تومان",
+                            text = "${item.lineTotal.toMoneyText(LocalCurrencyUnit.current)}",
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
@@ -170,21 +177,21 @@ fun InvoiceDetailScreen(
             FormSection(title = "مبلغ‌ها") {
                 DetailRow(
                     label = "جمع ردیف‌ها",
-                    value = "${invoice.subtotal.toPersianText()} تومان",
+                    value = "${invoice.subtotal.toMoneyText(LocalCurrencyUnit.current)}",
                 )
                 if (invoice.discount > 0) {
                     DetailRow(
                         label = "تخفیف",
-                        value = "${invoice.discount.toPersianText()} تومان",
+                        value = "${invoice.discount.toMoneyText(LocalCurrencyUnit.current)}",
                     )
                 }
                 DetailRow(
                     label = "جمع کل",
-                    value = "${invoice.total.toPersianText()} تومان",
+                    value = "${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
                 )
                 DetailRow(
                     label = "پرداخت‌شده",
-                    value = "${invoice.paidAmount.toPersianText()} تومان",
+                    value = "${invoice.paidAmount.toMoneyText(LocalCurrencyUnit.current)}",
                 )
                 Row(
                     modifier = Modifier
@@ -192,9 +199,9 @@ fun InvoiceDetailScreen(
                         .clip(RoundedCornerShape(18.dp))
                         .background(
                             if (invoice.remaining > 0) {
-                                Color(0xFFF9DFC4)
+                                WorkshopColors.Warn.copy(alpha = 0.16f)
                             } else {
-                                Color(0xFFE0EDD8)
+                                WorkshopColors.Ok.copy(alpha = 0.16f)
                             },
                         )
                         .border(1.dp, WorkshopColors.Line, RoundedCornerShape(18.dp))
@@ -203,10 +210,10 @@ fun InvoiceDetailScreen(
                 ) {
                     Text(text = "مانده", fontWeight = FontWeight.ExtraBold)
                     Text(
-                        text = "${invoice.remaining.toPersianText()} تومان",
+                        text = "${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}",
                         fontWeight = FontWeight.ExtraBold,
                         color = if (invoice.remaining > 0) {
-                            Color(0xFF9A5A12)
+                            WorkshopColors.Warn
                         } else {
                             WorkshopColors.Ok
                         },
@@ -228,12 +235,13 @@ fun InvoiceDetailScreen(
             ) {
                 FormSection(title = "ثبت پرداخت") {
                     WorkshopTextField(
-                        label = "ثبت پرداخت تازه (تومان)",
+                        label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
                         value = uiState.paymentText,
                         error = uiState.paymentError,
-                        helper = "مانده فعلی ${invoice.remaining.toPersianText()} تومان؛ " +
+                        helper = "مانده فعلی ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}؛ " +
                             "رقم فارسی هم قبول است",
-                        placeholder = invoice.remaining.toString().toPersianDigits(),
+                        placeholder = invoice.remaining.toMoneyInputText(LocalCurrencyUnit.current)
+                            .toPersianDigits(),
                         keyboardType = KeyboardType.Number,
                         onValueChange = onPaymentTextChange,
                     )

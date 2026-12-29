@@ -1,6 +1,11 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +40,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
@@ -218,9 +224,25 @@ fun TemplateEditScreen(
                         )
                     }
                 }
+                AnimatedVisibility(
+                    visible = uiState.boxType == "سایر",
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    WorkshopTextField(
+                        label = "نوع جعبه چیست؟ *",
+                        value = uiState.customBoxType,
+                        error = uiState.fieldErrors["customBoxType"],
+                        placeholder = "مثل جعبه بالشتی…",
+                        helper = "همین متن روی کارت قالب نشان داده می‌شود",
+                        onValueChange = { value ->
+                            onUpdate { it.copy(customBoxType = value) }
+                        },
+                    )
+                }
             }
 
-            FormSection(title = "ابعاد و برش (میلی‌متر)") {
+            FormSection(title = "تیغ به تیغ قالب (میلی‌متر)") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
@@ -256,6 +278,32 @@ fun TemplateEditScreen(
                         )
                     }
                 }
+                val bladeOptions = listOf("ثبت نشده") + BladeType.entries.map { it.label }
+                WorkshopDropdown(
+                    label = "نوع تیغه",
+                    selectedText = uiState.bladeType?.label ?: "ثبت نشده",
+                    selectedIndex = if (uiState.bladeType == null) {
+                        0
+                    } else {
+                        BladeType.entries.indexOf(uiState.bladeType) + 1
+                    },
+                    options = bladeOptions,
+                    helper = "ضخامت تیغه قالب برش",
+                    onSelectIndex = { index ->
+                        onUpdate {
+                            it.copy(
+                                bladeType = if (index == 0) {
+                                    null
+                                } else {
+                                    BladeType.entries[index - 1]
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+
+            FormSection(title = "اندازه ورق (میلی‌متر)") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
@@ -291,6 +339,9 @@ fun TemplateEditScreen(
                         )
                     }
                 }
+            }
+
+            FormSection(title = "جنس و چاپ") {
                 WorkshopTextField(
                     label = "جنس مقوا یا کارتن",
                     value = uiState.material,
@@ -342,7 +393,7 @@ fun TemplateEditScreen(
                     }
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
-                            label = "هزینه ساخت (تومان)",
+                            label = "هزینه ساخت (${uiState.currencyUnit.label})",
                             value = uiState.madeCost,
                             error = uiState.fieldErrors["madeCost"],
                             keyboardType = KeyboardType.Number,

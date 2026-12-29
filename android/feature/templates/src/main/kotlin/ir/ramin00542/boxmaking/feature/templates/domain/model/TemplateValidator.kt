@@ -18,9 +18,10 @@ object TemplateValidator {
                 errors["code"] = "کد قالب فقط حرف و عدد انگلیسی، خط تیره و زیرخط می‌تواند باشد."
         }
         if (template.name.isBlank()) errors["name"] = "نام قالب یا جعبه را وارد کن."
-        when {
-            template.boxType.isBlank() -> errors["boxType"] = "نوع جعبه را انتخاب کن."
-            template.boxType !in BOX_TYPES -> errors["boxType"] = "نوع جعبه انتخاب‌شده معتبر نیست."
+        // نوع سفارشی کاربر (گزینه «سایر» با متن خودش) هم معتبر است و
+        // همان متن ذخیره می‌شود؛ فقط خالی‌بودن خطاست.
+        if (template.boxType.isBlank()) {
+            errors["boxType"] = "نوع جعبه را انتخاب کن."
         }
 
         fun positive(field: String, label: String, value: Double?) {

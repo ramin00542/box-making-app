@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -48,6 +49,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -116,7 +118,7 @@ fun InvoiceListScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SummaryChip(
-                        text = "مانده کل ${uiState.openRemaining.toPersianText()} تومان",
+                        text = "مانده کل ${uiState.openRemaining.toMoneyText(LocalCurrencyUnit.current)}",
                         emphasized = true,
                     )
                     SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
@@ -274,7 +276,7 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "جمع کل ${invoice.total.toPersianText()} تومان",
+                text = "جمع کل ${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
@@ -282,12 +284,12 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
                 invoice.remaining > 0 &&
                     invoice.status != InvoiceStatus.CANCELLED &&
                     invoice.status != InvoiceStatus.DRAFT -> Text(
-                    text = "مانده ${invoice.remaining.toPersianText()} تومان" +
+                    text = "مانده ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}" +
                         if (overdue) " · سررسید گذشته" else "",
                     color = if (overdue) {
                         WorkshopColors.Danger
                     } else {
-                        Color(0xFF9A5A12)
+                        WorkshopColors.Warn
                     },
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -307,7 +309,7 @@ fun InvoiceStatusChip(status: InvoiceStatus) {
     val (container, content) = when (status) {
         InvoiceStatus.DRAFT -> Color(0xFFE9E2D4) to WorkshopColors.Muted
         InvoiceStatus.ISSUED -> Color(0xFFF7E8C3) to WorkshopColors.Warn
-        InvoiceStatus.PARTIAL -> Color(0xFFF9DFC4) to Color(0xFF9A5A12)
+        InvoiceStatus.PARTIAL -> Color(0xFFF9DFC4) to WorkshopColors.Warn
         InvoiceStatus.PAID -> Color(0xFFE0EDD8) to WorkshopColors.Ok
         InvoiceStatus.CANCELLED -> Color(0xFFF6DCD4) to WorkshopColors.Danger
     }
