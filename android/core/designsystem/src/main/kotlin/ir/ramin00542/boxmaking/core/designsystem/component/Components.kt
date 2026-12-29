@@ -125,17 +125,17 @@ fun WorkshopBackground(
             .drawWithCache {
                 onDrawBehind {
                     drawCircle(
-                        color = Color(0xFFC98F3F).copy(alpha = 0.16f),
+                        color = Color(0xFFD9B64F).copy(alpha = 0.16f),
                         radius = size.width * 0.55f,
                         center = Offset(size.width * 1.02f, -size.height * 0.06f),
                     )
                     drawCircle(
-                        color = Color(0xFFB57E35).copy(alpha = 0.10f),
+                        color = Color(0xFFA67C1A).copy(alpha = 0.10f),
                         radius = size.width * 0.45f,
                         center = Offset(-size.width * 0.18f, size.height * 0.38f),
                     )
                     drawCircle(
-                        color = Color(0xFF7D531F).copy(alpha = 0.08f),
+                        color = Color(0xFF7A5A06).copy(alpha = 0.08f),
                         radius = size.width * 0.6f,
                         center = Offset(size.width * 0.55f, size.height * 1.08f),
                     )
@@ -167,12 +167,12 @@ fun CurvedHeader(
             .drawWithCache {
                 onDrawBehind {
                     drawCircle(
-                        color = Color(0xFFC98F3F).copy(alpha = 0.38f),
+                        color = Color(0xFFD9B64F).copy(alpha = 0.38f),
                         radius = size.width * 0.42f,
                         center = Offset(size.width * 0.08f, -size.height * 0.55f),
                     )
                     drawCircle(
-                        color = Color(0xFFF6E8CF).copy(alpha = 0.30f),
+                        color = Color(0xFFF6EBCB).copy(alpha = 0.30f),
                         radius = size.width * 0.55f,
                         center = Offset(size.width * 1.12f, size.height * 1.55f),
                         style = Stroke(
@@ -196,7 +196,7 @@ fun CurvedHeader(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF6E8CF).copy(alpha = 0.16f))
+                        .background(Color(0xFFF6EBCB).copy(alpha = 0.16f))
                         .semantics { role = Role.Button }
                         .clickable { onBack() },
                     contentAlignment = Alignment.Center,
@@ -533,14 +533,14 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF2A2118))
+            .background(Color(0xFF171410))
             .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.55f), RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFF3E5CD),
+            color = Color(0xFFF0D98C),
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1117,7 +1117,7 @@ fun SummaryChip(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (emphasized) Color(0xFFF3DFBA) else WorkshopColors.Ink,
+            color = if (emphasized) Color(0xFFF0D98C) else WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1261,7 +1261,7 @@ fun FloatingBottomNav(
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight),
         shape = RoundedCornerShape(32.dp),
-        color = Color(0xFF241C14).copy(alpha = 0.97f),
+        color = Color(0xFF100E0B).copy(alpha = 0.97f),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -1296,7 +1296,7 @@ fun FloatingBottomNav(
                     val closeness =
                         (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
                     val contentColor = androidx.compose.ui.graphics.lerp(
-                        Color(0xFFD9CBAE),
+                        Color(0xFFD8C9A8),
                         WorkshopColors.OnKraft,
                         closeness,
                     )
