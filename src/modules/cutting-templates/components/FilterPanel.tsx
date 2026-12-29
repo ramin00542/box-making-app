@@ -7,8 +7,8 @@ export function FilterPanel({ status, boxType, q }: { status?: string; boxType?:
   const active = [status ? statusLabel(status) : null, boxType || null].filter(Boolean) as string[];
   return (
     <div className="filter-wrap">
-      <button type="button" className="btn btn-ghost filter-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <IconFilter className="icon" /> فیلترها
+      <button type="button" className="btn btn-ghost filter-toggle" aria-expanded={open} aria-label="فیلترها" onClick={() => setOpen(!open)}>
+        <IconFilter className="icon" /> <span className="filter-label">فیلترها</span>
         {active.length > 0 && <span className="filter-active">{active.join("، ")}</span>}
       </button>
       {open && (

@@ -27,7 +27,12 @@ export function TemplateCard({ template }: { template: CardTemplate }) {
         <img className="card-photo" src={`/api/files/${photo.id}`} alt={`عکس ${template.name}`} width={640} height={360} loading="lazy" />
       ) : (
         <span className="card-photo card-photo-empty" aria-hidden="true">
-          <svg viewBox="0 0 120 68" className="die-sketch"><rect x="18" y="14" width="84" height="40" rx="3"/><path d="M18 28h84M38 14v40M82 14v40" strokeDasharray="4 4"/></svg>
+          <svg viewBox="0 0 140 84" className="die-sketch">
+            <path d="M34 26 Q34 18 42 18 L98 18 Q106 18 106 26 L106 58 Q106 66 98 66 L42 66 Q34 66 34 58 Z" />
+            <path d="M34 34 Q70 26 106 34 M52 18 Q50 42 52 66 M88 18 Q90 42 88 66" strokeDasharray="4 4" />
+            <path d="M20 74 H120 M20 70 v8 M120 70 v8" opacity=".55" />
+            <circle cx="70" cy="42" r="3" />
+          </svg>
         </span>
       )}
       <span className="card-name">{template.name}</span>

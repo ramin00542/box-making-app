@@ -24,7 +24,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           {boxType && <input type="hidden" name="boxType" value={boxType} />}
           <label htmlFor="q" className="sr-only">جستجوی قالب</label>
           <IconSearch className="icon search-icon" />
-          <input id="q" name="q" type="search" defaultValue={q ?? ""} placeholder="نام، کد، مشتری یا ابعاد…" autoComplete="off" />
+          <input id="q" name="q" type="search" defaultValue={q ?? ""} placeholder="جستجوی قالب…" autoComplete="off" />
           <button type="submit" className="btn btn-secondary">جستجو</button>
         </form>
         <FilterPanel status={status} boxType={boxType} q={q} />
