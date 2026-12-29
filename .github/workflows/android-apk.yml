@@ -103,6 +103,8 @@ jobs:
 
       - name: بررسی اسکیمای تولیدشده Room
         run: |
+          # کش ساخت ممکن است خروجی اسکیما را برنگرداند؛ تولیدش را اجباری کن.
+          gradle :core:database:kspDebugKotlin --rerun-tasks --quiet
           SCHEMA=$(find core/database/schemas -name '*.json' 2>/dev/null | sort | tail -n 1)
           if [ -z "$SCHEMA" ]; then
             echo "::error::اسکیمای Room تولید نشد؛ exportSchema یا schemaLocation خراب است."
