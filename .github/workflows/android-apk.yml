@@ -102,6 +102,8 @@ jobs:
           echo "امضای APK همان کلید ثابت است."
 
       - name: بررسی اسکیمای تولیدشده Room
+        env:
+          BOXMAKING_REQUIRE_FIXED_SIGNING: "false"
         run: |
           # کش ساخت ممکن است خروجی اسکیما را برنگرداند؛ تولیدش را اجباری کن.
           gradle :core:database:kspDebugKotlin --rerun-tasks --quiet
