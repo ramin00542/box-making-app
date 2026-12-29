@@ -39,20 +39,32 @@ object WorkshopColors {
     val HeaderSub = Color(0xFFDCCDB2)
     val HeaderButtonText = Color(0xFF4A351C)
 
-    val KraftGradient: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFFC98F3F), Color(0xFF8A5C22)))
-    val DarkGradient: Brush
-        get() = Brush.linearGradient(
-            listOf(Color(0xFF3A2D1E), Color(0xFF2A2118), Color(0xFF4A351C)),
-        )
-    val CardGradient: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFFFFFDF8), Color(0xFFFAF1DE)))
-    val HeaderButtonGradient: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE3C07E)))
-    val AvatarGradient: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE0BA76)))
-    val DangerGradient: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFFC04A33), Color(0xFF93301F)))
+    val KraftGradient: Brush = Brush.linearGradient(listOf(Color(0xFFC98F3F), Color(0xFF8A5C22)))
+    val DarkGradient: Brush = Brush.linearGradient(
+        listOf(Color(0xFF3A2D1E), Color(0xFF2A2118), Color(0xFF4A351C)),
+    )
+    val CardGradient: Brush = Brush.linearGradient(listOf(Color(0xFFFFFDF8), Color(0xFFFAF1DE)))
+    val HeaderButtonGradient: Brush = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE3C07E)))
+    val AvatarGradient: Brush = Brush.linearGradient(listOf(Color(0xFFF3DFBA), Color(0xFFE0BA76)))
+    val DangerGradient: Brush = Brush.linearGradient(listOf(Color(0xFFC04A33), Color(0xFF93301F)))
+}
+
+/**
+ * اندازه‌های ثابت چیدمان؛ همه بخش‌ها از همین توکن‌ها می‌خوانند تا سربرگ،
+ * جستجو، دکمه اقدام و ناوبری در هر سه بخش دقیقاً هم‌اندازه بمانند و متن
+ * بلندتر هیچ کادری را بزرگ نکند.
+ */
+object WorkshopSizes {
+    val ScreenPadding = 16.dp
+    val HeaderHeight = 128.dp
+    val HeaderActionWidth = 150.dp
+    val HeaderActionHeight = 56.dp
+    val SearchHeight = 72.dp
+    val SectionGap = 14.dp
+    val CardGap = 14.dp
+    val EmptyStateHeight = 224.dp
+    val BottomNavHeight = 84.dp
+    val FieldHeight = 60.dp
 }
 
 private val LightColors = lightColorScheme(
@@ -85,7 +97,7 @@ private val AppShapes = Shapes(
 )
 
 private fun appTypography(fontFamily: FontFamily) = Typography(
-    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 27.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 38.sp),
     titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, lineHeight = 32.sp),
     titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 27.sp),
     titleSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 24.sp),

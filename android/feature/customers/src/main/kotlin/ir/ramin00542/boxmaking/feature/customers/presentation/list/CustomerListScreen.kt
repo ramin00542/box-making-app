@@ -31,13 +31,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
-import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
-import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 
@@ -73,30 +71,18 @@ fun CustomerListScreen(
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CurvedHeader(
-            title = "مشتری‌ها",
-            subtitle = "مشتری، برند و قالب‌های هر مشتری",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            action = {
-                PrimaryPillButton(
-                    text = "مشتری تازه",
-                    onClick = onAddCustomer,
-                    onDarkHeader = true,
-                    icon = Icons.Filled.Add,
-                    testTag = CustomerListTestTags.ADD_BUTTON,
-                )
-            },
-        )
-        PillSearchField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = "جستجو با نام، برند، موبایل یا نشانی",
-            modifier = Modifier.padding(horizontal = 16.dp),
-            testTag = CustomerListTestTags.SEARCH_FIELD,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-
+    WorkshopListScaffold(
+        title = "مشتری‌ها",
+        subtitle = "برند و قالب‌های هر مشتری",
+        actionLabel = "مشتری تازه",
+        actionIcon = Icons.Filled.Add,
+        onAction = onAddCustomer,
+        actionTestTag = CustomerListTestTags.ADD_BUTTON,
+        searchValue = searchQuery,
+        onSearchValueChange = onSearchQueryChange,
+        searchPlaceholder = "جستجو با نام، برند یا موبایل",
+        searchTestTag = CustomerListTestTags.SEARCH_FIELD,
+    ) {
         when {
             uiState.isLoading -> Box(
                 modifier = Modifier.fillMaxSize(),

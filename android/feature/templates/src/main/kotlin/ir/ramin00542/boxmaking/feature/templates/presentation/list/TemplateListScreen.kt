@@ -49,12 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
-import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
-import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -99,30 +97,18 @@ fun TemplateListScreen(
 ) {
     var templateToDelete by remember { mutableStateOf<CuttingTemplate?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        CurvedHeader(
-            title = "قالب‌های برش",
-            subtitle = "میز برش و قالب‌های کارگاه",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            action = {
-                PrimaryPillButton(
-                    text = "قالب تازه",
-                    onClick = onAddTemplate,
-                    onDarkHeader = true,
-                    icon = Icons.Filled.Add,
-                    testTag = TemplateListTestTags.ADD_BUTTON,
-                )
-            },
-        )
-        PillSearchField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = "جستجو با کد، نام، مشتری، ابعاد یا محل قالب",
-            modifier = Modifier.padding(horizontal = 16.dp),
-            testTag = TemplateListTestTags.SEARCH_FIELD,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-
+    WorkshopListScaffold(
+        title = "قالب‌های برش",
+        subtitle = "میز برش و قالب‌های کارگاه",
+        actionLabel = "قالب تازه",
+        actionIcon = Icons.Filled.Add,
+        onAction = onAddTemplate,
+        actionTestTag = TemplateListTestTags.ADD_BUTTON,
+        searchValue = searchQuery,
+        onSearchValueChange = onSearchQueryChange,
+        searchPlaceholder = "جستجو با کد، نام یا ابعاد",
+        searchTestTag = TemplateListTestTags.SEARCH_FIELD,
+    ) {
         when {
             uiState.isLoading -> Box(
                 modifier = Modifier.fillMaxSize(),

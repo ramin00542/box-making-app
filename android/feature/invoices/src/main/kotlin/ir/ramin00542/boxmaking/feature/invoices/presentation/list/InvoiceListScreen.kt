@@ -37,17 +37,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
-import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -97,45 +95,29 @@ fun InvoiceListScreen(
 ) {
     var filtersOpen by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        CurvedHeader(
-            title = "فاکتورها",
-            subtitle = "فاکتور، پیش‌فاکتور و پیگیری پرداخت",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            action = {
-                PrimaryPillButton(
-                    text = "فاکتور تازه",
-                    onClick = onAddInvoice,
-                    onDarkHeader = true,
-                    icon = Icons.Filled.Add,
-                    testTag = InvoiceListTestTags.ADD_BUTTON,
+    WorkshopListScaffold(
+        title = "فاکتورها",
+        subtitle = "پیش‌فاکتور و پیگیری پرداخت",
+        actionLabel = "فاکتور تازه",
+        actionIcon = Icons.Filled.Add,
+        onAction = onAddInvoice,
+        actionTestTag = InvoiceListTestTags.ADD_BUTTON,
+        searchValue = searchQuery,
+        onSearchValueChange = onSearchQueryChange,
+        searchPlaceholder = "جستجو با شماره یا مشتری",
+        searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
+        extra = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryChip(
+                    text = "مانده کل ${uiState.openRemaining.toPersianText()} تومان",
+                    emphasized = true,
                 )
-            },
-        )
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SummaryChip(
-                text = "مانده کل ${uiState.openRemaining.toPersianText()} تومان",
-                emphasized = true,
-            )
-            SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        PillSearchField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = "جستجو با شماره، مشتری یا شرح ردیف",
-            modifier = Modifier.padding(horizontal = 16.dp),
-            testTag = InvoiceListTestTags.SEARCH_FIELD,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // فیلترها پیش‌فرض بسته‌اند تا صفحه اول را پر نکنند.
-        val activeFilter = listOfNotNull(statusFilter?.label, typeFilter?.label)
-            .joinToString("، ")
-        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            // فیلترها پیش‌فرض بسته‌اند تا صفحه اول را پر نکنند.
+            val activeFilter = listOfNotNull(statusFilter?.label, typeFilter?.label)
+                .joinToString("، ")
             GhostPillButton(
                 text = if (activeFilter.isBlank()) {
                     "فیلترها"
@@ -149,10 +131,8 @@ fun InvoiceListScreen(
                     Icons.Filled.KeyboardArrowDown
                 },
             )
-        }
-        if (filtersOpen) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            if (filtersOpen) {
+                Spacer(modifier = Modifier.height(10.dp))
                 FormSection(title = "فیلتر فاکتورها") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -192,9 +172,8 @@ fun InvoiceListScreen(
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-
+        },
+    ) {
         when {
             uiState.isLoading -> Box(
                 modifier = Modifier.fillMaxSize(),

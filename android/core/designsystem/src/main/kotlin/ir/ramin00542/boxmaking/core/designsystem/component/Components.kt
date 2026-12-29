@@ -2,12 +2,18 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 
 import android.icu.text.DateFormat
 import android.icu.util.ULocale
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,6 +22,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,16 +33,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -47,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,9 +67,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import java.util.Date
 
 /** نمایش تاریخ شمسی از میلی‌ثانیه epoch، مثل `faDate` نسخه وب. */
@@ -119,7 +131,8 @@ fun CurvedHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(14.dp, RoundedCornerShape(32.dp), clip = false)
+            .height(WorkshopSizes.HeaderHeight)
+            .shadow(6.dp, RoundedCornerShape(32.dp), clip = false)
             .clip(RoundedCornerShape(32.dp))
             .background(WorkshopColors.DarkGradient),
     ) {
@@ -141,8 +154,8 @@ fun CurvedHeader(
         }
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -167,12 +180,16 @@ fun CurvedHeader(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
                     color = WorkshopColors.HeaderText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = WorkshopColors.HeaderSub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -204,8 +221,8 @@ fun PrimaryPillButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .heightIn(min = 52.dp)
-            .shadow(10.dp, RoundedCornerShape(50), clip = false)
+            .height(WorkshopSizes.HeaderActionHeight)
+            .shadow(4.dp, RoundedCornerShape(50), clip = false)
             .clip(RoundedCornerShape(50))
             .background(brush)
             .clickable(enabled = enabled) { onClick() }
@@ -222,6 +239,8 @@ fun PrimaryPillButton(
                 style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -238,7 +257,7 @@ fun GhostPillButton(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.Surface)
             .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
@@ -275,7 +294,7 @@ fun DangerPillButton(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.DangerGradient)
             .clickable { onClick() }
@@ -309,7 +328,7 @@ fun WorkshopCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(28.dp), clip = false)
+            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.CardGradient)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
@@ -348,7 +367,8 @@ fun PillSearchField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(30.dp), clip = false)
+            .height(WorkshopSizes.SearchHeight)
+            .shadow(3.dp, RoundedCornerShape(30.dp), clip = false)
             .clip(RoundedCornerShape(30.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(30.dp))
@@ -359,8 +379,16 @@ fun PillSearchField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
+                .height(WorkshopSizes.SearchHeight - 16.dp)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-            placeholder = { Text(text = placeholder, color = WorkshopColors.Muted) },
+            placeholder = {
+                Text(
+                    text = placeholder,
+                    color = WorkshopColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Filled.Search,
@@ -458,7 +486,7 @@ fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(58.dp)
-            .shadow(8.dp, RoundedCornerShape(20.dp), clip = false)
+            .shadow(3.dp, RoundedCornerShape(20.dp), clip = false)
             .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
@@ -483,6 +511,7 @@ fun EmptyState(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .height(WorkshopSizes.EmptyStateHeight)
             .clip(RoundedCornerShape(32.dp))
             .background(WorkshopColors.CardGradient)
             .border(
@@ -490,7 +519,7 @@ fun EmptyState(
                 WorkshopColors.Kraft.copy(alpha = 0.45f),
                 RoundedCornerShape(32.dp),
             )
-            .padding(horizontal = 24.dp, vertical = 42.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -512,6 +541,8 @@ fun EmptyState(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -527,7 +558,7 @@ fun FormSection(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(7.dp, RoundedCornerShape(28.dp), clip = false)
+            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.Surface)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp)),
@@ -580,8 +611,23 @@ fun WorkshopTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp),
-            placeholder = placeholder?.let { { Text(text = it, color = WorkshopColors.Muted) } },
+                .then(
+                    if (singleLine) {
+                        Modifier.height(WorkshopSizes.FieldHeight)
+                    } else {
+                        Modifier.heightIn(min = WorkshopSizes.FieldHeight)
+                    },
+                ),
+            placeholder = placeholder?.let {
+                {
+                    Text(
+                        text = it,
+                        color = WorkshopColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
             isError = error != null,
             supportingText = {
                 when {
@@ -605,7 +651,11 @@ fun WorkshopTextField(
     }
 }
 
-/** انتخاب از فهرست با همان ظاهر ورودی‌های فرم. */
+/**
+ * انتخاب از فهرست با برگه پایینی گرد و نرم هم‌سبک برنامه؛ منوی پیش‌فرض
+ * متریال دیگر استفاده نمی‌شود. گزینه انتخاب‌شده نشان و تیک دارد و برگه
+ * با انیمیشن خود BottomSheet باز و بسته می‌شود.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkshopDropdown(
@@ -617,61 +667,162 @@ fun WorkshopDropdown(
     error: String? = null,
     helper: String? = null,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (sheetOpen) 180f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "dropdownChevron",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            error != null -> WorkshopColors.Danger
+            sheetOpen -> WorkshopColors.Kraft
+            else -> WorkshopColors.Line
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "dropdownBorder",
+    )
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
         )
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(WorkshopSizes.FieldHeight)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
+                .clickable { sheetOpen = true }
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = selectedText,
-                onValueChange = {},
-                readOnly = true,
+            Text(
+                text = selectedText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = WorkshopColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = "انتخاب $label",
+                tint = WorkshopColors.KraftDeep,
+                modifier = Modifier.rotate(chevronRotation),
+            )
+        }
+        when {
+            error != null -> Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Danger,
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            )
+            helper != null -> Text(
+                text = helper,
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            )
+        }
+    }
+
+    if (sheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { sheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = WorkshopColors.Surface,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 4.dp)
+                        .size(width = 44.dp, height = 5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.Line),
+                )
+            },
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                isError = error != null,
-                supportingText = {
-                    when {
-                        error != null -> Text(text = error, color = WorkshopColors.Danger)
-                        helper != null -> Text(text = helper, color = WorkshopColors.Muted)
-                    }
-                },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = WorkshopColors.KraftDeep,
-                    )
-                },
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                    errorContainerColor = Color.White,
-                    focusedBorderColor = WorkshopColors.Kraft,
-                    unfocusedBorderColor = WorkshopColors.Line,
-                    errorBorderColor = WorkshopColors.Danger,
-                ),
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
             ) {
-                options.forEachIndexed { index, option ->
-                    DropdownMenuItem(
-                        text = { Text(text = option) },
-                        onClick = {
-                            onSelectIndex(index)
-                            expanded = false
-                        },
-                    )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    itemsIndexed(options, key = { index, option -> "$index-$option" }) { index, option ->
+                        val selected = option == selectedText
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(60.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(
+                                    if (selected) {
+                                        WorkshopColors.KraftSoft
+                                    } else {
+                                        WorkshopColors.Surface2
+                                    },
+                                )
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) {
+                                        WorkshopColors.Kraft
+                                    } else {
+                                        WorkshopColors.Line
+                                    },
+                                    shape = RoundedCornerShape(22.dp),
+                                )
+                                .clickable {
+                                    onSelectIndex(index)
+                                    sheetOpen = false
+                                }
+                                .padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = option,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (selected) {
+                                    FontWeight.ExtraBold
+                                } else {
+                                    FontWeight.Medium
+                                },
+                                color = WorkshopColors.Ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(WorkshopColors.KraftGradient),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = "انتخاب‌شده",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -732,7 +883,7 @@ fun SummaryChip(
 ) {
     Box(
         modifier = modifier
-            .shadow(5.dp, RoundedCornerShape(50), clip = false)
+            .shadow(2.dp, RoundedCornerShape(50), clip = false)
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
@@ -792,6 +943,66 @@ fun ConfirmDialog(
     )
 }
 
+/**
+ * اسکلت مشترک صفحه‌های فهرست هر سه بخش: سربرگ ثابت، دکمه اقدام هم‌اندازه و
+ * جستجوی ثابت از توکن‌های [WorkshopSizes] می‌آیند تا هیچ بخشی از بقیه
+ * بلندتر یا کوتاه‌تر نشود. بخش اضافه (مثل چیپ مانده و فیلتر فاکتورها)
+ * زیر جستجو می‌نشیند و محتوای فهرست بقیه صفحه را می‌گیرد.
+ */
+@Composable
+fun WorkshopListScaffold(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    actionIcon: ImageVector,
+    onAction: () -> Unit,
+    searchValue: String,
+    onSearchValueChange: (String) -> Unit,
+    searchPlaceholder: String,
+    modifier: Modifier = Modifier,
+    actionTestTag: String? = null,
+    searchTestTag: String? = null,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        CurvedHeader(
+            title = title,
+            subtitle = subtitle,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = 12.dp,
+            ),
+            action = {
+                PrimaryPillButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    onDarkHeader = true,
+                    icon = actionIcon,
+                    testTag = actionTestTag,
+                    modifier = Modifier.width(WorkshopSizes.HeaderActionWidth),
+                )
+            },
+        )
+        PillSearchField(
+            value = searchValue,
+            onValueChange = onSearchValueChange,
+            placeholder = searchPlaceholder,
+            modifier = Modifier.padding(horizontal = WorkshopSizes.ScreenPadding),
+            testTag = searchTestTag,
+        )
+        if (extra != null) {
+            Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+            Column(
+                modifier = Modifier.padding(horizontal = WorkshopSizes.ScreenPadding),
+                content = extra,
+            )
+        }
+        Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+        content()
+    }
+}
+
 /** یک گزینه ناوبری پایین شناور. */
 data class BottomNavItem(
     val label: String,
@@ -799,8 +1010,10 @@ data class BottomNavItem(
 )
 
 /**
- * ناوبری پایین شناور و قرصی گوشی با نشان فعال گرادیانی؛ همان ناوبری نسخه وب.
- * در راست‌چین، اولین گزینه سمت راست می‌نشیند.
+ * ناوبری پایین شناور و قرصی با نشان فعال بزرگ که با انیمیشن فنری بین
+ * گزینه‌ها می‌لغزد؛ الهام از نرمی و نشان روشن ناوبری Carbon، با رنگ و
+ * هویت کرافت و گرافیت کارگاه. در راست‌چین اولین گزینه سمت راست است،
+ * پس جای نشان از راست حساب می‌شود.
  */
 @Composable
 fun FloatingBottomNav(
@@ -812,45 +1025,86 @@ fun FloatingBottomNav(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(20.dp, RoundedCornerShape(30.dp), clip = false),
-        shape = RoundedCornerShape(30.dp),
-        color = WorkshopColors.Ink.copy(alpha = 0.94f),
+            .height(WorkshopSizes.BottomNavHeight)
+            .shadow(8.dp, RoundedCornerShape(32.dp), clip = false),
+        shape = RoundedCornerShape(32.dp),
+        color = WorkshopColors.Ink.copy(alpha = 0.96f),
     ) {
-        Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
         ) {
-            items.forEachIndexed { index, item ->
-                val selected = index == selectedIndex
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            if (selected) {
-                                WorkshopColors.KraftGradient
-                            } else {
-                                androidx.compose.ui.graphics.SolidColor(Color.Transparent)
-                            },
+            val gap = 4.dp
+            val itemWidth = (maxWidth - gap * (items.size - 1)) / items.size
+            val indicatorTarget = (itemWidth + gap) * (items.size - 1 - selectedIndex)
+            val indicatorOffset by animateDpAsState(
+                targetValue = indicatorTarget,
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = 420f,
+                ),
+                label = "bottomNavIndicator",
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(WorkshopColors.KraftGradient),
+            )
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                items.forEachIndexed { index, item ->
+                    val selected = index == selectedIndex
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) Color.White else Color(0xFFD9CBAE),
+                        animationSpec = tween(durationMillis = 200),
+                        label = "bottomNavContent",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.12f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.7f,
+                            stiffness = 500f,
+                        ),
+                        label = "bottomNavIconScale",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable { onSelect(index) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(23.dp)
+                                .scale(iconScale),
                         )
-                        .clickable { onSelect(index) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = if (selected) Color.White else Color(0xFFD9CBAE),
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Normal,
-                        color = if (selected) Color.White else Color(0xFFD9CBAE),
-                    )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = item.label,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = if (selected) {
+                                FontWeight.ExtraBold
+                            } else {
+                                FontWeight.Medium
+                            },
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

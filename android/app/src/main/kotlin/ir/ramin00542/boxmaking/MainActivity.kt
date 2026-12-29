@@ -4,6 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -114,7 +122,17 @@ private fun BoxMakingApp() {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
-            if (selectedTab >= 0) {
+            AnimatedVisibility(
+                visible = selectedTab >= 0,
+                enter = slideInVertically(
+                    animationSpec = tween(durationMillis = 260),
+                    initialOffsetY = { it },
+                ) + fadeIn(animationSpec = tween(durationMillis = 200)),
+                exit = slideOutVertically(
+                    animationSpec = tween(durationMillis = 200),
+                    targetOffsetY = { it },
+                ) + fadeOut(animationSpec = tween(durationMillis = 160)),
+            ) {
                 Box(
                     modifier = Modifier
                         .navigationBarsPadding()
@@ -126,7 +144,7 @@ private fun BoxMakingApp() {
                             BottomNavItem("مشتری‌ها", Icons.Filled.Person),
                             BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
                         ),
-                        selectedIndex = selectedTab,
+                        selectedIndex = selectedTab.coerceAtLeast(0),
                         onSelect = { index ->
                             navController.navigate(TAB_ROUTES[index]) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -149,6 +167,34 @@ private fun BoxMakingApp() {
             NavHost(
                 navController = navController,
                 startDestination = Routes.TEMPLATES,
+                enterTransition = {
+                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                        slideInHorizontally(
+                            animationSpec = tween(durationMillis = 260),
+                            initialOffsetX = { it / 10 },
+                        )
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(durationMillis = 160)) +
+                        slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 200),
+                            targetOffsetX = { -it / 14 },
+                        )
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                        slideInHorizontally(
+                            animationSpec = tween(durationMillis = 260),
+                            initialOffsetX = { -it / 10 },
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(durationMillis = 160)) +
+                        slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 200),
+                            targetOffsetX = { it / 14 },
+                        )
+                },
             ) {
                 composable(Routes.TEMPLATES) {
                     TemplateListRoute(
