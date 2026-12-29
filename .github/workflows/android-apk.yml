@@ -49,7 +49,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          base64 -d .github/boxmaking-keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
+          base64 -d $GITHUB_WORKSPACE/.github/boxmaking-keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
 
       - name: ساخت APK دیباگ
         env:
