@@ -156,7 +156,7 @@ fun CurvedHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.HeaderHeight))
+            .height(WorkshopSizes.HeaderHeight)
             .clip(RoundedCornerShape(32.dp))
             .background(WorkshopColors.DarkGradient)
             .drawWithCache {
@@ -262,7 +262,7 @@ fun PrimaryPillButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .height(WorkshopSizes.HeaderActionHeight))
+            .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(brush)
             .alpha(if (enabled) 1f else 0.55f)
@@ -383,7 +383,7 @@ fun WorkshopCard(
 ) {
     Box(
         modifier = modifier
-            .fillMaxWidth())
+            .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.CardGradient)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
@@ -428,7 +428,7 @@ fun PillSearchField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.SearchHeight))
+            .height(WorkshopSizes.SearchHeight)
             .clip(RoundedCornerShape(30.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(30.dp))
@@ -578,7 +578,7 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
 fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(58.dp))
+            .size(58.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
@@ -650,7 +650,7 @@ fun FormSection(
 ) {
     Box(
         modifier = modifier
-            .fillMaxWidth())
+            .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.Surface)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp)),
@@ -1068,7 +1068,7 @@ fun SummaryChip(
     emphasized: Boolean = false,
 ) {
     Box(
-        modifier = modifier)
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
