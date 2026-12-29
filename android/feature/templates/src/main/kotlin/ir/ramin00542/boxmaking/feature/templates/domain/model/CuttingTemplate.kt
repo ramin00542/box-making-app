@@ -1,0 +1,72 @@
+package ir.ramin00542.boxmaking.feature.templates.domain.model
+
+/** وضعیت قالب؛ همان مقادیر نسخه وب تا داده‌ها بین دو نسخه قابل انتقال بمانند. */
+enum class TemplateStatus(val value: String, val label: String) {
+    ACTIVE("active", "فعال"),
+    REPAIR("repair", "در تعمیر"),
+    ARCHIVED("archived", "بایگانی"),
+    LOST("lost", "گم‌شده"),
+    ;
+
+    companion object {
+        fun fromValue(value: String): TemplateStatus =
+            entries.firstOrNull { it.value == value } ?: ACTIVE
+    }
+}
+
+/** نوع‌های جعبه؛ همان فهرست نسخه وب (`BOX_TYPES`). */
+val BOX_TYPES: List<String> = listOf(
+    "درب‌دار",
+    "کشویی",
+    "کیبوردی",
+    "ته‌چسبی",
+    "پنجره‌دار",
+    "دسته‌دار",
+    "سایر",
+)
+
+/**
+ * مدل دامنه قالب برش. فیلدها از `docs/DATA-MODEL.md` و مدل نسخه وب آمده‌اند.
+ * اندازه‌ها میلی‌متر، هزینه ساخت تومان و تاریخ‌ها میلی‌ثانیه epoch هستند.
+ */
+data class CuttingTemplate(
+    val id: Long = 0,
+    val code: String,
+    val name: String,
+    val customerName: String? = null,
+    val customerId: Long? = null,
+    val boxType: String,
+    val status: TemplateStatus = TemplateStatus.ACTIVE,
+    val lengthMm: Double? = null,
+    val widthMm: Double? = null,
+    val heightMm: Double? = null,
+    val sheetWidthMm: Double? = null,
+    val sheetHeightMm: Double? = null,
+    val perSheet: Int? = null,
+    val material: String? = null,
+    val thicknessMm: Double? = null,
+    val printCoating: String? = null,
+    val storageLocation: String? = null,
+    val madeAt: Long? = null,
+    val maker: String? = null,
+    val madeCost: Long? = null,
+    val usageCount: Int = 0,
+    val lastUsedAt: Long? = null,
+    val notes: String? = null,
+    val tags: String? = null,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+) {
+    /** متن ابعاد برای کارت فهرست، مثل «۲۰۰×۱۵۰×۸۰». */
+    val dimensionsText: String?
+        get() {
+            val parts = listOfNotNull(lengthMm, widthMm, heightMm)
+            if (parts.isEmpty()) return null
+            val persian = "۰۱۲۳۴۵۶۷۸۹"
+            return parts.joinToString("×") { value ->
+                val text = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+                text.map { ch -> if (ch.isDigit()) persian[ch - '0'] else if (ch == '.') '٫' else ch }
+                    .joinToString("")
+            }
+        }
+}

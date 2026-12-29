@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- تم پایه فقط برای پنجره شروع است؛ ظاهر اصلی با Compose و BoxMakingTheme ساخته می‌شود. -->
+    <style name="Theme.BoxMaking" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAF5EE</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

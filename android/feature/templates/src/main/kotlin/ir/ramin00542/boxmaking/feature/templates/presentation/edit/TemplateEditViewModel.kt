@@ -1,0 +1,195 @@
+package ir.ramin00542.boxmaking.feature.templates.presentation.edit
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.parseOptionalDouble
+import ir.ramin00542.boxmaking.core.common.parseOptionalInt
+import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.GetTemplateUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** وضعیت فرم قالب؛ همه ورودی‌ها متن‌اند تا رقم فارسی و خالی‌ماندن فیلدها ساده باشد. */
+data class TemplateEditUiState(
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
+    val templateId: Long = 0,
+    val code: String = "",
+    val name: String = "",
+    val customerName: String = "",
+    val boxType: String = BOX_TYPES.first(),
+    val status: TemplateStatus = TemplateStatus.ACTIVE,
+    val lengthMm: String = "",
+    val widthMm: String = "",
+    val heightMm: String = "",
+    val sheetWidthMm: String = "",
+    val sheetHeightMm: String = "",
+    val perSheet: String = "",
+    val material: String = "",
+    val thicknessMm: String = "",
+    val printCoating: String = "",
+    val storageLocation: String = "",
+    val maker: String = "",
+    val madeCost: String = "",
+    val usageCount: String = "0",
+    val notes: String = "",
+    val tags: String = "",
+    val fieldErrors: Map<String, String> = emptyMap(),
+) {
+    val isNew: Boolean get() = templateId == 0L
+}
+
+@HiltViewModel
+class TemplateEditViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val getTemplate: GetTemplateUseCase,
+    private val saveTemplate: SaveTemplateUseCase,
+) : ViewModel() {
+
+    private val templateId: Long = savedStateHandle.get<Long>(ARG_TEMPLATE_ID) ?: 0L
+
+    /** قالب موجود نگه داشته می‌شود تا فیلدهایی که فرم ندارد (تاریخ‌ها، مشتری) گم نشوند. */
+    private var existing: CuttingTemplate? = null
+
+    private val _uiState = MutableStateFlow(
+        TemplateEditUiState(templateId = templateId, isLoading = templateId != 0L),
+    )
+    val uiState: StateFlow<TemplateEditUiState> = _uiState.asStateFlow()
+
+    init {
+        if (templateId != 0L) {
+            viewModelScope.launch {
+                val template = getTemplate(templateId)
+                existing = template
+                _uiState.update { state ->
+                    if (template == null) {
+                        state.copy(isLoading = false)
+                    } else {
+                        state.copy(
+                            isLoading = false,
+                            code = template.code,
+                            name = template.name,
+                            customerName = template.customerName.orEmpty(),
+                            boxType = template.boxType,
+                            status = template.status,
+                            lengthMm = template.lengthMm.asFieldText(),
+                            widthMm = template.widthMm.asFieldText(),
+                            heightMm = template.heightMm.asFieldText(),
+                            sheetWidthMm = template.sheetWidthMm.asFieldText(),
+                            sheetHeightMm = template.sheetHeightMm.asFieldText(),
+                            perSheet = template.perSheet?.toString().orEmpty(),
+                            material = template.material.orEmpty(),
+                            thicknessMm = template.thicknessMm.asFieldText(),
+                            printCoating = template.printCoating.orEmpty(),
+                            storageLocation = template.storageLocation.orEmpty(),
+                            maker = template.maker.orEmpty(),
+                            madeCost = template.madeCost?.toString().orEmpty(),
+                            usageCount = template.usageCount.toString(),
+                            notes = template.notes.orEmpty(),
+                            tags = template.tags.orEmpty(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun update(transform: (TemplateEditUiState) -> TemplateEditUiState) {
+        _uiState.update { state -> transform(state).copy(fieldErrors = emptyMap()) }
+    }
+
+    fun save() {
+        val state = _uiState.value
+        if (state.isSaving) return
+
+        val errors = mutableMapOf<String, String>()
+        fun doubleField(field: String, label: String, raw: String): Double? =
+            try {
+                parseOptionalDouble(raw)
+            } catch (e: NumberFormatException) {
+                errors[field] = "$label باید عدد باشد."
+                null
+            }
+
+        fun intField(field: String, label: String, raw: String): Int? =
+            try {
+                parseOptionalInt(raw)
+            } catch (e: NumberFormatException) {
+                errors[field] = "$label باید عدد صحیح باشد."
+                null
+            }
+
+        val template = CuttingTemplate(
+            id = state.templateId,
+            code = state.code,
+            name = state.name,
+            customerName = state.customerName.ifBlank { null },
+            customerId = existing?.customerId,
+            boxType = state.boxType,
+            status = state.status,
+            lengthMm = doubleField("lengthMm", "طول", state.lengthMm),
+            widthMm = doubleField("widthMm", "عرض", state.widthMm),
+            heightMm = doubleField("heightMm", "ارتفاع", state.heightMm),
+            sheetWidthMm = doubleField("sheetWidthMm", "عرض ورق", state.sheetWidthMm),
+            sheetHeightMm = doubleField("sheetHeightMm", "طول ورق", state.sheetHeightMm),
+            perSheet = intField("perSheet", "تعداد در هر ورق", state.perSheet),
+            material = state.material.ifBlank { null },
+            thicknessMm = doubleField("thicknessMm", "ضخامت", state.thicknessMm),
+            printCoating = state.printCoating.ifBlank { null },
+            storageLocation = state.storageLocation.ifBlank { null },
+            madeAt = existing?.madeAt,
+            maker = state.maker.ifBlank { null },
+            madeCost = try {
+                parseOptionalLong(state.madeCost)
+            } catch (e: NumberFormatException) {
+                errors["madeCost"] = "هزینه ساخت باید عدد صحیح باشد."
+                null
+            },
+            usageCount = intField("usageCount", "تعداد استفاده", state.usageCount) ?: 0,
+            lastUsedAt = existing?.lastUsedAt,
+            notes = state.notes.ifBlank { null },
+            tags = state.tags.ifBlank { null },
+            createdAt = existing?.createdAt ?: 0,
+            updatedAt = existing?.updatedAt ?: 0,
+        )
+
+        if (errors.isNotEmpty()) {
+            _uiState.update { it.copy(fieldErrors = errors) }
+            return
+        }
+
+        _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
+        viewModelScope.launch {
+            when (val result = saveTemplate(template)) {
+                is SaveTemplateResult.Success ->
+                    _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                is SaveTemplateResult.Invalid ->
+                    _uiState.update {
+                        it.copy(isSaving = false, fieldErrors = result.fieldErrors)
+                    }
+            }
+        }
+    }
+
+    companion object {
+        const val ARG_TEMPLATE_ID = "templateId"
+    }
+}
+
+private fun Double?.asFieldText(): String = when {
+    this == null -> ""
+    this % 1.0 == 0.0 -> toLong().toString()
+    else -> toString()
+}

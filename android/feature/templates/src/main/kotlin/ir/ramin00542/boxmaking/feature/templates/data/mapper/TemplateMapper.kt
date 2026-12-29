@@ -1,0 +1,64 @@
+package ir.ramin00542.boxmaking.feature.templates.data.mapper
+
+import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
+
+/** تبدیل بین مدل دامنه و ردیف Room؛ لایه‌های دیگر موجودیت دیتابیس را نمی‌بینند. */
+fun CuttingTemplateEntity.toDomain(): CuttingTemplate = CuttingTemplate(
+    id = id,
+    code = code,
+    name = name,
+    customerName = customerName,
+    customerId = customerId,
+    boxType = boxType,
+    status = TemplateStatus.fromValue(status),
+    lengthMm = lengthMm,
+    widthMm = widthMm,
+    heightMm = heightMm,
+    sheetWidthMm = sheetWidthMm,
+    sheetHeightMm = sheetHeightMm,
+    perSheet = perSheet,
+    material = material,
+    thicknessMm = thicknessMm,
+    printCoating = printCoating,
+    storageLocation = storageLocation,
+    madeAt = madeAt,
+    maker = maker,
+    madeCost = madeCost,
+    usageCount = usageCount,
+    lastUsedAt = lastUsedAt,
+    notes = notes,
+    tags = tags,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
+    id = id,
+    code = code,
+    name = name,
+    customerName = customerName,
+    customerId = customerId,
+    boxType = boxType,
+    status = status.value,
+    lengthMm = lengthMm,
+    widthMm = widthMm,
+    heightMm = heightMm,
+    sheetWidthMm = sheetWidthMm,
+    sheetHeightMm = sheetHeightMm,
+    perSheet = perSheet,
+    material = material,
+    thicknessMm = thicknessMm,
+    printCoating = printCoating,
+    storageLocation = storageLocation,
+    madeAt = madeAt,
+    maker = maker,
+    madeCost = madeCost,
+    usageCount = usageCount,
+    lastUsedAt = lastUsedAt,
+    notes = notes,
+    tags = tags,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)

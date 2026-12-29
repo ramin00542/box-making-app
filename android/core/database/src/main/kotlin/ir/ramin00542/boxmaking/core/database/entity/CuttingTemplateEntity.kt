@@ -1,0 +1,44 @@
+package ir.ramin00542.boxmaking.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * ردیف قالب برش در Room. فیلدها همان مدل داده پروژه‌اند (`docs/DATA-MODEL.md`)
+ * و با نسخه وب یکی نگه داشته شده‌اند تا انتقال داده در آینده ساده بماند.
+ * تاریخ‌ها میلی‌ثانیه epoch هستند و در رابط کاربری شمسی نمایش داده می‌شوند.
+ */
+@Entity(
+    tableName = "cutting_templates",
+    indices = [Index(value = ["code"], unique = true)],
+)
+data class CuttingTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val code: String,
+    val name: String,
+    val customerName: String? = null,
+    /** اتصال به مشتری ثبت‌شده؛ ماژول مشتری در قدم بعدی می‌آید. */
+    val customerId: Long? = null,
+    val boxType: String,
+    val status: String = "active",
+    val lengthMm: Double? = null,
+    val widthMm: Double? = null,
+    val heightMm: Double? = null,
+    val sheetWidthMm: Double? = null,
+    val sheetHeightMm: Double? = null,
+    val perSheet: Int? = null,
+    val material: String? = null,
+    val thicknessMm: Double? = null,
+    val printCoating: String? = null,
+    val storageLocation: String? = null,
+    val madeAt: Long? = null,
+    val maker: String? = null,
+    val madeCost: Long? = null,
+    val usageCount: Int = 0,
+    val lastUsedAt: Long? = null,
+    val notes: String? = null,
+    val tags: String? = null,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)

@@ -1,0 +1,58 @@
+package ir.ramin00542.boxmaking.core.common
+
+/**
+ * تبدیل رقم‌های فارسی/عربی و جداکننده‌ها به عدد لاتین قابل خواندن.
+ * همان منطق نسخه وب (`normalizeNumberText`) تا رفتار فرم‌ها یکی بماند.
+ */
+fun normalizeNumberText(raw: String): String {
+    val persian = "۰۱۲۳۴۵۶۷۸۹"
+    val arabic = "٠١٢٣٤٥٦٧٨٩"
+    val builder = StringBuilder(raw.length)
+    for (ch in raw.trim()) {
+        when {
+            ch in persian -> builder.append(persian.indexOf(ch))
+            ch in arabic -> builder.append(arabic.indexOf(ch))
+            ch == '٬' || ch == ',' || ch.isWhitespace() -> Unit
+            ch == '٫' -> builder.append('.')
+            else -> builder.append(ch)
+        }
+    }
+    return builder.toString()
+}
+
+/** عدد اعشاری از متن فارسی/انگلیسی؛ خالی یعنی null و نامعتبر یعنی خطا با [NumberFormatException]. */
+fun parseOptionalDouble(raw: String): Double? {
+    val normalized = normalizeNumberText(raw)
+    if (normalized.isEmpty()) return null
+    return normalized.toDoubleOrNull() ?: throw NumberFormatException(raw)
+}
+
+/** عدد صحیح از متن فارسی/انگلیسی؛ خالی یعنی null. */
+fun parseOptionalInt(raw: String): Int? {
+    val normalized = normalizeNumberText(raw)
+    if (normalized.isEmpty()) return null
+    return normalized.toIntOrNull() ?: throw NumberFormatException(raw)
+}
+
+/** مبلغ صحیح (تومان) از متن فارسی/انگلیسی؛ خالی یعنی null. */
+fun parseOptionalLong(raw: String): Long? {
+    val normalized = normalizeNumberText(raw)
+    if (normalized.isEmpty()) return null
+    return normalized.toLongOrNull() ?: throw NumberFormatException(raw)
+}
+
+/** نمایش عدد با رقم فارسی و جداکننده هزارگان برای رابط کاربری. */
+fun Long.toPersianText(): String {
+    val grouped = "%,d".format(this)
+    val persian = "۰۱۲۳۴۵۶۷۸۹"
+    return grouped.map { ch -> if (ch.isDigit()) persian[ch - '0'] else if (ch == ',') '٬' else ch }
+        .joinToString("")
+}
+
+/** نمایش اندازه میلی‌متری: بدون صفر اضافی، با رقم فارسی. */
+fun Double.toPersianMeasureText(): String {
+    val text = if (this % 1.0 == 0.0) toLong().toString() else toString()
+    val persian = "۰۱۲۳۴۵۶۷۸۹"
+    return text.map { ch -> if (ch.isDigit()) persian[ch - '0'] else if (ch == '.') '٫' else ch }
+        .joinToString("")
+}

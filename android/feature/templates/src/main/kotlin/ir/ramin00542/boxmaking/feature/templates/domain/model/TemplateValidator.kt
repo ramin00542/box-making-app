@@ -1,0 +1,47 @@
+package ir.ramin00542.boxmaking.feature.templates.domain.model
+
+/**
+ * اعتبارسنجی قالب؛ همان قواعد نسخه وب (`validation.ts`) با پیام فارسی کنار هر فیلد.
+ * خروجی نقشه نام فیلد به پیام خطاست و خالی‌بودنش یعنی قالب معتبر است.
+ */
+object TemplateValidator {
+
+    private val codePattern = Regex("^[A-Za-z0-9][A-Za-z0-9_-]*$")
+
+    fun validate(template: CuttingTemplate): Map<String, String> {
+        val errors = mutableMapOf<String, String>()
+
+        val code = template.code.trim()
+        when {
+            code.isEmpty() -> errors["code"] = "کد قالب را وارد کن."
+            !codePattern.matches(code) ->
+                errors["code"] = "کد قالب فقط حرف و عدد انگلیسی، خط تیره و زیرخط می‌تواند باشد."
+        }
+        if (template.name.isBlank()) errors["name"] = "نام قالب یا جعبه را وارد کن."
+        when {
+            template.boxType.isBlank() -> errors["boxType"] = "نوع جعبه را انتخاب کن."
+            template.boxType !in BOX_TYPES -> errors["boxType"] = "نوع جعبه انتخاب‌شده معتبر نیست."
+        }
+
+        fun positive(field: String, label: String, value: Double?) {
+            if (value != null && value <= 0.0) errors[field] = "$label باید بزرگ‌تر از صفر باشد."
+        }
+        positive("lengthMm", "طول", template.lengthMm)
+        positive("widthMm", "عرض", template.widthMm)
+        positive("heightMm", "ارتفاع", template.heightMm)
+        positive("sheetWidthMm", "عرض ورق", template.sheetWidthMm)
+        positive("sheetHeightMm", "طول ورق", template.sheetHeightMm)
+        positive("thicknessMm", "ضخامت", template.thicknessMm)
+
+        if (template.perSheet != null && template.perSheet < 0) {
+            errors["perSheet"] = "تعداد در هر ورق نمی‌تواند منفی باشد."
+        }
+        if (template.madeCost != null && template.madeCost < 0) {
+            errors["madeCost"] = "هزینه ساخت نمی‌تواند منفی باشد."
+        }
+        if (template.usageCount < 0) {
+            errors["usageCount"] = "تعداد استفاده نمی‌تواند منفی باشد."
+        }
+        return errors
+    }
+}

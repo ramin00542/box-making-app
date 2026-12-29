@@ -1,0 +1,95 @@
+package ir.ramin00542.boxmaking.feature.templates
+
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
+import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Repository جعلی در حافظه؛ تست دامنه بدون Room و اندروید اجرا می‌شود. */
+private class FakeTemplateRepository : CuttingTemplateRepository {
+    private val items = MutableStateFlow<List<CuttingTemplate>>(emptyList())
+    private var nextId = 1L
+
+    override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> =
+        items.map { list ->
+            list.filter {
+                query.isBlank() || it.code.contains(query) || it.name.contains(query)
+            }
+        }
+
+    override suspend fun getTemplate(id: Long): CuttingTemplate? =
+        items.value.firstOrNull { it.id == id }
+
+    override suspend fun findByCode(code: String): CuttingTemplate? =
+        items.value.firstOrNull { it.code == code }
+
+    override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate {
+        val saved = if (template.id == 0L) template.copy(id = nextId++) else template
+        items.value = items.value.filterNot { it.id == saved.id } + saved
+        return saved
+    }
+
+    override suspend fun deleteTemplate(template: CuttingTemplate) {
+        items.value = items.value.filterNot { it.id == template.id }
+    }
+}
+
+class SaveTemplateUseCaseTest {
+
+    private fun validTemplate(code: String = "D-1024") = CuttingTemplate(
+        code = code,
+        name = "جعبه درب‌دار نمونه",
+        boxType = "درب‌دار",
+        lengthMm = 200.0,
+        widthMm = 150.0,
+        heightMm = 80.0,
+    )
+
+    @Test
+    fun `valid template is saved with an id`() = runTest {
+        val useCase = SaveTemplateUseCase(FakeTemplateRepository())
+        val result = useCase(validTemplate())
+        assertTrue(result is SaveTemplateResult.Success)
+        assertEquals(1L, (result as SaveTemplateResult.Success).template.id)
+    }
+
+    @Test
+    fun `duplicate code is rejected with a field error`() = runTest {
+        val repository = FakeTemplateRepository()
+        val useCase = SaveTemplateUseCase(repository)
+        useCase(validTemplate())
+
+        val result = useCase(validTemplate())
+        assertTrue(result is SaveTemplateResult.Invalid)
+        assertTrue("code" in (result as SaveTemplateResult.Invalid).fieldErrors)
+    }
+
+    @Test
+    fun `editing the same template keeps its code`() = runTest {
+        val repository = FakeTemplateRepository()
+        val useCase = SaveTemplateUseCase(repository)
+        val saved = (useCase(validTemplate()) as SaveTemplateResult.Success).template
+
+        val result = useCase(saved.copy(name = "نام تازه"))
+        assertTrue(result is SaveTemplateResult.Success)
+    }
+
+    @Test
+    fun `validator reports persian errors for bad fields`() {
+        val errors = TemplateValidator.validate(
+            CuttingTemplate(code = "کد فارسی", name = "", boxType = "نامعتبر", lengthMm = 0.0),
+        )
+        assertEquals(
+            setOf("code", "name", "boxType", "lengthMm"),
+            errors.keys,
+        )
+    }
+}

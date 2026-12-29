@@ -1,0 +1,79 @@
+package ir.ramin00542.boxmaking.feature.templates
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListScreen
+import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListTestTags
+import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListUiState
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TemplateListScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun listShowsTemplatesAndAddButtonWorks() {
+        var addClicked = false
+        composeRule.setContent {
+            BoxMakingTheme {
+                TemplateListScreen(
+                    uiState = TemplateListUiState(
+                        isLoading = false,
+                        templates = listOf(
+                            CuttingTemplate(
+                                id = 1,
+                                code = "D-1024",
+                                name = "جعبه درب‌دار نمونه",
+                                boxType = "درب‌دار",
+                                lengthMm = 200.0,
+                                widthMm = 150.0,
+                                heightMm = 80.0,
+                                storageLocation = "قفسه ۲، ردیف ۳",
+                            ),
+                        ),
+                    ),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddTemplate = { addClicked = true },
+                    onEditTemplate = {},
+                    onDeleteTemplate = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("قالب‌های برش").assertIsDisplayed()
+        composeRule.onNodeWithText("جعبه درب‌دار نمونه").assertIsDisplayed()
+        composeRule.onNodeWithText("D-1024").assertIsDisplayed()
+        composeRule.onNodeWithTag(TemplateListTestTags.SEARCH_FIELD).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
+        assertTrue(addClicked)
+    }
+
+    @Test
+    fun emptyStateIsShownWhenThereAreNoTemplates() {
+        composeRule.setContent {
+            BoxMakingTheme {
+                TemplateListScreen(
+                    uiState = TemplateListUiState(isLoading = false, templates = emptyList()),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddTemplate = {},
+                    onEditTemplate = {},
+                    onDeleteTemplate = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(TemplateListTestTags.EMPTY).assertIsDisplayed()
+        composeRule.onNodeWithText("هنوز قالبی ثبت نشده").assertIsDisplayed()
+    }
+}
