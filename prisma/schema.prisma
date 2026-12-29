@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model CuttingTemplate {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  name            String
+  customerName    String?
+  boxType         String
+  status          String         @default("active")
+  lengthMm        Float?
+  widthMm         Float?
+  heightMm        Float?
+  sheetWidthMm    Float?
+  sheetHeightMm   Float?
+  perSheet        Int?
+  material        String?
+  thicknessMm     Float?
+  printCoating    String?
+  storageLocation String?
+  madeAt          DateTime?
+  maker           String?
+  madeCost        Int?
+  usageCount      Int            @default(0)
+  lastUsedAt      DateTime?
+  notes           String?
+  tags            String?
+  isSample        Boolean        @default(false)
+  files           TemplateFile[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model TemplateFile {
+  id           String          @id @default(cuid())
+  templateId   String
+  template     CuttingTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  kind         String
+  originalName String
+  storedName   String          @unique
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime        @default(now())
+}

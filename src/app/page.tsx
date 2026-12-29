@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { countTemplates } from "@/modules/cutting-templates/services/templates";
+import { faNumber } from "@/shared/format";
+import { IconPlus, IconScissors } from "@/shared/icons";
+export const dynamic = "force-dynamic";
+export default async function HomePage() {
+  const { total, active } = await countTemplates();
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1>میز کار امروز</h1>
+          <p className="page-sub">قالب برش را در چند ثانیه پیدا کن؛ کد، نام مشتری یا ابعاد را جستجو کن.</p>
+        </div>
+        <Link href="/templates/new" className="btn btn-primary"><IconPlus className="icon" /> قالب تازه</Link>
+      </header>
+      <section className="stat-strip" aria-label="خلاصه قالب‌ها">
+        <div className="stat"><strong>{faNumber(total)}</strong><span>قالب ثبت‌شده</span></div>
+        <div className="stat"><strong>{faNumber(active)}</strong><span>قالب فعال</span></div>
+        <Link href="/templates" className="stat stat-link"><IconScissors className="icon" /><span>دیدن همه قالب‌ها</span></Link>
+      </section>
+      <section className="next-steps">
+        <h2>قدم‌های بعدی ساخت</h2>
+        <ol>
+          <li className="done">قالب‌های برش — در حال استفاده</li>
+          <li>مشتری‌ها و اتصال قالب به مشتری</li>
+          <li>فاکتور و پیش‌فاکتور</li>
+          <li>سفارش و وضعیت تولید</li>
+        </ol>
+      </section>
+    </div>
+  );
+}
