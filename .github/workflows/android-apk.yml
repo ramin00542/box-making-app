@@ -45,7 +45,18 @@ jobs:
       - name: تست‌های واحد و بررسی کامپایل تست رابط کاربری
         run: gradle testDebugUnitTest :core:common:test compileDebugAndroidTestKotlin --stacktrace
 
+      - name: آماده‌سازی کلید امضای ثابت
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          base64 -d .github/boxmaking-keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
+
       - name: ساخت APK دیباگ
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/boxmaking.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: boxmaking
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace
 
       - name: آپلود APK
