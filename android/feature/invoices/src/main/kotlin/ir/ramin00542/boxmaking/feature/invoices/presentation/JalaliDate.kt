@@ -1,7 +1,7 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation
 
 import android.icu.util.Calendar
-import android.icu.util.PersianCalendar
+import android.icu.util.ULocale
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 
@@ -11,7 +11,7 @@ import ir.ramin00542.boxmaking.core.common.toPersianDigits
  */
 fun jalaliText(millis: Long?): String {
     if (millis == null) return ""
-    val calendar = PersianCalendar()
+    val calendar = persianCalendar()
     calendar.timeInMillis = millis
     val year = calendar.get(Calendar.YEAR)
     val month = calendar.get(Calendar.MONTH) + 1
@@ -28,7 +28,7 @@ fun parseJalaliText(raw: String): Long? {
     val month = parts[1].toIntOrNull() ?: return null
     val day = parts[2].toIntOrNull() ?: return null
     if (year !in 1300..1500 || month !in 1..12 || day !in 1..31) return null
-    val calendar = PersianCalendar()
+    val calendar = persianCalendar()
     calendar.isLenient = false
     return try {
         calendar.set(year, month - 1, day, 0, 0, 0)
@@ -38,6 +38,10 @@ fun parseJalaliText(raw: String): Long? {
         null
     }
 }
+
+/** تقویم شمسی اندروید از راه ICU؛ کلاس PersianCalendar در اندروید نیست. */
+private fun persianCalendar(): Calendar =
+    Calendar.getInstance(ULocale.forLanguageTag("fa-IR-u-ca-persian"))
 
 /** امروز به صورت متن شمسی برای مقدار پیش‌فرض تاریخ صدور. */
 fun todayJalaliText(): String = jalaliText(System.currentTimeMillis())
