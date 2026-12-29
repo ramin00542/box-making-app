@@ -1,0 +1,21 @@
+name: پاک‌سازی کد مرده
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: حذف کد وب و ماژول شبکه خالی
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch src prisma tests uploads android/core/network
+          git rm --ignore-unmatch package.json package-lock.json next.config.ts next-env.d.ts tsconfig.json vitest.config.ts .env.example .github/workflows/cleanup-dead-code.yml
+          git commit -m "chore: remove dead web code and empty network module"
+          git push
