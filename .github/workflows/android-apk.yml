@@ -1,0 +1,57 @@
+name: ساخت APK اندروید
+
+# با هر push روی کد اندروید، تست واحد اجرا و APK دیباگ ساخته می‌شود.
+# مخزن عمومی است تا دقایق GitHub Actions رایگان باشد.
+# APK این workflow امضای دیباگ دارد و مستقیم روی گوشی نصب می‌شود؛
+# امضای انتشار بعداً جدا و بیرون از مخزن انجام می‌شود.
+on:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: تست و ساخت APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: گرفتن کد
+        uses: actions/checkout@v4
+
+      - name: نصب JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # Gradle در CI مستقیم نصب می‌شود تا ساخت به فایل باینری wrapper وابسته نباشد.
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: تست‌های واحد و بررسی کامپایل تست رابط کاربری
+        run: gradle testDebugUnitTest :core:common:test compileDebugAndroidTestKotlin --stacktrace
+
+      - name: ساخت APK دیباگ
+        run: gradle assembleDebug --stacktrace
+
+      - name: آپلود APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: box-making-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
