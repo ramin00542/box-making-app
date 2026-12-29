@@ -98,6 +98,7 @@ fun WorkshopDateField(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.Ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
@@ -220,6 +221,7 @@ private fun JalaliCalendarSheet(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
+            color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
         )
         Spacer(modifier = Modifier.height(14.dp))
@@ -239,6 +241,7 @@ private fun JalaliCalendarSheet(
                 text = "${JalaliDate(viewYear, viewMonth, 1).monthName} $viewYear"
                     .toPersianDigits(),
                 style = MaterialTheme.typography.titleMedium,
+                color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
@@ -324,7 +327,7 @@ private fun JalaliCalendarSheet(
                                         FontWeight.Medium
                                     },
                                     color = if (isSelected) {
-                                        Color.White
+                                        WorkshopColors.OnKraft
                                     } else {
                                         WorkshopColors.Ink
                                     },

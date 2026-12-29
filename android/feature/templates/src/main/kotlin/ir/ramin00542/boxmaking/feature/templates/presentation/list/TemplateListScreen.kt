@@ -334,10 +334,10 @@ private fun DieSketch(modifier: Modifier = Modifier) {
 @Composable
 private fun TemplateStatusChip(status: TemplateStatus) {
     val (container, content) = when (status) {
-        TemplateStatus.ACTIVE -> Color(0xFFE0EDD8) to WorkshopColors.Ok
-        TemplateStatus.REPAIR -> Color(0xFFF7E8C3) to WorkshopColors.Warn
-        TemplateStatus.ARCHIVED -> Color(0xFFE9E2D4) to WorkshopColors.Muted
-        TemplateStatus.LOST -> Color(0xFFF6DCD4) to WorkshopColors.Danger
+        TemplateStatus.ACTIVE -> WorkshopColors.OkSoft to WorkshopColors.Ok
+        TemplateStatus.REPAIR -> WorkshopColors.WarnSoft to WorkshopColors.Warn
+        TemplateStatus.ARCHIVED -> WorkshopColors.NeutralSoft to WorkshopColors.Muted
+        TemplateStatus.LOST -> WorkshopColors.DangerSoft to WorkshopColors.Danger
     }
     StatusChip(text = status.label, containerColor = container, contentColor = content)
 }

@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -307,11 +306,11 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
 @Composable
 fun InvoiceStatusChip(status: InvoiceStatus) {
     val (container, content) = when (status) {
-        InvoiceStatus.DRAFT -> Color(0xFFE9E2D4) to WorkshopColors.Muted
-        InvoiceStatus.ISSUED -> Color(0xFFF7E8C3) to WorkshopColors.Warn
-        InvoiceStatus.PARTIAL -> Color(0xFFF9DFC4) to WorkshopColors.Warn
-        InvoiceStatus.PAID -> Color(0xFFE0EDD8) to WorkshopColors.Ok
-        InvoiceStatus.CANCELLED -> Color(0xFFF6DCD4) to WorkshopColors.Danger
+        InvoiceStatus.DRAFT -> WorkshopColors.NeutralSoft to WorkshopColors.Muted
+        InvoiceStatus.ISSUED -> WorkshopColors.WarnSoft to WorkshopColors.Warn
+        InvoiceStatus.PARTIAL -> WorkshopColors.WarnSoft to WorkshopColors.Warn
+        InvoiceStatus.PAID -> WorkshopColors.OkSoft to WorkshopColors.Ok
+        InvoiceStatus.CANCELLED -> WorkshopColors.DangerSoft to WorkshopColors.Danger
     }
     StatusChip(text = status.label, containerColor = container, contentColor = content)
 }

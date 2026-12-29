@@ -154,8 +154,8 @@ private fun BoxMakingApp() {
         bottomBar = {
             AnimatedVisibility(
                 visible = selectedTab >= 0,
-                enter = fadeIn(animationSpec = tween(durationMillis = 180)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 140)),
+                enter = fadeIn(animationSpec = tween(durationMillis = 120)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 90)),
             ) {
                 Box(
                     modifier = Modifier
@@ -199,16 +199,16 @@ private fun BoxMakingApp() {
                 // یک گذار واحد و ملایم؛ ترکیب fade و slide و محوشدن
                 // ناوبری روی هم می‌افتاد و حرکت تیک‌تیک دیده می‌شد.
                 enterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 180))
+                    fadeIn(animationSpec = tween(durationMillis = 110))
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 140))
+                    fadeOut(animationSpec = tween(durationMillis = 70))
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(durationMillis = 180))
+                    fadeIn(animationSpec = tween(durationMillis = 110))
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(durationMillis = 140))
+                    fadeOut(animationSpec = tween(durationMillis = 70))
                 },
             ) {
                 composable(Routes.TEMPLATES) {

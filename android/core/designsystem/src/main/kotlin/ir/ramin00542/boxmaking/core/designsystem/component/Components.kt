@@ -61,7 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -111,28 +111,32 @@ fun WorkshopBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // هاله‌ها با drawWithCache کش می‌شوند و در هر فریم گذار صفحه از نو
+    // رسم نمی‌شوند؛ Canvas تمام‌صفحه قبلی یکی از علت‌های گیر انیمیشن بود.
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(WorkshopColors.Bg),
+            .background(WorkshopColors.Bg)
+            .drawWithCache {
+                onDrawBehind {
+                    drawCircle(
+                        color = Color(0xFFC98F3F).copy(alpha = 0.16f),
+                        radius = size.width * 0.55f,
+                        center = Offset(size.width * 1.02f, -size.height * 0.06f),
+                    )
+                    drawCircle(
+                        color = Color(0xFFB57E35).copy(alpha = 0.10f),
+                        radius = size.width * 0.45f,
+                        center = Offset(-size.width * 0.18f, size.height * 0.38f),
+                    )
+                    drawCircle(
+                        color = Color(0xFF7D531F).copy(alpha = 0.08f),
+                        radius = size.width * 0.6f,
+                        center = Offset(size.width * 0.55f, size.height * 1.08f),
+                    )
+                }
+            },
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = Color(0xFFC98F3F).copy(alpha = 0.16f),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 1.02f, -size.height * 0.06f),
-            )
-            drawCircle(
-                color = Color(0xFFB57E35).copy(alpha = 0.10f),
-                radius = size.width * 0.45f,
-                center = Offset(-size.width * 0.18f, size.height * 0.38f),
-            )
-            drawCircle(
-                color = Color(0xFF7D531F).copy(alpha = 0.08f),
-                radius = size.width * 0.6f,
-                center = Offset(size.width * 0.55f, size.height * 1.08f),
-            )
-        }
         content()
     }
 }
@@ -152,31 +156,34 @@ fun CurvedHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.HeaderHeight)
-            .shadow(2.dp, RoundedCornerShape(32.dp), clip = false)
+            .height(WorkshopSizes.HeaderHeight), clip = false)
             .clip(RoundedCornerShape(32.dp))
-            .background(WorkshopColors.DarkGradient),
+            .background(WorkshopColors.DarkGradient)
+            .drawWithCache {
+                onDrawBehind {
+                    drawCircle(
+                        color = Color(0xFFC98F3F).copy(alpha = 0.38f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.08f, -size.height * 0.55f),
+                    )
+                    drawCircle(
+                        color = Color(0xFFF6E8CF).copy(alpha = 0.30f),
+                        radius = size.width * 0.55f,
+                        center = Offset(size.width * 1.12f, size.height * 1.55f),
+                        style = Stroke(
+                            width = 3f,
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(14f, 12f),
+                            ),
+                        ),
+                    )
+                }
+            },
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawCircle(
-                color = Color(0xFFC98F3F).copy(alpha = 0.38f),
-                radius = size.width * 0.42f,
-                center = Offset(size.width * 0.08f, -size.height * 0.55f),
-            )
-            drawCircle(
-                color = Color(0xFFF6E8CF).copy(alpha = 0.30f),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 1.12f, size.height * 1.55f),
-                style = Stroke(
-                    width = 3f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f)),
-                ),
-            )
-        }
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -198,9 +205,14 @@ fun CurvedHeader(
                 Spacer(modifier = Modifier.width(12.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
+                // عنوان کمی کوچک‌تر و زیرعنوان تا دو خط، تا کنار دکمه اقدام
+                // نه عنوان بریده شود («قالب‌های ب..») نه زیرعنوان.
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 24.sp,
+                        lineHeight = 34.sp,
+                    ),
                     color = WorkshopColors.HeaderText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -208,15 +220,18 @@ fun CurvedHeader(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                        ),
                         color = WorkshopColors.HeaderSub,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (action != null) {
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 action()
             }
         }
@@ -239,24 +254,32 @@ fun PrimaryPillButton(
     } else {
         WorkshopColors.KraftGradient
     }
-    val contentColor = if (onDarkHeader) WorkshopColors.HeaderButtonText else Color.White
+    val contentColor = if (onDarkHeader) {
+        WorkshopColors.HeaderButtonText
+    } else {
+        WorkshopColors.OnKraft
+    }
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .height(WorkshopSizes.HeaderActionHeight)
-            .shadow(1.dp, RoundedCornerShape(50), clip = false)
+            .height(WorkshopSizes.HeaderActionHeight), clip = false)
             .clip(RoundedCornerShape(50))
             .background(brush)
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(imageVector = icon, contentDescription = null, tint = contentColor)
-                Spacer(modifier = Modifier.width(7.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = text,
@@ -360,8 +383,7 @@ fun WorkshopCard(
 ) {
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .shadow(1.dp, RoundedCornerShape(28.dp), clip = false)
+            .fillMaxWidth(), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.CardGradient)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
@@ -406,8 +428,7 @@ fun PillSearchField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.SearchHeight)
-            .shadow(1.dp, RoundedCornerShape(30.dp), clip = false)
+            .height(WorkshopSizes.SearchHeight), clip = false)
             .clip(RoundedCornerShape(30.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(30.dp))
@@ -463,6 +484,9 @@ fun PillSearchField(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = WorkshopColors.Surface,
                 unfocusedContainerColor = WorkshopColors.Surface,
+                focusedTextColor = WorkshopColors.Ink,
+                unfocusedTextColor = WorkshopColors.Ink,
+                cursorColor = WorkshopColors.KraftDeep,
                 focusedBorderColor = WorkshopColors.Kraft,
                 unfocusedBorderColor = WorkshopColors.Line,
             ),
@@ -477,6 +501,7 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(Color(0xFF2A2118))
+            .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.55f), RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Text(
@@ -501,7 +526,7 @@ fun StatusChip(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(contentColor.copy(alpha = 0.16f))
+            .background(containerColor)
             .padding(horizontal = 13.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -553,8 +578,7 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
 fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(58.dp)
-            .shadow(1.dp, RoundedCornerShape(20.dp), clip = false)
+            .size(58.dp), clip = false)
             .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
@@ -601,6 +625,7 @@ fun EmptyState(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
+                color = WorkshopColors.Ink,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -625,8 +650,7 @@ fun FormSection(
 ) {
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .shadow(1.dp, RoundedCornerShape(28.dp), clip = false)
+            .fillMaxWidth(), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(WorkshopColors.Surface)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp)),
@@ -641,7 +665,7 @@ fun FormSection(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = WorkshopColors.OnKraft,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
@@ -677,6 +701,7 @@ fun WorkshopTextField(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.Ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
@@ -724,9 +749,17 @@ fun WorkshopTextField(
                 focusedContainerColor = WorkshopColors.Surface,
                 unfocusedContainerColor = WorkshopColors.Surface,
                 errorContainerColor = WorkshopColors.Surface,
+                disabledContainerColor = WorkshopColors.Surface2,
+                focusedTextColor = WorkshopColors.Ink,
+                unfocusedTextColor = WorkshopColors.Ink,
+                errorTextColor = WorkshopColors.Ink,
+                disabledTextColor = WorkshopColors.Muted,
+                cursorColor = WorkshopColors.KraftDeep,
+                errorCursorColor = WorkshopColors.Danger,
                 focusedBorderColor = WorkshopColors.Kraft,
                 unfocusedBorderColor = WorkshopColors.Line,
                 errorBorderColor = WorkshopColors.Danger,
+                disabledBorderColor = WorkshopColors.Line,
             ),
         )
         // جای ثابت یک خط برای راهنما/خطا تا فرم با آمدن خطا نپرد و
@@ -793,7 +826,7 @@ fun WorkshopDropdown(
     val focusManager = LocalFocusManager.current
     val chevronRotation by animateFloatAsState(
         targetValue = if (sheetOpen) 180f else 0f,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = tween(durationMillis = 160),
         label = "dropdownChevron",
     )
     val borderColor by animateColorAsState(
@@ -802,13 +835,14 @@ fun WorkshopDropdown(
             sheetOpen -> WorkshopColors.Kraft
             else -> WorkshopColors.Line
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = 140),
         label = "dropdownBorder",
     )
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.Ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
@@ -896,6 +930,7 @@ fun WorkshopDropdown(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleLarge,
+                    color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -965,7 +1000,7 @@ fun WorkshopDropdown(
                                     Icon(
                                         imageVector = Icons.Filled.Check,
                                         contentDescription = "انتخاب‌شده",
-                                        tint = Color.White,
+                                        tint = WorkshopColors.OnKraft,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -997,6 +1032,7 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
+                color = WorkshopColors.Ink,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
@@ -1032,15 +1068,14 @@ fun SummaryChip(
     emphasized: Boolean = false,
 ) {
     Box(
-        modifier = modifier
-            .shadow(1.dp, RoundedCornerShape(50), clip = false)
+        modifier = modifier, clip = false)
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
             )
             .border(
                 1.dp,
-                if (emphasized) Color.Transparent else WorkshopColors.Line,
+                WorkshopColors.Line,
                 RoundedCornerShape(50),
             )
             .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -1062,6 +1097,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
+        color = WorkshopColors.Ink,
         fontWeight = FontWeight.ExtraBold,
         modifier = modifier.padding(horizontal = 6.dp),
     )
@@ -1080,8 +1116,16 @@ fun ConfirmDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         containerColor = WorkshopColors.Surface,
-        title = { Text(text = title, fontWeight = FontWeight.ExtraBold) },
-        text = { Text(text = message) },
+        titleContentColor = WorkshopColors.Ink,
+        textContentColor = WorkshopColors.Muted,
+        title = {
+            Text(
+                text = title,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        },
+        text = { Text(text = message, color = WorkshopColors.Muted) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(text = confirmText, color = WorkshopColors.Danger)
@@ -1177,8 +1221,7 @@ fun FloatingBottomNav(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.BottomNavHeight)
-            .shadow(2.dp, RoundedCornerShape(32.dp), clip = false),
+            .height(WorkshopSizes.BottomNavHeight), clip = false),
         shape = RoundedCornerShape(32.dp),
         color = Color(0xFF241C14).copy(alpha = 0.97f),
     ) {
@@ -1199,7 +1242,7 @@ fun FloatingBottomNav(
                 targetValue = indicatorTarget,
                 animationSpec = spring(
                     dampingRatio = 1f,
-                    stiffness = 320f,
+                    stiffness = 520f,
                 ),
                 label = "bottomNavIndicator",
             )
@@ -1219,13 +1262,13 @@ fun FloatingBottomNav(
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
                     val contentColor by animateColorAsState(
-                        targetValue = if (selected) Color.White else Color(0xFFD9CBAE),
-                        animationSpec = tween(durationMillis = 200),
+                        targetValue = if (selected) WorkshopColors.OnKraft else Color(0xFFD9CBAE),
+                        animationSpec = tween(durationMillis = 140),
                         label = "bottomNavContent",
                     )
                     val iconScale by animateFloatAsState(
                         targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = tween(durationMillis = 180),
+                        animationSpec = tween(durationMillis = 140),
                         label = "bottomNavIconScale",
                     )
                     Column(

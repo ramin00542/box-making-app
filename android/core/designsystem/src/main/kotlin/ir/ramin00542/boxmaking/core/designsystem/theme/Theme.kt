@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.core.designsystem.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -47,6 +48,15 @@ object WorkshopColors {
     var Danger by mutableStateOf(Color(0xFFA83A28))
     var Ok by mutableStateOf(Color(0xFF3F6D43))
     var Warn by mutableStateOf(Color(0xFF8F620D))
+    // پس‌زمینه نرم چیپ‌های وضعیت؛ در تم تیره نسخه تیره همان رنگ‌هاست تا
+    // متن روشن چیپ روی پس‌زمینه روشن ثابت نیفتد و خوانا بماند.
+    var OkSoft by mutableStateOf(Color(0xFFE0EDD8))
+    var WarnSoft by mutableStateOf(Color(0xFFF7E8C3))
+    var DangerSoft by mutableStateOf(Color(0xFFF6DCD4))
+    var NeutralSoft by mutableStateOf(Color(0xFFE9E2D4))
+    // متن و آیکون روی گرادیان کرافت؛ در تم تیره گرادیان روشن‌تر است و
+    // متن تیره کنتراست بیشتری از سفید دارد.
+    var OnKraft by mutableStateOf(Color.White)
     val HeaderText = Color(0xFFF7EFE0)
     val HeaderSub = Color(0xFFDCCDB2)
     val HeaderButtonText = Color(0xFF4A351C)
@@ -88,6 +98,11 @@ object WorkshopColors {
             Danger = Color(0xFFE08A76)
             Ok = Color(0xFF9CC49A)
             Warn = Color(0xFFE3C07E)
+            OkSoft = Color(0xFF2C3D2A)
+            WarnSoft = Color(0xFF45351A)
+            DangerSoft = Color(0xFF472A22)
+            NeutralSoft = Color(0xFF352B20)
+            OnKraft = Color(0xFF2A2118)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFFB57E35), Color(0xFF96682A)),
             )
@@ -107,6 +122,11 @@ object WorkshopColors {
             Danger = Color(0xFFA83A28)
             Ok = Color(0xFF3F6D43)
             Warn = Color(0xFF8F620D)
+            OkSoft = Color(0xFFE0EDD8)
+            WarnSoft = Color(0xFFF7E8C3)
+            DangerSoft = Color(0xFFF6DCD4)
+            NeutralSoft = Color(0xFFE9E2D4)
+            OnKraft = Color.White
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFF96682A), Color(0xFF7D531F)),
             )
@@ -131,7 +151,7 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
 object WorkshopSizes {
     val ScreenPadding = 16.dp
     val HeaderHeight = 128.dp
-    val HeaderActionWidth = 164.dp
+    val HeaderActionWidth = 132.dp
     val HeaderActionHeight = 56.dp
     val SearchHeight = 72.dp
     val SectionGap = 14.dp
@@ -240,7 +260,14 @@ fun BoxMakingTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             shapes = AppShapes,
             typography = appTypography(fontFamily),
-            content = content,
-        )
+        ) {
+            // رنگ پیش‌فرض متن و آیکون از پالت جاری؛ بدون این، هر Text
+            // بدون رنگ صریح مشکی می‌ماند و در تم تیره دیده نمی‌شد
+            // (مثل عنوان حالت خالی فهرست‌ها).
+            CompositionLocalProvider(
+                LocalContentColor provides WorkshopColors.Ink,
+                content = content,
+            )
+        }
     }
 }

@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -256,10 +255,10 @@ private fun CustomerTemplateCard(
             CodePill(text = template.code)
             Spacer(modifier = Modifier.width(10.dp))
             val (label, container, content) = when (template.statusValue) {
-                "repair" -> Triple("در تعمیر", Color(0xFFF7E8C3), WorkshopColors.Warn)
-                "archived" -> Triple("بایگانی", Color(0xFFE9E2D4), WorkshopColors.Muted)
-                "lost" -> Triple("گم‌شده", Color(0xFFF6DCD4), WorkshopColors.Danger)
-                else -> Triple("فعال", Color(0xFFE0EDD8), WorkshopColors.Ok)
+                "repair" -> Triple("در تعمیر", WorkshopColors.WarnSoft, WorkshopColors.Warn)
+                "archived" -> Triple("بایگانی", WorkshopColors.NeutralSoft, WorkshopColors.Muted)
+                "lost" -> Triple("گم‌شده", WorkshopColors.DangerSoft, WorkshopColors.Danger)
+                else -> Triple("فعال", WorkshopColors.OkSoft, WorkshopColors.Ok)
             }
             StatusChip(text = label, containerColor = container, contentColor = content)
         }
@@ -292,11 +291,11 @@ private fun CustomerInvoiceCard(
             CodePill(text = invoice.number.toPersianDigits())
             Spacer(modifier = Modifier.width(10.dp))
             val (label, container, content) = when (invoice.statusValue) {
-                "issued" -> Triple("صادرشده", Color(0xFFF7E8C3), WorkshopColors.Warn)
-                "partial" -> Triple("مانده دارد", Color(0xFFF9DFC4), WorkshopColors.Warn)
-                "paid" -> Triple("پرداخت‌شده", Color(0xFFE0EDD8), WorkshopColors.Ok)
-                "cancelled" -> Triple("لغوشده", Color(0xFFF6DCD4), WorkshopColors.Danger)
-                else -> Triple("پیش‌نویس", Color(0xFFE9E2D4), WorkshopColors.Muted)
+                "issued" -> Triple("صادرشده", WorkshopColors.WarnSoft, WorkshopColors.Warn)
+                "partial" -> Triple("مانده دارد", WorkshopColors.WarnSoft, WorkshopColors.Warn)
+                "paid" -> Triple("پرداخت‌شده", WorkshopColors.OkSoft, WorkshopColors.Ok)
+                "cancelled" -> Triple("لغوشده", WorkshopColors.DangerSoft, WorkshopColors.Danger)
+                else -> Triple("پیش‌نویس", WorkshopColors.NeutralSoft, WorkshopColors.Muted)
             }
             StatusChip(text = label, containerColor = container, contentColor = content)
         }
