@@ -944,7 +944,7 @@ fun WorkshopDropdown(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = WorkshopColors.Surface,
-            scrimColor = Color.Black.copy(alpha = 0.45f),
+            scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
                 Box(
                     modifier = Modifier
@@ -1251,6 +1251,10 @@ fun FloatingBottomNav(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // موقعیت پیوسته pager تب‌ها (مثلاً ۱٫۴ یعنی بین تب دوم و سوم)؛ نشان
+    // مستقیم و بدون انیمیشن جدا از همین موقعیت می‌آید تا حین کشیدن
+    // انگشت و حین انیمیشن کلیک دقیقاً با صفحه هم‌گام باشد و نپرد.
+    pagerPosition: Float = selectedIndex.toFloat(),
 ) {
     Surface(
         modifier = modifier
@@ -1270,18 +1274,8 @@ fun FloatingBottomNav(
             // گزینه آخر سمت چپ است. جای نشان فیزیکی از لبه چپ حساب و با
             // absoluteOffset اعمال می‌شود تا آینه‌شدن خودکار offset در
             // راست‌چین آن را دوباره برعکس نکند.
-            val physicalIndex = items.size - 1 - selectedIndex
-            val indicatorTarget = (itemWidth + gap) * physicalIndex
-            val indicatorOffset by animateDpAsState(
-                targetValue = indicatorTarget,
-                // فنر نرم با کمی ردشدن از مقصد و برگشت آرام، مثل
-                // نشان ناوبری Carbon؛ پرش و توقف ناگهانی ندارد.
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = 380f,
-                ),
-                label = "bottomNavIndicator",
-            )
+            val physicalPosition = (items.size - 1) - pagerPosition
+            val indicatorOffset = (itemWidth + gap) * physicalPosition
             Box(
                 modifier = Modifier
                     .align(AbsoluteAlignment.TopLeft)
@@ -1297,16 +1291,16 @@ fun FloatingBottomNav(
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
-                    val contentColor by animateColorAsState(
-                        targetValue = if (selected) WorkshopColors.OnKraft else Color(0xFFD9CBAE),
-                        animationSpec = tween(durationMillis = 220),
-                        label = "bottomNavContent",
+                    // نزدیکی این تب به موقعیت پیوسته pager: رنگ و اندازه
+                    // آیکون تدریجی و هم‌گام با حرکت صفحه عوض می‌شوند.
+                    val closeness =
+                        (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
+                    val contentColor = androidx.compose.ui.graphics.lerp(
+                        Color(0xFFD9CBAE),
+                        WorkshopColors.OnKraft,
+                        closeness,
                     )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.14f else 1f,
-                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
-                        label = "bottomNavIconScale",
-                    )
+                    val iconScale = 1f + 0.14f * closeness
                     Column(
                         modifier = Modifier
                             .weight(1f)

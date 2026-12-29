@@ -170,7 +170,7 @@ fun WorkshopDateField(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = WorkshopColors.Surface,
-            scrimColor = Color.Black.copy(alpha = 0.45f),
+            scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
                 Box(
                     modifier = Modifier

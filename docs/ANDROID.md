@@ -34,7 +34,7 @@
 
 ## نسخه‌ها
 
-AGP 8.7.3، Kotlin 2.0.21، KSP 2.0.21-1.0.28، Compose BOM 2024.12.01، Room 2.6.1، Hilt 2.52، Navigation Compose 2.8.5، Lifecycle 2.8.7، Coroutines 1.9.0، Gradle wrapper 8.9، compileSdk و targetSdk برابر 35، minSdk برابر 26، JDK 17. نسخه برنامه 0.4.0 با versionCode برابر ۵ تا روی نسخه نصب‌شده به‌روزرسانی شود.
+AGP 8.7.3، Kotlin 2.0.21، KSP 2.0.21-1.0.28، Compose BOM 2024.12.01، Room 2.6.1، Hilt 2.52، Navigation Compose 2.8.5، Lifecycle 2.8.7، Coroutines 1.9.0، Gradle wrapper 8.9، compileSdk و targetSdk برابر 35، minSdk برابر 26، JDK 17. نسخه برنامه 0.4.3 با versionCode برابر ۸ تا روی نسخه نصب‌شده به‌روزرسانی شود.
 
 فونت وزیرمتن چهار وزن (Regular و Medium و Bold و ExtraBold) از مخزن رسمی پروژه با مجوز SIL OFL 1.1 در `android/app/src/main/res/font` است و سند مجوز در `docs/Vazirmatn-OFL.txt` نگه داشته شده. فایل‌های فونت باینری‌اند و هنگام push باید جدا آپلود شوند.
 
@@ -42,7 +42,11 @@ AGP 8.7.3، Kotlin 2.0.21، KSP 2.0.21-1.0.28، Compose BOM 2024.12.01، Room 2.
 
 مخزن با دستور کاربر عمومی شد تا دقایق GitHub Actions رایگان باشد. workflow در `.github/workflows/android-apk.yml` با push روی `android/**` یا اجرای دستی (workflow_dispatch) این کارها را می‌کند: JDK 17، اجرای تست‌های واحد و کامپایل تست‌های رابط کاربری، ساخت `assembleDebug` و آپلود `app-debug.apk` به‌عنوان artifact با نام `box-making-debug-apk`.
 
-APK امضای دیباگ دارد و مستقیم روی گوشی نصب می‌شود. هیچ راز، کلید امضا یا keystoreای داخل پروژه نیست؛ امضای انتشار بعداً جدا و بیرون از مخزن انجام می‌شود و کلیدش باید نزد کاربر پشتیبان داشته باشد، چون گم‌شدنش یعنی به‌روزرسانی نصب قبلی ممکن نیست.
+APK مستقیم روی گوشی نصب می‌شود و هیچ راز، کلید امضا یا keystoreای داخل پروژه نیست.
+
+امضای ثابت (از نسخه 0.4.3): هر اجرای GitHub Actions روی ماشین تازه کلید امضای debug تازه می‌ساخت، پس امضای هر نسخه با نسخه قبلی فرق داشت و اندروید نصب روی نسخه قبلی را با خطای «App not installed as package conflicts with an existing package» رد می‌کرد و کاربر مجبور بود اول برنامه را حذف کند. حالا در `android/app/build.gradle.kts` یک signingConfig تعریف شده که اگر متغیرهای محیطی `ANDROID_KEYSTORE_PATH` و `ANDROID_KEYSTORE_PASSWORD` و `ANDROID_KEY_ALIAS` و `ANDROID_KEY_PASSWORD` وجود داشته باشند، build دیباگ با همان کلید ثابت (نوع ذخیره PKCS12) امضا می‌شود؛ اگر نباشند رفتار پیش‌فرض می‌ماند تا بیلد محلی نشکند. کلید ثابت به‌صورت secret در مخزن نگه داشته می‌شود و workflow آن را رمزگشایی و این متغیرها را به Gradle می‌دهد؛ خود کلید هرگز داخل مخزن یا کد نیست.
+
+نصب اولین نسخه با امضای ثابت روی نسخه‌های قبلی ممکن نیست، چون امضایش با آن‌ها فرق دارد؛ برای آن یک بار باید نسخه قبلی حذف و نسخه تازه نصب شود (داده‌های نسخه قبلی با حذف پاک می‌شود). از آن به بعد همه نسخه‌ها امضای یکسان دارند و نصب روی نسخه قبلی با حفظ داده ممکن است. کلید ثابت باید پشتیبان داشته باشد، چون گم‌شدنش یعنی به‌روزرسانی نصب قبلی دیگر ممکن نیست و دوباره حذف و نصب لازم می‌شود.
 
 ساخت محلی با JDK 17 و Android SDK: در پوشه `android` دستور `./gradlew testDebugUnitTest assembleDebug`.
 
