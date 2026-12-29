@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.domain.repository
 
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import kotlinx.coroutines.flow.Flow
 
@@ -20,4 +21,7 @@ interface CuttingTemplateRepository {
     suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate
 
     suspend fun deleteTemplate(template: CuttingTemplate)
+
+    /** مشتری‌های ثبت‌شده برای انتخاب در فرم قالب. */
+    fun observeCustomerOptions(): Flow<List<CustomerOption>>
 }

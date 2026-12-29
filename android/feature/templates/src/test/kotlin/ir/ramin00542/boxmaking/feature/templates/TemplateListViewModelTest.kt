@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates
 
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
@@ -8,6 +9,7 @@ import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListV
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -58,6 +60,8 @@ class TemplateListViewModelTest {
                 template
 
             override suspend fun deleteTemplate(template: CuttingTemplate) = Unit
+            override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
+                flowOf(emptyList())
         }
         val viewModel = TemplateListViewModel(
             observeTemplates = ObserveTemplatesUseCase(repository),

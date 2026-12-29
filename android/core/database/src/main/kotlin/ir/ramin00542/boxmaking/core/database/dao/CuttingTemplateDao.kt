@@ -2,40 +2,83 @@ package ir.ramin00542.boxmaking.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
 import androidx.room.Update
+import ir.ramin00542.boxmaking.core.database.entity.CustomerEntity
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
 import kotlinx.coroutines.flow.Flow
+
+/** قالب با مشتری وصل‌شده برای کارت فهرست و جزئیات مشتری. */
+data class TemplateWithCustomer(
+    @Embedded val template: CuttingTemplateEntity,
+    @Relation(parentColumn = "customerId", entityColumn = "id")
+    val customer: CustomerEntity?,
+)
 
 @Dao
 interface CuttingTemplateDao {
 
     /**
-     * فهرست قالب‌ها با جستجو روی کد، نام، مشتری، نوع، محل نگهداری و برچسب‌ها.
-     * کوئری خالی یعنی همه. تازه‌ترین ویرایش اول می‌آید.
+     * فهرست قالب‌ها با جستجو روی کد، نام، مشتری (متن آزاد و ثبت‌شده)،
+     * نوع، ابعاد، محل نگهداری و برچسب‌ها. کوئری خالی یعنی همه.
      */
+    @Transaction
+    @Query(
+        """
+        SELECT t.* FROM cutting_templates t
+        LEFT JOIN customers c ON c.id = t.customerId
+        WHERE :query = ''
+            OR t.code LIKE '%' || :query || '%'
+            OR t.name LIKE '%' || :query || '%'
+            OR IFNULL(t.customerName, '') LIKE '%' || :query || '%'
+            OR IFNULL(c.name, '') LIKE '%' || :query || '%'
+            OR IFNULL(c.brand, '') LIKE '%' || :query || '%'
+            OR (:digits != '' AND IFNULL(c.mobile, '') LIKE '%' || :digits || '%')
+            OR t.boxType LIKE '%' || :query || '%'
+            OR IFNULL(t.storageLocation, '') LIKE '%' || :query || '%'
+            OR IFNULL(t.tags, '') LIKE '%' || :query || '%'
+            OR (:digits != '' AND (
+                CAST(CAST(t.lengthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
+                OR CAST(CAST(t.widthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
+                OR CAST(CAST(t.heightMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%'
+            ))
+        ORDER BY t.updatedAt DESC, t.code ASC
+        """,
+    )
+    fun observeAll(query: String, digits: String): Flow<List<TemplateWithCustomer>>
+
+    /** قالب‌های یک مشتری برای صفحه جزئیات او. */
+    @Transaction
     @Query(
         """
         SELECT * FROM cutting_templates
-        WHERE :query = ''
-            OR code LIKE '%' || :query || '%'
-            OR name LIKE '%' || :query || '%'
-            OR IFNULL(customerName, '') LIKE '%' || :query || '%'
-            OR boxType LIKE '%' || :query || '%'
-            OR IFNULL(storageLocation, '') LIKE '%' || :query || '%'
-            OR IFNULL(tags, '') LIKE '%' || :query || '%'
-        ORDER BY updatedAt DESC, code ASC
+        WHERE customerId = :customerId
+        ORDER BY status ASC, updatedAt DESC
         """,
     )
-    fun observeAll(query: String): Flow<List<CuttingTemplateEntity>>
+    fun observeForCustomer(customerId: Long): Flow<List<TemplateWithCustomer>>
+
+    /** گزینه‌های انتخاب قالب در ردیف فاکتور. */
+    @Query("SELECT * FROM cutting_templates ORDER BY code ASC")
+    fun observeOptions(): Flow<List<CuttingTemplateEntity>>
 
     @Query("SELECT * FROM cutting_templates WHERE id = :id")
     suspend fun getById(id: Long): CuttingTemplateEntity?
 
     @Query("SELECT * FROM cutting_templates WHERE code = :code LIMIT 1")
     suspend fun getByCode(code: String): CuttingTemplateEntity?
+
+    /**
+     * جدا کردن اتصال قالب‌ها از مشتری حذف‌شده؛ قالب می‌ماند.
+     * (روی ستون customerId کلید خارجی نیست تا مهاجرت نسخه ۱ داده را دست نزند.)
+     */
+    @Query("UPDATE cutting_templates SET customerId = NULL WHERE customerId = :customerId")
+    suspend fun detachCustomer(customerId: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CuttingTemplateEntity): Long

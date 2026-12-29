@@ -8,7 +8,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
+import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
+import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
 import javax.inject.Singleton
 
 @Module
@@ -22,9 +25,20 @@ object DatabaseModule {
             context,
             BoxMakingDatabase::class.java,
             BoxMakingDatabase.NAME,
-        ).build()
+        )
+            // مهاجرت واقعی تا داده قالب‌های نسخه ۱ کاربر پاک نشود.
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideCuttingTemplateDao(database: BoxMakingDatabase): CuttingTemplateDao =
         database.cuttingTemplateDao()
+
+    @Provides
+    fun provideCustomerDao(database: BoxMakingDatabase): CustomerDao =
+        database.customerDao()
+
+    @Provides
+    fun provideInvoiceDao(database: BoxMakingDatabase): InvoiceDao =
+        database.invoiceDao()
 }

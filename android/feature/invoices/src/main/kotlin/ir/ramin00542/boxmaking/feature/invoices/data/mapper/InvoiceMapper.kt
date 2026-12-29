@@ -1,0 +1,85 @@
+package ir.ramin00542.boxmaking.feature.invoices.data.mapper
+
+import ir.ramin00542.boxmaking.core.database.dao.InvoiceListRow
+import ir.ramin00542.boxmaking.core.database.dao.InvoiceWithItems
+import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
+import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+
+/** تبدیل بین مدل دامنه و ردیف‌های Room. */
+fun InvoiceEntity.toDomain(
+    customerLabel: String? = null,
+    items: List<InvoiceItem> = emptyList(),
+): Invoice = Invoice(
+    id = id,
+    number = number,
+    type = InvoiceType.fromValue(type),
+    status = InvoiceStatus.fromValue(status),
+    issuedAt = issuedAt,
+    dueAt = dueAt,
+    customerId = customerId,
+    customerName = customerName,
+    customerLabel = customerLabel,
+    discount = discount,
+    subtotal = subtotal,
+    total = total,
+    paidAmount = paidAmount,
+    notes = notes,
+    isSample = isSample,
+    items = items,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun Invoice.toEntity(): InvoiceEntity = InvoiceEntity(
+    id = id,
+    number = number,
+    type = type.value,
+    status = status.value,
+    issuedAt = issuedAt,
+    dueAt = dueAt,
+    customerId = customerId,
+    customerName = customerName,
+    discount = discount,
+    subtotal = subtotal,
+    total = total,
+    paidAmount = paidAmount,
+    notes = notes,
+    isSample = isSample,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(
+    id = id,
+    templateId = templateId,
+    description = description,
+    quantity = quantity,
+    unitPrice = unitPrice,
+)
+
+fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
+    InvoiceItemEntity(
+        id = 0,
+        invoiceId = invoiceId,
+        templateId = templateId,
+        description = description,
+        quantity = quantity,
+        unitPrice = unitPrice,
+        lineTotal = lineTotal,
+        sortOrder = sortOrder,
+    )
+
+fun InvoiceListRow.toDomain(): InvoiceListItem = InvoiceListItem(
+    invoice = invoice.toDomain(customerLabel = customer?.brand ?: customer?.name),
+    itemCount = itemCount,
+)
+
+fun InvoiceWithItems.toDomain(): Invoice = invoice.toDomain(
+    customerLabel = customer?.brand ?: customer?.name,
+    items = items.sortedBy { it.sortOrder }.map { it.toDomain() },
+)

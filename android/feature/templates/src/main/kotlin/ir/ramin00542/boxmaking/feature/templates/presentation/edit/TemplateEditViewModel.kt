@@ -8,13 +8,17 @@ import ir.ramin00542.boxmaking.core.common.parseOptionalDouble
 import ir.ramin00542.boxmaking.core.common.parseOptionalInt
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
 import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.GetTemplateUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveCustomerOptionsUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -29,6 +33,7 @@ data class TemplateEditUiState(
     val code: String = "",
     val name: String = "",
     val customerName: String = "",
+    val customerId: Long? = null,
     val boxType: String = BOX_TYPES.first(),
     val status: TemplateStatus = TemplateStatus.ACTIVE,
     val lengthMm: String = "",
@@ -56,6 +61,7 @@ class TemplateEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getTemplate: GetTemplateUseCase,
     private val saveTemplate: SaveTemplateUseCase,
+    observeCustomerOptions: ObserveCustomerOptionsUseCase,
 ) : ViewModel() {
 
     private val templateId: Long = savedStateHandle.get<Long>(ARG_TEMPLATE_ID) ?: 0L
@@ -67,6 +73,14 @@ class TemplateEditViewModel @Inject constructor(
         TemplateEditUiState(templateId = templateId, isLoading = templateId != 0L),
     )
     val uiState: StateFlow<TemplateEditUiState> = _uiState.asStateFlow()
+
+    /** مشتری‌های ثبت‌شده برای انتخاب در فرم. */
+    val customerOptions: StateFlow<List<CustomerOption>> = observeCustomerOptions()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
 
     init {
         if (templateId != 0L) {
@@ -82,6 +96,7 @@ class TemplateEditViewModel @Inject constructor(
                             code = template.code,
                             name = template.name,
                             customerName = template.customerName.orEmpty(),
+                            customerId = template.customerId,
                             boxType = template.boxType,
                             status = template.status,
                             lengthMm = template.lengthMm.asFieldText(),
@@ -136,7 +151,7 @@ class TemplateEditViewModel @Inject constructor(
             code = state.code,
             name = state.name,
             customerName = state.customerName.ifBlank { null },
-            customerId = existing?.customerId,
+            customerId = state.customerId,
             boxType = state.boxType,
             status = state.status,
             lengthMm = doubleField("lengthMm", "طول", state.lengthMm),

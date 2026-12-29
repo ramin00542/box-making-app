@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.domain.usecase
 
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
@@ -63,4 +64,12 @@ class DeleteTemplateUseCase @Inject constructor(
     private val repository: CuttingTemplateRepository,
 ) {
     suspend operator fun invoke(template: CuttingTemplate) = repository.deleteTemplate(template)
+}
+
+/** مشاهده مشتری‌های ثبت‌شده برای انتخاب در فرم قالب. */
+class ObserveCustomerOptionsUseCase @Inject constructor(
+    private val repository: CuttingTemplateRepository,
+) {
+    operator fun invoke(): Flow<List<CustomerOption>> =
+        repository.observeCustomerOptions()
 }

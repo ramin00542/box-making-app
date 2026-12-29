@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.data.mapper
 
+import ir.ramin00542.boxmaking.core.database.dao.TemplateWithCustomer
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
@@ -62,3 +63,7 @@ fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
+
+/** قالب با برچسب مشتری ثبت‌شده برای کارت فهرست. */
+fun TemplateWithCustomer.toDomain(): CuttingTemplate =
+    template.toDomain().copy(customerLabel = customer?.brand ?: customer?.name)

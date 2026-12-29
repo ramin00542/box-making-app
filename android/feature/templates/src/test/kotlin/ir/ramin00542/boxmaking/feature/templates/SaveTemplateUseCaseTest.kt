@@ -1,11 +1,13 @@
 package ir.ramin00542.boxmaking.feature.templates
 
+import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
@@ -40,6 +42,8 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
     override suspend fun deleteTemplate(template: CuttingTemplate) {
         items.value = items.value.filterNot { it.id == template.id }
     }
+
+    override fun observeCustomerOptions(): Flow<List<CustomerOption>> = flowOf(emptyList())
 }
 
 class SaveTemplateUseCaseTest {

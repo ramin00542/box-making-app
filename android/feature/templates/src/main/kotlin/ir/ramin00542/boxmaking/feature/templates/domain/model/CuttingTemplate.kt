@@ -35,6 +35,8 @@ data class CuttingTemplate(
     val name: String,
     val customerName: String? = null,
     val customerId: Long? = null,
+    /** نام نمایشی مشتری ثبت‌شده (برند یا نام) برای کارت؛ از اتصال خوانده می‌شود. */
+    val customerLabel: String? = null,
     val boxType: String,
     val status: TemplateStatus = TemplateStatus.ACTIVE,
     val lengthMm: Double? = null,
@@ -69,4 +71,13 @@ data class CuttingTemplate(
                     .joinToString("")
             }
         }
+}
+
+/** گزینه انتخاب مشتری ثبت‌شده در فرم قالب. */
+data class CustomerOption(
+    val id: Long,
+    val name: String,
+    val brand: String?,
+) {
+    val label: String get() = if (brand.isNullOrBlank()) name else "$name · $brand"
 }

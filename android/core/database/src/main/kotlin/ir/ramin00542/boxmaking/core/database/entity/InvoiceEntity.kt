@@ -1,0 +1,80 @@
+package ir.ramin00542.boxmaking.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * ردیف فاکتور یا پیش‌فاکتور. حذف مشتری سند را حذف نمی‌کند و فقط اتصالش
+ * جدا می‌شود (SET NULL)؛ همان رفتار نسخه وب. مبلغ‌ها تومان صحیح‌اند.
+ */
+@Entity(
+    tableName = "invoices",
+    indices = [
+        Index(value = ["number"], unique = true),
+        Index(value = ["customerId"]),
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = CustomerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["customerId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+)
+data class InvoiceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val number: String,
+    val type: String = "invoice",
+    val status: String = "draft",
+    val issuedAt: Long = 0,
+    val dueAt: Long? = null,
+    val customerId: Long? = null,
+    val customerName: String? = null,
+    val discount: Long = 0,
+    val subtotal: Long = 0,
+    val total: Long = 0,
+    val paidAmount: Long = 0,
+    val notes: String? = null,
+    val isSample: Boolean = false,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+/**
+ * ردیف کالا یا خدمت فاکتور. حذف فاکتور ردیف‌هایش را می‌برد (CASCADE) و
+ * حذف قالب فقط اتصال ردیف را جدا می‌کند (SET NULL).
+ */
+@Entity(
+    tableName = "invoice_items",
+    indices = [
+        Index(value = ["invoiceId"]),
+        Index(value = ["templateId"]),
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = InvoiceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["invoiceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = CuttingTemplateEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["templateId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+)
+data class InvoiceItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val invoiceId: Long,
+    val templateId: Long? = null,
+    val description: String,
+    val quantity: Int,
+    val unitPrice: Long,
+    val lineTotal: Long,
+    val sortOrder: Int = 0,
+)

@@ -1,10 +1,20 @@
-node_modules/
-.next/
-.env
-.env.local
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# داده و راز محلی؛ هرگز داخل مخزن نمی‌رود
 *.db
 *.db-journal
-uploads/
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.local
+
 .DS_Store
-next-env.d.ts
-*.tsbuildinfo

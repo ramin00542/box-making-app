@@ -1,0 +1,183 @@
+package ir.ramin00542.boxmaking.feature.customers.presentation.list
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
+import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
+import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
+import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
+import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
+import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
+
+object CustomerListTestTags {
+    const val SEARCH_FIELD = "customer_search_field"
+    const val LIST = "customer_list"
+    const val EMPTY = "customer_empty"
+    const val ADD_BUTTON = "customer_add_button"
+}
+
+@Composable
+fun CustomerListRoute(
+    onAddCustomer: () -> Unit,
+    onOpenCustomer: (Long) -> Unit,
+    viewModel: CustomerListViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    CustomerListScreen(
+        uiState = uiState,
+        searchQuery = searchQuery,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onAddCustomer = onAddCustomer,
+        onOpenCustomer = onOpenCustomer,
+    )
+}
+
+@Composable
+fun CustomerListScreen(
+    uiState: CustomerListUiState,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onAddCustomer: () -> Unit,
+    onOpenCustomer: (Long) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        CurvedHeader(
+            title = "مشتری‌ها",
+            subtitle = "مشتری، برند و قالب‌های هر مشتری",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            action = {
+                PrimaryPillButton(
+                    text = "مشتری تازه",
+                    onClick = onAddCustomer,
+                    onDarkHeader = true,
+                    icon = Icons.Filled.Add,
+                    testTag = CustomerListTestTags.ADD_BUTTON,
+                )
+            },
+        )
+        PillSearchField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            placeholder = "جستجو با نام، برند، موبایل یا نشانی",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            testTag = CustomerListTestTags.SEARCH_FIELD,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+
+        when {
+            uiState.isLoading -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = WorkshopColors.KraftDeep)
+            }
+
+            uiState.customers.isEmpty() -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+                    .testTag(CustomerListTestTags.EMPTY),
+            ) {
+                EmptyState(
+                    icon = Icons.Filled.Person,
+                    title = if (searchQuery.isNotBlank()) {
+                        "چیزی پیدا نشد"
+                    } else {
+                        "هنوز مشتری‌ای ثبت نشده"
+                    },
+                    message = if (searchQuery.isNotBlank()) {
+                        "نام، برند یا شماره دیگری را امتحان کن."
+                    } else {
+                        "با دکمه «مشتری تازه» اولین مشتری را ثبت کن."
+                    },
+                )
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(CustomerListTestTags.LIST),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(uiState.customers, key = { it.customer.id }) { item ->
+                    CustomerCard(item = item, onClick = { onOpenCustomer(item.customer.id) })
+                }
+            }
+        }
+    }
+}
+
+/** کارت مشتری نسخه وب: آواتار حرف اول، برند، تماس و شمار قالب‌ها. */
+@Composable
+private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
+    val customer = item.customer
+    WorkshopCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CustomerAvatar(name = customer.name)
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = customer.brand ?: "بدون برند",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WorkshopColors.Muted,
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.Person,
+                contentDescription = null,
+                tint = WorkshopColors.Kraft.copy(alpha = 0.75f),
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = (customer.mobile ?: customer.phone)?.toPersianDigits()
+                ?: "شماره تماس ثبت نشده",
+            style = MaterialTheme.typography.bodyMedium,
+            color = WorkshopColors.Muted,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        MeasurePill(text = "${item.templateCount.toPersianText()} قالب برش")
+    }
+}
