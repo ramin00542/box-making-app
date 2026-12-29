@@ -51,10 +51,11 @@ export async function createCustomer(data: CustomerInput) {
 export async function updateCustomer(id: string, data: CustomerInput) {
   return prisma.customer.update({ where: { id }, data });
 }
-/** حذف مشتری قالب‌هایش را حذف نمی‌کند؛ فقط اتصالشان جدا می‌شود */
+/** حذف مشتری قالب و فاکتورهایش را حذف نمی‌کند؛ فقط اتصالشان جدا می‌شود */
 export async function deleteCustomer(id: string) {
   await prisma.$transaction([
     prisma.cuttingTemplate.updateMany({ where: { customerId: id }, data: { customerId: null } }),
+    prisma.invoice.updateMany({ where: { customerId: id }, data: { customerId: null } }),
     prisma.customer.delete({ where: { id } }),
   ]);
 }

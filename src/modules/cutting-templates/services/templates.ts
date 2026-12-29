@@ -67,3 +67,11 @@ export async function deleteTemplate(id: string) {
 export function isUniqueCodeError(e: unknown): boolean {
   return typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "P2002";
 }
+
+/** رابط ماژول برای انتخاب قالب در ردیف فاکتور */
+export async function listTemplateOptions() {
+  return prisma.cuttingTemplate.findMany({
+    select: { id: true, code: true, name: true, lengthMm: true, widthMm: true, heightMm: true, customerId: true },
+    orderBy: [{ status: "asc" }, { name: "asc" }],
+  });
+}

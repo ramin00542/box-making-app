@@ -27,6 +27,40 @@ async function main() {
       data: { customerId: customer.id },
     });
   }
-  console.log("seed: 3 sample templates + 3 sample customers ready");
+  const sampleInvoices = [
+    {
+      number: "SAMPLE-INV-01", type: "invoice", status: "partial",
+      customerBrand: "شیرینی نمونه", templateCode: "SAMPLE-01",
+      description: "جعبه درب‌دار شیرینی (نمونه) (SAMPLE-01) — ۲۰۰×۱۵۰×۶۰ میلی‌متر",
+      quantity: 1000, unitPrice: 8500, discount: 500000, paidAmount: 4000000,
+      notes: "فاکتور نمونه برای دیدن و تست برنامه است؛ هر وقت خواستی حذفش کن.",
+    },
+    {
+      number: "SAMPLE-INV-02", type: "proforma", status: "draft",
+      customerBrand: "برند نمونه", templateCode: "SAMPLE-02",
+      description: "جعبه کشویی عطر (نمونه) (SAMPLE-02) — ۹۰×۶۰×۱۴۰ میلی‌متر",
+      quantity: 500, unitPrice: 12000, discount: 0, paidAmount: 0,
+      notes: "پیش‌فاکتور نمونه برای دیدن و تست برنامه است؛ هر وقت خواستی حذفش کن.",
+    },
+  ];
+  for (const inv of sampleInvoices) {
+    const existing = await prisma.invoice.findUnique({ where: { number: inv.number } });
+    if (existing) continue; // seed دوباره تکراری نمی‌سازد و سند ویرایش‌شده را بازنویسی نمی‌کند
+    const customer = await prisma.customer.findFirst({ where: { brand: inv.customerBrand, isSample: true } });
+    const template = await prisma.cuttingTemplate.findUnique({ where: { code: inv.templateCode } });
+    const subtotal = inv.quantity * inv.unitPrice;
+    const total = subtotal - inv.discount;
+    const dueAt = new Date(); dueAt.setDate(dueAt.getDate() + 14);
+    await prisma.invoice.create({
+      data: {
+        number: inv.number, type: inv.type, status: inv.status, dueAt,
+        customerId: customer?.id ?? null, customerName: customer ? null : inv.customerBrand,
+        discount: inv.discount, subtotal, total, paidAmount: inv.paidAmount,
+        notes: inv.notes, isSample: true,
+        items: { create: [{ templateId: template?.id ?? null, description: inv.description, quantity: inv.quantity, unitPrice: inv.unitPrice, lineTotal: subtotal, sortOrder: 0 }] },
+      },
+    });
+  }
+  console.log("seed: 3 sample templates + 3 sample customers + 2 sample invoices ready");
 }
 main().finally(() => prisma.$disconnect());

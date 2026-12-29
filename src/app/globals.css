@@ -239,3 +239,96 @@ button,input,select,textarea{font:inherit;color:inherit}
 .head-link{color:#f3dfba;font-weight:800;text-decoration:underline;text-underline-offset:4px}
 .stat-link-alt{background:var(--grad-dark)}
 @media (min-width:1024px){.stat-strip{grid-template-columns:repeat(3,1fr)}}
+
+/* invoices (step 3) — same curved modern language */
+.status-inv-draft{background:#e9e2d4;color:var(--muted)}
+.status-inv-issued{background:#f7e8c3;color:var(--warn)}
+.status-inv-partial{background:#f9dfc4;color:#9a5a12}
+.status-inv-paid{background:#e0edd8;color:var(--ok)}
+.status-inv-cancelled{background:#f6dcd4;color:var(--danger)}
+.summary-chips{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}
+.summary-chip{display:inline-flex;align-items:center;gap:.5rem;background:var(--surface);border:1px solid rgba(230,217,194,.9);
+  border-radius:999px;padding:.55rem 1.1rem;font-weight:700;box-shadow:var(--shadow)}
+.summary-chip-main{background:var(--grad-dark);color:#f7efe0;border-color:transparent}
+.summary-chip-main strong{color:#f3dfba;font-variant-numeric:tabular-nums}
+.invoice-card{gap:.5rem}
+.invoice-card-money{display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;border-top:1.5px dashed var(--line);
+  padding-top:.6rem;font-variant-numeric:tabular-nums}
+.money-remaining{color:#9a5a12;font-weight:800}
+.money-overdue{color:var(--danger);font-weight:800}
+.money-paid{color:var(--ok);font-weight:800}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:20px}
+.invoice-table{width:100%;border-collapse:collapse;min-width:540px;font-variant-numeric:tabular-nums}
+.invoice-table th,.invoice-table td{padding:.7rem .9rem;text-align:start;border-bottom:1.5px dashed var(--line);vertical-align:top}
+.invoice-table thead th{background:var(--surface-2);font-size:.9rem;color:var(--muted)}
+.invoice-table tbody tr:last-child td{border-bottom:0}
+.item-template-link{color:var(--kraft-deep);font-weight:800;text-decoration:none;background:var(--kraft-soft);
+  border-radius:999px;padding:.05rem .6rem;font-size:.85rem;white-space:nowrap}
+.invoice-totals{margin:1rem 0 0;display:grid;gap:.35rem;max-width:420px;margin-inline-start:auto}
+.invoice-totals>div{display:flex;justify-content:space-between;gap:1rem;padding:.35rem .2rem}
+.invoice-totals dt{color:var(--muted)}
+.invoice-totals dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
+.invoice-totals-grand{border-top:2px dashed rgba(181,126,53,.55);border-bottom:2px dashed rgba(181,126,53,.55);font-size:1.12rem}
+.invoice-totals-grand dt{color:var(--ink);font-weight:800}
+.invoice-rows{display:grid;gap:1rem;margin-bottom:1rem}
+.invoice-row{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;background:var(--surface-2);
+  border:1.5px dashed rgba(181,126,53,.45);border-radius:24px;padding:1rem}
+.invoice-row-template,.invoice-row-desc,.invoice-row-error{grid-column:1/-1}
+.invoice-row-line{display:flex;flex-direction:column;justify-content:center;gap:.1rem;background:var(--kraft-soft);
+  border-radius:18px;padding:.55rem .95rem;font-variant-numeric:tabular-nums}
+.invoice-row-line span{color:var(--muted);font-size:.87rem}
+.invoice-row-remove{align-self:center;justify-self:start}
+.invoice-row-remove:disabled{opacity:.45;cursor:not-allowed}
+.payment-form{display:grid;gap:.8rem}
+.payment-form .btn{justify-self:start}
+.panel-sub-title{margin-top:1.1rem}
+.stat-money strong{font-size:1.55rem}
+@media (min-width:900px){
+  .invoice-row{grid-template-columns:1.2fr 1.6fr .7fr 1fr auto auto;align-items:end}
+  .invoice-row-template,.invoice-row-desc{grid-column:auto}
+  .invoice-row-error{grid-column:1/-1}
+}
+
+/* print sheet (A4) */
+.print-toolbar{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+.print-toolbar p{margin:0}
+.invoice-sheet{background:#fff;border:1px solid var(--line);border-radius:28px;padding:2rem 1.6rem;box-shadow:var(--shadow)}
+.invoice-sheet-head{display:flex;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;
+  border-bottom:3px dashed rgba(181,126,53,.6);padding-bottom:1.1rem;margin-bottom:1.1rem}
+.invoice-sheet-brand{font-size:1.45rem;font-weight:800;margin:0}
+.invoice-sheet-head p{margin:.15rem 0}
+.invoice-sheet-meta{text-align:end}
+.invoice-sheet-meta h1{margin:0 0 .3rem;font-size:1.6rem}
+.invoice-sheet-customer h2,.invoice-sheet-notes h2{font-size:1.02rem;margin:0 0 .4rem}
+.invoice-sheet-customer p{margin:.15rem 0}
+.invoice-sheet-table{min-width:0;margin-top:1.1rem}
+.invoice-sheet-table th,.invoice-sheet-table td{border:1px solid #d8cbb2}
+.invoice-sheet-table thead th{background:#faf3e6;color:var(--ink)}
+.invoice-sheet-totals{margin-top:1.1rem}
+.invoice-sheet-notes{margin-top:1.1rem}
+.invoice-sheet-sign{display:flex;justify-content:space-between;gap:2rem;margin-top:3rem;color:var(--muted)}
+.invoice-sheet-sign span{border-top:1.5px dashed var(--line);padding-top:.5rem;min-width:150px;text-align:center}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  .sidebar,.bottom-nav,.skip-link,.no-print{display:none!important}
+  .shell{display:block}
+  .main{padding:0}
+  .page{max-width:none}
+  .invoice-sheet{border:0;border-radius:0;box-shadow:none;padding:0 2mm}
+  .invoice-table th,.invoice-table td{border-color:#bbb}
+}
+
+@media (max-width:639px){
+  .invoice-sheet{padding:1.4rem 1rem}
+  .table-wrap{border:0;overflow:visible}
+  .table-wrap .invoice-table{min-width:0}
+  .table-wrap .invoice-table thead{display:none}
+  .table-wrap .invoice-table tr{display:block;border:1.5px dashed rgba(181,126,53,.45);border-radius:20px;
+    padding:.6rem .9rem;margin-bottom:.7rem;background:var(--surface-2)}
+  .table-wrap .invoice-table td{display:flex;justify-content:space-between;gap:1rem;align-items:baseline;
+    padding:.4rem 0;border-bottom:1.5px dashed var(--line);white-space:nowrap}
+  .table-wrap .invoice-table td:first-child{display:block;white-space:normal;font-weight:700;border-bottom:1.5px dashed var(--line)}
+  .table-wrap .invoice-table td:last-child{border-bottom:0}
+  .table-wrap .invoice-table td[data-label]::before{content:attr(data-label);color:var(--muted);font-weight:400}
+}

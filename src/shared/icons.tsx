@@ -10,3 +10,6 @@ export const IconPlus = ({ className }: P) => (<svg {...base} className={classNa
 export const IconFilter = ({ className }: P) => (<svg {...base} className={className}><path d="M4 5h16M7 12h10M10 19h4"/></svg>);
 export const IconScissors = ({ className }: P) => (<svg {...base} className={className}><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 19M8 15.5L20 5"/></svg>);
 export const IconFile = ({ className }: P) => (<svg {...base} className={className}><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>);
+export const IconPrint = ({ className }: P) => (<svg {...base} className={className}><path d="M7 8V3h10v5M7 17H4V8h16v9h-3"/><path d="M7 14h10v7H7z"/></svg>);
+export const IconTrash = ({ className }: P) => (<svg {...base} className={className}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>);
+export const IconCheck = ({ className }: P) => (<svg {...base} className={className}><path d="M4 12.5l5 5L20 6.5"/></svg>);
