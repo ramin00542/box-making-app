@@ -13,6 +13,11 @@ captures/
 *.db-journal
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+*password*.txt
+keystore-password*
 keystore.properties
 .env
 .env.local

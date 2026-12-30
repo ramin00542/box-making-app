@@ -1,14 +1,24 @@
 name: ساخت APK اندروید
 
-# با هر push روی کد اندروید، تست واحد اجرا و APK دیباگ ساخته می‌شود.
+# با هر push یا Pull Request روی کد اندروید، تست واحد اجرا و APK دیباگ ساخته می‌شود.
 # مخزن عمومی است تا دقایق GitHub Actions رایگان باشد.
-# APK این workflow امضای دیباگ دارد و مستقیم روی گوشی نصب می‌شود؛
-# امضای انتشار بعداً جدا و بیرون از مخزن انجام می‌شود.
+# APK با کلید ثابت امضا می‌شود تا روی نسخه قبلی نصب شود و داده کاربر بماند؛
+# نسخه رمز‌شده کلید در .github/boxmaking-keystore.enc.b64 است و رمز آن فقط
+# در secret مخزن (ANDROID_KEYSTORE_PASSWORD) نگه داشته می‌شود.
+# مرجع این فایل مخزن است؛ نسخه محلی باید همیشه با آن یکی باشد.
 on:
   push:
     paths:
       - "android/**"
       - ".github/workflows/android-apk.yml"
+      - ".github/boxmaking-keystore.enc.b64"
+      - ".github/scripts/check-secrets.sh"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
+      - ".github/boxmaking-keystore.enc.b64"
+      - ".github/scripts/check-secrets.sh"
   workflow_dispatch:
 
 permissions:
@@ -25,16 +35,25 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      # PR از fork به secret دسترسی ندارد؛ آنجا امضای ثابت خواسته نمی‌شود
+      # تا PR خارجی بی‌دلیل قرمز نشود. در بقیه حالت‌ها نبود کلید خطاست.
+      BOXMAKING_REQUIRE_FIXED_SIGNING: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - name: گرفتن کد
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: بررسی نبود راز و کلید خام در مخزن و تاریخچه
+        working-directory: ${{ github.workspace }}
+        run: bash .github/scripts/check-secrets.sh
 
       - name: نصب JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
       # Gradle در CI مستقیم نصب می‌شود تا ساخت به فایل باینری wrapper وابسته نباشد.
       - name: آماده‌سازی Gradle
@@ -43,13 +62,21 @@ jobs:
           gradle-version: "8.9"
 
       - name: تست‌های واحد و بررسی کامپایل تست رابط کاربری
+        env:
+          # تست‌ها به کلید امضا نیاز ندارند؛ اجبار امضا فقط برای ساخت APK است.
+          BOXMAKING_REQUIRE_FIXED_SIGNING: "false"
         run: gradle testDebugUnitTest :core:common:test compileDebugAndroidTestKotlin --stacktrace
 
       - name: آماده‌سازی کلید امضای ثابت
+        if: env.BOXMAKING_REQUIRE_FIXED_SIGNING == 'true'
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          base64 -d $GITHUB_WORKSPACE/.github/boxmaking-keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::secret کلید امضای ثابت (ANDROID_KEYSTORE_PASSWORD) نیست؛ ساخت متوقف شد تا APK با کلید تصادفی ساخته نشود."
+            exit 1
+          fi
+          base64 -d "$GITHUB_WORKSPACE/.github/boxmaking-keystore.enc.b64" | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
 
       - name: ساخت APK دیباگ
         env:
@@ -59,10 +86,55 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace
 
+      - name: راستی‌آزمایی امضای ثابت APK
+        if: env.BOXMAKING_REQUIRE_FIXED_SIGNING == 'true'
+        env:
+          EXPECTED_CERT_SHA256: 71AF1A879DEE997EDF43C10643C0B07E8F460D2371B8579370CD16F50C4BAF0D
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          OUTPUT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)
+          echo "$OUTPUT"
+          ACTUAL=$(echo "$OUTPUT" | grep -i "SHA-256 digest" | head -n 1 | sed 's/.*: //' | tr -d ': ' | tr 'a-f' 'A-F')
+          if [ "$ACTUAL" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::اثر انگشت گواهی امضا با کلید ثابت یکی نیست: $ACTUAL"
+            exit 1
+          fi
+          echo "امضای APK همان کلید ثابت است."
+
+      - name: بررسی اسکیمای تولیدشده Room
+        env:
+          BOXMAKING_REQUIRE_FIXED_SIGNING: "false"
+        run: |
+          # کش ساخت ممکن است خروجی اسکیما را برنگرداند؛ تولیدش را اجباری کن.
+          gradle :core:database:kspDebugKotlin --rerun-tasks --quiet
+          SCHEMA=$(find core/database/schemas -name '*.json' 2>/dev/null | sort | tail -n 1)
+          if [ -z "$SCHEMA" ]; then
+            echo "::error::اسکیمای Room تولید نشد؛ exportSchema یا schemaLocation خراب است."
+            exit 1
+          fi
+          echo "اسکیمای تولیدشده: $SCHEMA"
+          if [ -n "$(git -C "$GITHUB_WORKSPACE" status --porcelain -- android/core/database/schemas)" ]; then
+            echo "::warning::اسکیمای Room با مخزن فرق دارد یا هنوز commit نشده است؛ commit آن در بخش ۲ (داده و Room) انجام می‌شود و artifact اسکیما برای بررسی آپلود می‌شود."
+          fi
+
+      - name: آپلود اسکیمای Room برای بررسی
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema
+          path: android/core/database/schemas
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: خواندن نسخه برنامه
+        id: version
+        run: |
+          VERSION=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -n 1 | cut -d'"' -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: آپلود APK
         uses: actions/upload-artifact@v4
         with:
-          name: box-making-debug-apk
+          name: box-making-debug-apk-${{ steps.version.outputs.version }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
