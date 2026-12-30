@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "734448e6b5e73a0d479a3b0373cd4307",
+    "identityHash": "dbd86c15b705f69b5d141114a3d9b98c",
     "entities": [
       {
         "tableName": "cutting_templates",
@@ -760,7 +760,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '734448e6b5e73a0d479a3b0373cd4307')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dbd86c15b705f69b5d141114a3d9b98c')"
     ]
   }
 }
