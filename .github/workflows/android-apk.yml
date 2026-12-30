@@ -106,26 +106,26 @@ jobs:
           BOXMAKING_REQUIRE_FIXED_SIGNING: "false"
         run: |
           SCHEMA_DIR="core/database/schemas/ir.ramin00542.boxmaking.core.database.BoxMakingDatabase"
-          for VERSION in 1 2 3 4; do
+          for VERSION in 1 2 3 4 5; do
             if [ ! -f "$SCHEMA_DIR/$VERSION.json" ]; then
               echo "::error::اسکیمای commit‌شده نسخه $VERSION در $SCHEMA_DIR نیست."
               exit 1
             fi
           done
           # نسخه commit‌شده از HEAD خوانده می‌شود تا بازنویسی احتمالی در ساخت‌های قبلی پنهان نشود.
-          git -C "$GITHUB_WORKSPACE" show "HEAD:android/$SCHEMA_DIR/4.json" > "$RUNNER_TEMP/committed-room-schema-4.json"
+          git -C "$GITHUB_WORKSPACE" show "HEAD:android/$SCHEMA_DIR/5.json" > "$RUNNER_TEMP/committed-room-schema-5.json"
           # حذف فایل فعلی تا کامپایلر Room اسکیما را از نو و بدون تکیه بر کش تولید کند.
-          rm "$SCHEMA_DIR/4.json"
+          rm "$SCHEMA_DIR/5.json"
           gradle :core:database:kspDebugKotlin --rerun-tasks --quiet
-          if [ ! -f "$SCHEMA_DIR/4.json" ]; then
+          if [ ! -f "$SCHEMA_DIR/5.json" ]; then
             echo "::error::اسکیمای Room تولید نشد؛ exportSchema یا schemaLocation خراب است."
             exit 1
           fi
-          if ! diff -u "$RUNNER_TEMP/committed-room-schema-4.json" "$SCHEMA_DIR/4.json"; then
-            echo "::error::اسکیمای تولیدشده Room با اسکیمای commit‌شده نسخه ۴ فرق دارد؛ اگر تغییر دیتابیس عمدی است، نسخه دیتابیس و مهاجرت و اسکیمای تازه را با هم commit کن."
+          if ! diff -u "$RUNNER_TEMP/committed-room-schema-5.json" "$SCHEMA_DIR/5.json"; then
+            echo "::error::اسکیمای تولیدشده Room با اسکیمای commit‌شده نسخه ۵ فرق دارد؛ اگر تغییر دیتابیس عمدی است، نسخه دیتابیس و مهاجرت و اسکیمای تازه را با هم commit کن."
             exit 1
           fi
-          echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۴ یکی است."
+          echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۵ یکی است."
 
       - name: آپلود اسکیمای Room برای بررسی
         uses: actions/upload-artifact@v7
