@@ -39,7 +39,7 @@ cd android
 gradle testDebugUnitTest assembleDebug
 ```
 
-خروجی در `app/build/outputs/apk/debug/app-debug.apk` است. ساخت محلی به Gradle 8.9 نصب‌شده نیاز دارد، چون فایل باینری wrapper داخل مخزن نیست و CI هم همان را مستقیم نصب می‌کند. APK با کلید ثابت امضا می‌شود؛ کلید خام داخل مخزن نیست و فقط نسخه رمز‌شده آن در `.github/boxmaking-keystore.enc.b64` هست و رمز آن فقط در secret مخزن است. امضای انتشار بعداً جدا انجام می‌شود.
+خروجی در `app/build/outputs/apk/debug/app-debug.apk` است. ساخت محلی به Gradle 8.13 نصب‌شده نیاز دارد، چون فایل باینری wrapper داخل مخزن نیست و CI هم همان را مستقیم نصب می‌کند. APK با کلید ثابت امضا می‌شود؛ کلید خام داخل مخزن نیست و فقط نسخه رمز‌شده آن در `.github/boxmaking-keystore.enc.b64` هست و رمز آن فقط در secret مخزن است. امضای انتشار بعداً جدا انجام می‌شود.
 
 فونت وزیرمتن (چهار وزن) در `app/src/main/res/font` است و مجوز OFL آن در `docs/Vazirmatn-OFL.txt` نگه داشته شده؛ فایل‌های فونت باینری‌اند و هنگام push باید جدا آپلود شوند.
 

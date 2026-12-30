@@ -27,7 +27,7 @@ Kotlin و Jetpack Compose و Room و Hilt و Coroutines و Gradle چندماژو
 
 با هر push یا Pull Request روی مسیر `android/**`، workflow گیت‌هاب (`.github/workflows/android-apk.yml`) تست‌های واحد را اجرا، امضای ثابت APK را راستی‌آزمایی و APK دیباگ را با نام شامل نسخه به‌عنوان artifact آپلود می‌کند؛ از صفحه Actions همان اجرا دانلود و روی گوشی نصبش کن. مخزن عمومی است.
 
-ساخت محلی با JDK 17 و Android SDK و Gradle 8.9 نصب‌شده (فایل باینری wrapper داخل مخزن نیست و CI هم Gradle 8.9 را مستقیم نصب می‌کند):
+ساخت محلی با JDK 17 و Android SDK و Gradle 8.13 نصب‌شده (فایل باینری wrapper داخل مخزن نیست و CI هم Gradle 8.13 را مستقیم نصب می‌کند):
 
 ```bash
 cd android
