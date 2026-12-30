@@ -1,0 +1,48 @@
+package ir.ramin00542.boxmaking.core.designsystem
+
+import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
+import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
+import ir.ramin00542.boxmaking.core.designsystem.component.paymentAmountChips
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FinanceWidgetsTest {
+
+    @Test
+    fun paymentChipsStartWithRemainingAndHalf() {
+        val chips = paymentAmountChips(remainingToman = 3_000_000)
+        assertEquals("مانده کامل", chips[0].label)
+        assertEquals(3_000_000L, chips[0].amountToman)
+        assertEquals("نصف مانده", chips[1].label)
+        assertEquals(1_500_000L, chips[1].amountToman)
+        assertTrue(chips.all { it.amountToman in 1..3_000_000 })
+        assertEquals(chips.size, chips.distinctBy { it.amountToman }.size)
+    }
+
+    @Test
+    fun paymentChipsEmptyWhenNothingRemains() {
+        assertTrue(paymentAmountChips(0).isEmpty())
+        assertTrue(paymentAmountChips(-5).isEmpty())
+    }
+
+    @Test
+    fun expenseChipsPreferRecentAndStayUnique() {
+        val chips = expenseAmountChips(
+            recentAmountsToman = listOf(750_000, 500_000, 750_000, 0, -1),
+        )
+        assertEquals(750_000L, chips[0].amountToman)
+        assertEquals("مبلغ اخیر", chips[0].label)
+        assertEquals(500_000L, chips[1].amountToman)
+        assertEquals(chips.size, chips.distinctBy { it.amountToman }.size)
+        assertTrue(chips.all { it.amountToman > 0 })
+    }
+
+    @Test
+    fun paidFractionIsClamped() {
+        assertEquals(0f, paidFraction(0, 1_000), 0.0001f)
+        assertEquals(0f, paidFraction(500, 0), 0.0001f)
+        assertEquals(0.5f, paidFraction(500, 1_000), 0.0001f)
+        assertEquals(1f, paidFraction(2_000, 1_000), 0.0001f)
+    }
+}

@@ -47,6 +47,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
@@ -676,6 +679,51 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** چیپ فیلتر دسته خرج با آیکون برداری ثابت همان دسته. */
+@Composable
+private fun CategoryFilterChip(
+    text: String,
+    categoryName: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) {
+                    WorkshopColors.KraftGradient
+                } else {
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(WorkshopColors.Surface, WorkshopColors.Surface),
+                    )
+                },
+            )
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+                contentDescription = "دسته خرج $text"
+            }
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (categoryName != null) {
+            ExpenseCategoryIcon(categoryName = categoryName, size = 30.dp)
+        }
+        Text(
+            text = text,
+            color = if (selected) WorkshopColors.OnKraft else WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 private fun ExpenseFilters(
     uiState: FinanceUiState,
@@ -690,27 +738,40 @@ private fun ExpenseFilters(
         mutableStateOf(filters.toMillis)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val categoryNames = listOf("همه دسته‌ها") +
-            uiState.data.categories.map { it.name }
-        WorkshopDropdown(
-            label = "دسته خرج",
-            selectedText = filters.categoryName ?: "همه دسته‌ها",
-            options = categoryNames,
-            selectedIndex = categoryNames.indexOf(
-                filters.categoryName ?: "همه دسته‌ها",
-            ).takeIf { it >= 0 },
-            onSelectIndex = { index ->
-                onFiltersChange(
-                    filters.copy(
-                        categoryName = if (index == 0) {
-                            null
-                        } else {
-                            categoryNames[index]
-                        },
-                    ),
-                )
-            },
+        Text(
+            text = "دسته خرج",
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CategoryFilterChip(
+                text = "همه دسته‌ها",
+                categoryName = null,
+                selected = filters.categoryName == null,
+                onClick = {
+                    onFiltersChange(filters.copy(categoryName = null))
+                },
+            )
+            uiState.data.categories.forEach { category ->
+                CategoryFilterChip(
+                    text = category.name,
+                    categoryName = category.name,
+                    selected = filters.categoryName == category.name,
+                    onClick = {
+                        onFiltersChange(
+                            filters.copy(categoryName = category.name),
+                        )
+                    },
+                )
+            }
+        }
         val paymentNames = listOf("همه روش‌های پرداخت") +
             ExpensePaymentType.entries.map { it.label }
         WorkshopDropdown(
@@ -798,13 +859,50 @@ private fun ExpenseFilters(
 @Composable
 private fun SummarySection(uiState: FinanceUiState) {
     val summary = uiState.summary
+    val unit = LocalCurrencyUnit.current
     Column(
         modifier = Modifier.testTag(FinanceListTestTags.SUMMARY),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SectionTitle(text = "خلاصه ${uiState.range.label}")
-        // کارت‌های هر ردیف هم‌ارتفاع‌اند تا برچسب بلندتر یا زیرعنوان
-        // سود، کارت کنارش را کوتاه‌تر نشان ندهد.
+        // سلسله‌مراتب خلاصه: سود خالص دوره عدد اصلی بزرگ است و فروش و
+        // خرج و دریافتی و مانده طلب عددهای فرعی کنارش‌اند؛ برچسب دقیق
+        // دامنه هر عدد همان قبلی می‌ماند تا معنا عوض نشود.
+        WorkshopCard {
+            Text(
+                text = if (summary.netProfit < 0) {
+                    "زیان خالص دوره"
+                } else {
+                    "سود خالص دوره"
+                },
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            RollingMoneyText(
+                amountToman = summary.netProfit,
+                unit = unit,
+                style = MaterialTheme.typography.headlineMedium,
+                color = if (summary.netProfit < 0) {
+                    WorkshopColors.Danger
+                } else {
+                    WorkshopColors.Ok
+                },
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "درصد سود خالص از فروش: " +
+                    FinanceCalculator.formatProfitPercent(
+                        summary.profitPercentBasisPoints,
+                    ),
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        // کارت‌های هر ردیف هم‌ارتفاع‌اند تا برچسب بلندتر کارت کنارش را
+        // کوتاه‌تر نشان ندهد.
         Row(
             modifier = Modifier.height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -815,47 +913,19 @@ private fun SummarySection(uiState: FinanceUiState) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SummaryCard(
-                label = "دریافتی ثبت‌شده در دوره",
-                amount = summary.received,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
-        Row(
-            modifier = Modifier.height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SummaryCard(
                 label = "کل خرج‌ها",
                 amount = summary.expenses,
                 amountColor = WorkshopColors.Danger,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            SummaryCard(
-                label = if (summary.netProfit < 0) {
-                    "زیان خالص دوره"
-                } else {
-                    "سود خالص دوره"
-                },
-                amount = summary.netProfit,
-                amountColor = if (summary.netProfit < 0) {
-                    WorkshopColors.Danger
-                } else {
-                    WorkshopColors.Ok
-                },
-                subtitle = "درصد سود خالص از فروش: " +
-                    FinanceCalculator.formatProfitPercent(
-                        summary.profitPercentBasisPoints,
-                    ),
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
         }
         Row(
             modifier = Modifier.height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SummaryCard(
-                label = "از کل خرج‌ها، خرج عمومی کارگاه",
-                amount = summary.generalExpenses,
+                label = "دریافتی ثبت‌شده در دوره",
+                amount = summary.received,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SummaryCard(
@@ -865,6 +935,11 @@ private fun SummarySection(uiState: FinanceUiState) {
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
+        SummaryCard(
+            label = "از کل خرج‌ها، خرج عمومی کارگاه",
+            amount = summary.generalExpenses,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
             text = "فروش و سود فقط از فاکتورهای صادرشده حساب می‌شود؛ " +
                 "پیش‌فاکتور، پیش‌نویس و فاکتور لغوشده در آن نیست. " +
@@ -924,9 +999,12 @@ private fun SummaryCard(
 }
 
 /**
- * نمودار ماهانه فروش و خرج و سود با رسم برداری خود برنامه؛ ستون طلایی
- * فروش، ستون قرمز خرج و ستون سبز یا قرمز سود است و سود منفی زیر خط
- * صفر می‌رود.
+ * نمودار ماهانه تعاملی فروش و خرج و سود با رسم برداری خود برنامه؛
+ * ستون طلایی فروش، ستون قرمز خرج و ستون سبز یا قرمز سود است و سود
+ * منفی زیر خط صفر می‌رود. با لمس یا کشیدن افقی روی ماه‌ها، ماه
+ * انتخاب‌شده برجسته می‌شود و فروش و خرج و سود همان ماه با رقم غلتان
+ * زنده عوض می‌شود. حرکت عمودی اسکرول فهرست می‌ماند و فقط حرکت افقی
+ * غالب روی خود نمودار مصرف می‌شود تا با کشیدن بین تب‌ها قاطی نشود.
  */
 @Composable
 private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
@@ -934,8 +1012,22 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
     val expenseColor = WorkshopColors.Danger
     val profitColor = WorkshopColors.Ok
     val lineColor = WorkshopColors.Line
+    val highlightColor = WorkshopColors.KraftSoft
+    val unit = LocalCurrencyUnit.current
+    // ماه جاری (آخرین نقطه) پیش‌فرض انتخاب است؛ با عوض‌شدن داده
+    // انتخاب به ماه جاری برمی‌گردد تا عدد کهنه نماند.
+    var selectedIndex by remember(points) {
+        mutableStateOf((points.size - 1).coerceAtLeast(0))
+    }
+    val selected = points.getOrNull(selectedIndex)
     WorkshopCard {
         SectionTitle(text = "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص")
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "روی ماه‌ها بکش یا بزن تا فروش و خرج و سود همان ماه را ببینی.",
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
         Spacer(modifier = Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LegendDot(color = salesColor, text = "فروش")
@@ -963,7 +1055,57 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                     contentDescription =
                         "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص؛ " +
                             "ستون طلایی فروش، ستون قرمز خرج‌ها و ستون " +
-                            "سبز یا قرمز سود خالص است"
+                            "سبز یا قرمز سود خالص است" +
+                            (selected?.let {
+                                "؛ ماه انتخاب‌شده ${it.label}"
+                            } ?: "")
+                }
+                .pointerInput(points.size) {
+                    if (points.isEmpty()) return@pointerInput
+                    fun indexAt(x: Float): Int {
+                        val groupWidth = size.width / points.size
+                        // ماه قدیمی سمت راست است؛ شاخص از راست حساب می‌شود.
+                        return ((size.width - x) / groupWidth).toInt()
+                            .coerceIn(0, points.size - 1)
+                    }
+                    awaitPointerEventScope {
+                        while (true) {
+                            val down = awaitPointerEvent(PointerEventPass.Initial)
+                                .changes.firstOrNull { it.pressed }
+                                ?: continue
+                            val start = down.position
+                            var scrubbing = false
+                            var vertical = false
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull {
+                                    it.id == down.id
+                                } ?: break
+                                val dx = change.position.x - start.x
+                                val dy = change.position.y - start.y
+                                if (!scrubbing && !vertical) {
+                                    when {
+                                        abs(dx) > viewConfiguration.touchSlop &&
+                                            abs(dx) > abs(dy) -> scrubbing = true
+                                        abs(dy) > viewConfiguration.touchSlop &&
+                                            abs(dy) >= abs(dx) -> vertical = true
+                                    }
+                                }
+                                if (scrubbing) {
+                                    selectedIndex = indexAt(change.position.x)
+                                    // فقط حرکت افقی روی نمودار مصرف می‌شود؛
+                                    // اسکرول عمودی و کشیدن تب دست نمی‌خورد.
+                                    change.consume()
+                                }
+                                if (!change.pressed) {
+                                    if (!scrubbing && !vertical) {
+                                        selectedIndex = indexAt(change.position.x)
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
                 },
         ) {
             val topY = 8.dp.toPx()
@@ -974,18 +1116,27 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
             } else {
                 topY + (bottomY - topY) * (maxPositive.toFloat() / span)
             }
+            if (points.isEmpty()) return@Canvas
+            val groupWidth = size.width / points.size
+            // پس‌زمینه گروه ماه انتخاب‌شده تا چشم همان ماه را دنبال کند.
+            val selectedStart = size.width - groupWidth * (selectedIndex + 1)
+            drawRoundRect(
+                color = highlightColor,
+                topLeft = Offset(selectedStart + 2.dp.toPx(), 0f),
+                size = Size(groupWidth - 4.dp.toPx(), size.height),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+            )
             drawLine(
                 color = lineColor,
                 start = Offset(0f, zeroY),
                 end = Offset(size.width, zeroY),
                 strokeWidth = 2f,
             )
-            if (points.isEmpty()) return@Canvas
-            val groupWidth = size.width / points.size
             val barWidth = groupWidth / 5f
             points.forEachIndexed { index, point ->
                 // در راست‌چین ماه تازه سمت راست است؛ گروه‌ها از راست چیده می‌شوند.
                 val groupStart = size.width - groupWidth * (index + 1)
+                val alpha = if (index == selectedIndex) 1f else 0.42f
                 val values = listOf(
                     point.sales to salesColor,
                     point.expenses to expenseColor,
@@ -1010,7 +1161,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                                 maxPositive.toFloat()),
                         ).coerceAtMost(available)
                         drawRoundRect(
-                            color = color,
+                            color = color.copy(alpha = alpha),
                             topLeft = Offset(x, zeroY - height),
                             size = Size(barWidth * 0.82f, height),
                             cornerRadius = corner,
@@ -1023,7 +1174,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                                 maxNegative.toFloat()),
                         ).coerceAtMost(available)
                         drawRoundRect(
-                            color = color,
+                            color = color.copy(alpha = alpha),
                             topLeft = Offset(x, zeroY),
                             size = Size(barWidth * 0.82f, height),
                             cornerRadius = corner,
@@ -1037,16 +1188,93 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
             // ردیف راست‌چین از راست چیده می‌شود و گروه‌های نمودار هم
             // ماه قدیمی را سمت راست می‌گذارند؛ برچسب‌ها با همان ترتیب
             // نقاط می‌آیند تا زیر ستون خودشان باشند، نه برعکس.
-            points.forEach { point ->
+            points.forEachIndexed { index, point ->
                 Text(
                     text = point.label,
-                    modifier = Modifier.weight(1f),
-                    color = WorkshopColors.Muted,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .clickable { selectedIndex = index }
+                        .padding(vertical = 4.dp),
+                    color = if (index == selectedIndex) {
+                        WorkshopColors.KraftDeep
+                    } else {
+                        WorkshopColors.Muted
+                    },
                     style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (index == selectedIndex) {
+                        FontWeight.ExtraBold
+                    } else {
+                        FontWeight.Normal
+                    },
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        selected?.let { point ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "ماه ${point.label}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = WorkshopColors.KraftDeep,
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "سود خالص ${point.label}",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    RollingMoneyText(
+                        amountToman = point.profit,
+                        unit = unit,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (point.profit < 0) {
+                            WorkshopColors.Danger
+                        } else {
+                            WorkshopColors.Ok
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text(
+                        text = "فروش ${point.label}",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    RollingMoneyText(
+                        amountToman = point.sales,
+                        unit = unit,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "خرج‌های ${point.label}",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    RollingMoneyText(
+                        amountToman = point.expenses,
+                        unit = unit,
+                        color = WorkshopColors.Danger,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
@@ -1081,6 +1309,11 @@ private fun CategorySharesSection(uiState: FinanceUiState) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        ExpenseCategoryIcon(
+                            categoryName = share.categoryName,
+                            size = 32.dp,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = share.categoryName,
                             modifier = Modifier.weight(1f),
@@ -1196,6 +1429,8 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            ExpenseCategoryIcon(categoryName = expense.categoryName)
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = expense.title,

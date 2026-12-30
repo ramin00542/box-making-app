@@ -55,6 +55,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.component.SegmentedProgressBar
+import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryMoneyChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
@@ -409,6 +411,52 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
+        }
+        // نوار پیشرفت بخش‌بخش پرداخت؛ پیش‌نویس و لغوشده و پیش‌فاکتور
+        // پرداخت ندارند و نوار نمی‌گیرند تا کارت شلوغ نشود.
+        if (invoice.total > 0 &&
+            invoice.type == InvoiceType.INVOICE &&
+            invoice.status != InvoiceStatus.CANCELLED &&
+            invoice.status != InvoiceStatus.DRAFT
+        ) {
+            val paidPercent = (
+                paidFraction(invoice.paidAmount, invoice.total) * 100
+                ).toInt()
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "پیشرفت پرداخت",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${paidPercent.toPersianText()}٪ پرداخت‌شده",
+                    color = if (invoice.remaining > 0) {
+                        WorkshopColors.Warn
+                    } else {
+                        WorkshopColors.Ok
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            SegmentedProgressBar(
+                fraction = paidFraction(invoice.paidAmount, invoice.total),
+                filledColor = if (invoice.remaining > 0) {
+                    WorkshopColors.Kraft
+                } else {
+                    WorkshopColors.Ok
+                },
+                contentDescription = "پیشرفت پرداخت فاکتور " +
+                    "${invoice.number.toPersianDigits()}: " +
+                    "${paidPercent.toPersianText()} درصد پرداخت‌شده",
+            )
         }
     }
 }

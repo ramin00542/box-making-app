@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
@@ -60,6 +62,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
+import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
@@ -181,6 +184,25 @@ fun ExpenseEditScreen(
                     keyboardType = KeyboardType.Number,
                     onValueChange = { value ->
                         onUpdate { it.copy(amountText = value) }
+                    },
+                )
+                // چیپ مبلغ آماده: مبلغ‌های اخیر خرج‌ها و مبلغ‌های گرد؛
+                // مبلغ تومان است و با واحد جاری در فیلد نوشته می‌شود.
+                AmountChipsRow(
+                    options = expenseAmountChips(
+                        uiState.data.expenses
+                            .sortedByDescending { it.expenseAt }
+                            .map { it.amount },
+                    ),
+                    unit = uiState.currencyUnit,
+                    onPick = { amountToman ->
+                        onUpdate {
+                            it.copy(
+                                amountText = amountToman.toMoneyInputText(
+                                    it.currencyUnit,
+                                ),
+                            )
+                        }
                     },
                 )
                 val categoryNames = uiState.data.categories.map { it.name }

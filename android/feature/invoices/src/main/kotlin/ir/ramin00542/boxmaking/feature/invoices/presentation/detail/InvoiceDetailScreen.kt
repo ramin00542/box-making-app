@@ -44,6 +44,7 @@ import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
@@ -53,6 +54,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
+import ir.ramin00542.boxmaking.core.designsystem.component.SegmentedProgressBar
+import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
+import ir.ramin00542.boxmaking.core.designsystem.component.paymentAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
@@ -375,6 +379,49 @@ fun InvoiceDetailScreen(
                         },
                     )
                 }
+                if (invoice.total > 0 &&
+                    invoice.status != InvoiceStatus.CANCELLED &&
+                    invoice.status != InvoiceStatus.DRAFT
+                ) {
+                    val paidPercent = (
+                        paidFraction(invoice.paidAmount, invoice.total) * 100
+                        ).toInt()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "پیشرفت پرداخت فاکتور",
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${paidPercent.toPersianText()}٪ پرداخت‌شده",
+                            color = if (invoice.remaining > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    SegmentedProgressBar(
+                        fraction = paidFraction(
+                            invoice.paidAmount,
+                            invoice.total,
+                        ),
+                        filledColor = if (invoice.remaining > 0) {
+                            WorkshopColors.Kraft
+                        } else {
+                            WorkshopColors.Ok
+                        },
+                        contentDescription = "پیشرفت پرداخت فاکتور: " +
+                            "${paidPercent.toPersianText()} درصد پرداخت‌شده",
+                    )
+                }
             }
 
             uiState.profit?.let { profit ->
@@ -495,6 +542,20 @@ fun InvoiceDetailScreen(
                             .toPersianDigits(),
                         keyboardType = KeyboardType.Number,
                         onValueChange = onPaymentTextChange,
+                    )
+                    // چیپ مبلغ آماده: مانده کامل، نصف مانده و مبلغ‌های
+                    // گرد کوچک‌تر از مانده؛ با واحد جاری در فیلد نوشته
+                    // می‌شود و از مانده بیشتر نمی‌شود.
+                    AmountChipsRow(
+                        options = paymentAmountChips(invoice.remaining),
+                        unit = LocalCurrencyUnit.current,
+                        onPick = { amountToman ->
+                            onPaymentTextChange(
+                                amountToman.toMoneyInputText(
+                                    LocalCurrencyUnit.current,
+                                ),
+                            )
+                        },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrimaryPillButton(

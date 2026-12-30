@@ -105,6 +105,13 @@ class FinanceListScreenTest {
             .onNodeWithText(state.monthlyPoints.last().label)
             .fetchSemanticsNode().boundsInRoot.left
         assertTrue(oldestLeft > newestLeft)
+        // نمودار تعاملی است و ماه جاری پیش‌فرض انتخاب و جزئیاتش دیده می‌شود.
+        composeRule.onNodeWithText(
+            "روی ماه‌ها بکش یا بزن تا فروش و خرج و سود همان ماه را ببینی.",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "ماه ${state.monthlyPoints.last().label}",
+        ).assertIsDisplayed()
         composeRule.onNodeWithText(
             "سهم دسته‌های خرج از کل خرج‌های",
             substring = true,
