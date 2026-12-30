@@ -114,19 +114,19 @@ jobs:
             fi
           done
           # نسخه commit‌شده از HEAD خوانده می‌شود تا بازنویسی احتمالی در ساخت‌های قبلی پنهان نشود.
-          git -C "$GITHUB_WORKSPACE" show "HEAD:android/$SCHEMA_DIR/6.json" > "$RUNNER_TEMP/committed-room-schema-6.json"
+          git -C "$GITHUB_WORKSPACE" show "HEAD:android/$SCHEMA_DIR/7.json" > "$RUNNER_TEMP/committed-room-schema-7.json"
           # حذف فایل فعلی تا کامپایلر Room اسکیما را از نو و بدون تکیه بر کش تولید کند.
-          rm "$SCHEMA_DIR/6.json"
+          rm "$SCHEMA_DIR/7.json"
           gradle :core:database:kspDebugKotlin --rerun-tasks --quiet
-          if [ ! -f "$SCHEMA_DIR/6.json" ]; then
+          if [ ! -f "$SCHEMA_DIR/7.json" ]; then
             echo "::error::اسکیمای Room تولید نشد؛ exportSchema یا schemaLocation خراب است."
             exit 1
           fi
-          if ! diff -u "$RUNNER_TEMP/committed-room-schema-6.json" "$SCHEMA_DIR/6.json"; then
-            echo "::error::اسکیمای تولیدشده Room با اسکیمای commit‌شده نسخه ۶ فرق دارد؛ اگر تغییر دیتابیس عمدی است، نسخه دیتابیس و مهاجرت و اسکیمای تازه را با هم commit کن."
+          if ! diff -u "$RUNNER_TEMP/committed-room-schema-7.json" "$SCHEMA_DIR/7.json"; then
+            echo "::error::اسکیمای تولیدشده Room با اسکیمای commit‌شده نسخه ۷ فرق دارد؛ اگر تغییر دیتابیس عمدی است، نسخه دیتابیس و مهاجرت و اسکیمای تازه را با هم commit کن."
             exit 1
           fi
-          echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۶ یکی است."
+          echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۷ یکی است."
 
       - name: آپلود اسکیمای Room برای بررسی
         uses: actions/upload-artifact@v7
