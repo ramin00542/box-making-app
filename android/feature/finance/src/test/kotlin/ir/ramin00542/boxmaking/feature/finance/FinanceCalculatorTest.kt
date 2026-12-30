@@ -1191,4 +1191,56 @@ class FinanceCalculatorTest {
                 .containsKey("categoryDetail"),
         )
     }
+
+    @Test
+    fun `درصد تسویه طلب‌ها مبنای دقیق و مرز درست دارد`() {
+        // نصف جمع کل صادرشده تسویه شده است.
+        assertEquals(
+            5_000L,
+            FinanceCalculator.settlementPercentBasisPoints(500L, 1_000L),
+        )
+        assertEquals(
+            0.5f,
+            FinanceCalculator.settlementFraction(500L, 1_000L),
+            0.0001f,
+        )
+        // طلب صفر روی فروش واقعی یعنی تسویه کامل.
+        assertEquals(
+            10_000L,
+            FinanceCalculator.settlementPercentBasisPoints(1_000L, 1_000L),
+        )
+        assertEquals(
+            1f,
+            FinanceCalculator.settlementFraction(1_000L, 1_000L),
+            0.0001f,
+        )
+        // فروش صفر درصد ندارد و حلقه خالی است، نه صد درصد.
+        assertNull(FinanceCalculator.settlementPercentBasisPoints(0L, 0L))
+        assertEquals(
+            0f,
+            FinanceCalculator.settlementFraction(0L, 0L),
+            0.0001f,
+        )
+        // پرداخت اضافه به صد درصد سقف می‌خورد و منفی صفر است.
+        assertEquals(
+            10_000L,
+            FinanceCalculator.settlementPercentBasisPoints(2_000L, 1_000L),
+        )
+        assertEquals(
+            0L,
+            FinanceCalculator.settlementPercentBasisPoints(-5L, 1_000L),
+        )
+        assertEquals(
+            "۵۰٫۰٪",
+            FinanceCalculator.formatProfitPercent(
+                FinanceCalculator.settlementPercentBasisPoints(500L, 1_000L),
+            ),
+        )
+        assertEquals(
+            "—",
+            FinanceCalculator.formatProfitPercent(
+                FinanceCalculator.settlementPercentBasisPoints(0L, 0L),
+            ),
+        )
+    }
 }

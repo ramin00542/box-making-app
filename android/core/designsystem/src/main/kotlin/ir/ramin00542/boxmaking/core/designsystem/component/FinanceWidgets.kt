@@ -216,6 +216,155 @@ fun SegmentedProgressBar(
 }
 
 /**
+ * حلقه درصد تسویه طلب‌ها در کارت بالای داشبورد حساب کارگاه، به‌جای
+ * نوار: کمان سبز نسبت پرداختی همه فاکتورهای صادرشده به جمع کل
+ * همان‌هاست و درصد وسط حلقه با همان حرکت Carbon پر می‌شود.
+ * [percentLabel] خط تیره یعنی مبنا صفر است و درصد معنا ندارد؛ در آن
+ * حالت حلقه خالی می‌ماند و پیام روشن کنارش می‌آید. مبلغ پرداختی و
+ * مانده طلب با رقم غلتان کنار حلقه دیده می‌شود.
+ */
+@Composable
+fun SettlementRingCard(
+    fraction: Float,
+    percentLabel: String,
+    paidToman: Long,
+    receivableToman: Long,
+    hasBasis: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val unit = LocalCurrencyUnit.current
+    val animated by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "settlementRing",
+    )
+    val ringColor = WorkshopColors.Kraft
+    val trackColor = WorkshopColors.Surface2
+    WorkshopCard(modifier = modifier, glass = true) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .semantics {
+                        contentDescription =
+                            "حلقه تسویه طلب‌ها: $percentLabel از طلب " +
+                                "فاکتورهای صادرشده تسویه شده است"
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(104.dp)) {
+                    val strokeWidth = 11.dp.toPx()
+                    val inset = strokeWidth / 2f
+                    val arcSize = Size(
+                        width = size.width - strokeWidth,
+                        height = size.height - strokeWidth,
+                    )
+                    drawArc(
+                        color = trackColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                    )
+                    if (animated > 0f) {
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f * animated,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(
+                                width = strokeWidth,
+                                cap = StrokeCap.Round,
+                            ),
+                        )
+                    }
+                }
+                Text(
+                    text = percentLabel,
+                    color = WorkshopColors.Ink,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "تسویه طلب‌ها",
+                    color = WorkshopColors.Ink,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                if (!hasBasis) {
+                    Text(
+                        text = "هنوز فاکتور صادرشده‌ای نیست؛ با صدور " +
+                            "اولین فاکتور درصد تسویه اینجا دیده می‌شود.",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    Text(
+                        text = "از جمع کل همه فاکتورهای صادرشده؛ " +
+                            "پیش‌فاکتور و پیش‌نویس و لغوشده در آن نیست.",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "تسویه‌شده:",
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        RollingMoneyText(
+                            amountToman = paidToman,
+                            unit = unit,
+                            color = WorkshopColors.Ok,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "مانده طلب:",
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        RollingMoneyText(
+                            amountToman = receivableToman,
+                            unit = unit,
+                            color = if (receivableToman > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * آیکون برداری ثابت هر دسته خرج با رسم خود برنامه، در همان پالت
  * مشکی و سبز لیمویی؛ دسته تازه کاربر نشان عمومی می‌گیرد. رنگین‌کمانی نیست:
  * همه دسته‌ها سبز روی زمینه نرم سبزند و فقط شکلشان فرق می‌کند.

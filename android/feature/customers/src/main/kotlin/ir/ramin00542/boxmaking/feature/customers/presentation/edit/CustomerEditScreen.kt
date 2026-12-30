@@ -41,6 +41,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
@@ -131,8 +132,8 @@ fun CustomerEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)

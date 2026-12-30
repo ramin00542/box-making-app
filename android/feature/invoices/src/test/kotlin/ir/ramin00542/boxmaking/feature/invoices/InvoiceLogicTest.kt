@@ -9,6 +9,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExpo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStageState
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceStages
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -804,4 +806,103 @@ class InvoiceLogicTest {
         )
     }
 
+
+    @Test
+    fun `مراحل سند از وضعیت و ارسال و پرداخت درمی‌آید`() {
+        fun states(invoice: Invoice) =
+            invoiceStages(invoice).map { it.state }
+        val base = Invoice(number = "1001", total = 1_000L)
+        // پیش‌نویس: ثبت مرحله فعلی است.
+        assertEquals(
+            listOf(
+                InvoiceStageState.CURRENT,
+                InvoiceStageState.TODO,
+                InvoiceStageState.TODO,
+                InvoiceStageState.TODO,
+            ),
+            states(base.copy(status = InvoiceStatus.DRAFT)),
+        )
+        // صادرشده ارسال‌نشده بدون پرداخت: ارسال مرحله فعلی است.
+        assertEquals(
+            listOf(
+                InvoiceStageState.DONE,
+                InvoiceStageState.CURRENT,
+                InvoiceStageState.TODO,
+                InvoiceStageState.TODO,
+            ),
+            states(base.copy(status = InvoiceStatus.ISSUED)),
+        )
+        // ارسال‌شده با پرداخت جزئی: تسویه مرحله فعلی است.
+        assertEquals(
+            listOf(
+                InvoiceStageState.DONE,
+                InvoiceStageState.DONE,
+                InvoiceStageState.DONE,
+                InvoiceStageState.CURRENT,
+            ),
+            states(
+                base.copy(
+                    status = InvoiceStatus.PARTIAL,
+                    deliveryStatus = DeliveryStatus.SENT,
+                    paidAmount = 400L,
+                ),
+            ),
+        )
+        // پرداخت کامل بدون ارسال: تسویه تیک دارد و ارسال فعلی است.
+        assertEquals(
+            listOf(
+                InvoiceStageState.DONE,
+                InvoiceStageState.CURRENT,
+                InvoiceStageState.DONE,
+                InvoiceStageState.DONE,
+            ),
+            states(
+                base.copy(
+                    status = InvoiceStatus.PAID,
+                    paidAmount = 1_000L,
+                ),
+            ),
+        )
+        // همه انجام‌شده هیچ مرحله فعلی ندارد.
+        assertTrue(
+            states(
+                base.copy(
+                    status = InvoiceStatus.PAID,
+                    deliveryStatus = DeliveryStatus.SENT,
+                    paidAmount = 1_000L,
+                ),
+            ).all { it == InvoiceStageState.DONE },
+        )
+        // لغوشده مرحله فعلی ندارد و پیش‌فاکتور تسویه نمی‌شود.
+        assertEquals(
+            listOf(
+                InvoiceStageState.DONE,
+                InvoiceStageState.TODO,
+                InvoiceStageState.TODO,
+                InvoiceStageState.TODO,
+            ),
+            states(base.copy(status = InvoiceStatus.CANCELLED)),
+        )
+        assertEquals(
+            InvoiceStageState.TODO,
+            invoiceStages(
+                base.copy(
+                    type = InvoiceType.PROFORMA,
+                    status = InvoiceStatus.ISSUED,
+                    total = 0L,
+                ),
+            ).last().state,
+        )
+        // فاکتور صادرشده جمع صفر تسویه‌شده است.
+        assertEquals(
+            InvoiceStageState.DONE,
+            invoiceStages(
+                base.copy(status = InvoiceStatus.ISSUED, total = 0L),
+            ).last().state,
+        )
+        assertEquals(
+            listOf("ثبت", "ارسال", "پرداخت جزئی", "تسویه"),
+            invoiceStages(base).map { it.label },
+        )
+    }
 }

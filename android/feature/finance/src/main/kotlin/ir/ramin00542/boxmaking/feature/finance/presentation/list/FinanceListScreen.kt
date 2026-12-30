@@ -118,10 +118,12 @@ import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
+import ir.ramin00542.boxmaking.core.designsystem.component.SettlementRingCard
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -348,7 +350,7 @@ fun FinanceListScreen(
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
                 // فاصله سخاوتمند بین کارت‌های داشبورد مثل نمونه.
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
                 item(key = "summary") {
                     KpiSection(uiState = uiState)
@@ -1000,6 +1002,21 @@ private fun KpiSection(uiState: FinanceUiState) {
                     statusPositive = receivedStatus.second,
                 ),
             ),
+        )
+        SettlementRingCard(
+            fraction = FinanceCalculator.settlementFraction(
+                paidToman = summary.issuedPaid,
+                totalToman = summary.issuedTotal,
+            ),
+            percentLabel = FinanceCalculator.formatProfitPercent(
+                FinanceCalculator.settlementPercentBasisPoints(
+                    paidToman = summary.issuedPaid,
+                    totalToman = summary.issuedTotal,
+                ),
+            ),
+            paidToman = summary.issuedPaid,
+            receivableToman = summary.receivable,
+            hasBasis = summary.issuedTotal > 0L,
         )
     }
 }

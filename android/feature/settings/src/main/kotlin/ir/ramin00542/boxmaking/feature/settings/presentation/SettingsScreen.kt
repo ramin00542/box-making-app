@@ -48,6 +48,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSele
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 
 @Composable
 fun SettingsRoute(
@@ -97,8 +98,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // خلاصه زنده تنظیمات مثل KPI نمونه؛ با هر تغییر همان لحظه
             // مقدار تازه را نشان می‌دهد.
@@ -267,7 +268,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۵",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۶",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,

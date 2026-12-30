@@ -1,6 +1,20 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 
 import androidx.activity.compose.BackHandler
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceStages
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStageState
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +79,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
@@ -318,7 +333,7 @@ fun InvoiceListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
                 item { MinimalSectionLabel(text = "همه سندها") }
                 items(uiState.invoices, key = { it.invoice.id }) { item ->
@@ -339,6 +354,7 @@ fun InvoiceListScreen(
 @Composable
 private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
     val invoice = item.invoice
+    var stagesExpanded by remember(invoice.id) { mutableStateOf(false) }
     val overdue = invoice.isOverdue(System.currentTimeMillis())
     val remainingColor = when {
         overdue -> WorkshopColors.Danger
@@ -470,6 +486,166 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
                     "${paidPercent.toPersianText()} درصد پرداخت‌شده",
             )
         }
+        Spacer(modifier = Modifier.height(WorkshopSpacing.ContentGap))
+        InvoiceStagesToggle(
+            expanded = stagesExpanded,
+            onToggle = { stagesExpanded = !stagesExpanded },
+        )
+        AnimatedVisibility(
+            visible = stagesExpanded,
+            enter = expandVertically(
+                animationSpec = WorkshopMotion.sectionSpec(),
+            ) + fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
+            exit = shrinkVertically(
+                animationSpec = WorkshopMotion.sectionSpec(),
+            ) + fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = WorkshopSpacing.SmallGap),
+                verticalArrangement = Arrangement.spacedBy(
+                    WorkshopSpacing.SmallGap,
+                ),
+            ) {
+                invoiceStages(invoice).forEach { stage ->
+                    InvoiceStageRow(
+                        label = stage.label,
+                        stageState = stage.state,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * دکمه باز و بسته کردن مراحل سند داخل کارت فاکتور؛ کلیکش داخل کارت
+ * مصرف می‌شود و زدن بقیه کارت همچنان جزئیات را باز می‌کند. هدف لمسی
+ * دست‌کم ۴۸ است و جهت فلش با منحنی Carbon می‌چرخد.
+ */
+@Composable
+private fun InvoiceStagesToggle(expanded: Boolean, onToggle: () -> Unit) {
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "invoiceStagesArrow",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button) { onToggle() }
+            .semantics { selected = expanded }
+            .padding(horizontal = WorkshopSpacing.ContentGap),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "مراحل سند",
+            color = WorkshopColors.Ink,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Box(
+            modifier = Modifier.graphicsLayer {
+                rotationZ = arrowRotation
+            },
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) {
+                    "بستن مراحل سند"
+                } else {
+                    "باز کردن مراحل سند"
+                },
+                tint = WorkshopColors.KraftDeep,
+            )
+        }
+    }
+}
+
+/** یک مرحله سند: انجام‌شده تیک سبز، فعلی برجسته و انجام‌نشده کم‌رنگ. */
+@Composable
+private fun InvoiceStageRow(label: String, stageState: InvoiceStageState) {
+    val stateText = when (stageState) {
+        InvoiceStageState.DONE -> "انجام شد"
+        InvoiceStageState.CURRENT -> "مرحله فعلی"
+        InvoiceStageState.TODO -> "انجام نشده"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = "مرحله $label: $stateText"
+            }
+            .padding(horizontal = WorkshopSpacing.ContentGap),
+        horizontalArrangement = Arrangement.spacedBy(WorkshopSpacing.ContentGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    when (stageState) {
+                        InvoiceStageState.DONE -> WorkshopColors.Ok
+                        InvoiceStageState.CURRENT -> WorkshopColors.KraftSoft
+                        InvoiceStageState.TODO -> WorkshopColors.Surface2
+                    },
+                )
+                .border(
+                    width = 1.dp,
+                    color = when (stageState) {
+                        InvoiceStageState.DONE -> WorkshopColors.Ok
+                        InvoiceStageState.CURRENT -> WorkshopColors.Kraft
+                        InvoiceStageState.TODO -> WorkshopColors.Line
+                    },
+                    shape = RoundedCornerShape(50),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (stageState == InvoiceStageState.DONE) {
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = WorkshopColors.Surface,
+                    modifier = Modifier.size(16.dp),
+                )
+            } else if (stageState == InvoiceStageState.CURRENT) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.Kraft),
+                )
+            }
+        }
+        Text(
+            text = label,
+            color = when (stageState) {
+                InvoiceStageState.TODO -> WorkshopColors.Muted
+                else -> WorkshopColors.Ink
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (stageState == InvoiceStageState.CURRENT) {
+                FontWeight.ExtraBold
+            } else {
+                FontWeight.Bold
+            },
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stateText,
+            color = when (stageState) {
+                InvoiceStageState.DONE -> WorkshopColors.Ok
+                InvoiceStageState.CURRENT -> WorkshopColors.KraftDeep
+                InvoiceStageState.TODO -> WorkshopColors.Muted
+            },
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

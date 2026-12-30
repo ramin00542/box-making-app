@@ -49,6 +49,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -121,8 +122,8 @@ fun ExpenseDetailScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت اصلی جزئیات مثل کارت خرج داشبورد: آیکون دسته،
             // وضعیت پرداخت با نقطه و برچسب، مبلغ بزرگ و ردیف‌های

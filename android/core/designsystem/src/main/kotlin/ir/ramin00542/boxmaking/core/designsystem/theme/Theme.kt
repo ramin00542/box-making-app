@@ -205,6 +205,29 @@ val LocalCurrencyUnit = staticCompositionLocalOf { CurrencyUnit.TOMAN }
 /** نام کارگاه از تنظیمات، برای سربرگ فاکتور و صفحه تنظیمات. */
 val LocalWorkshopName = staticCompositionLocalOf { "" }
 
+
+/**
+ * سیستم فاصله ثابت نسخه 0.10.6: یک حاشیه کناری صفحه و یک فاصله کارت
+ * در همه پنج تب و فرم‌ها و جزئیات. فاصله‌های داخل کارت و چیپ و ردیف
+ * هم از همین پلکان می‌خوانند تا فاصله سلیقه‌ای تازه ساخته نشود.
+ */
+object WorkshopSpacing {
+    /** حاشیه کناری همه صفحه‌ها و فهرست‌ها و فرم‌ها. */
+    val ScreenHorizontal = 20.dp
+
+    /** فاصله بین کارت‌های یک فهرست یا بخش‌های یک فرم و جزئیات. */
+    val CardGap = WorkshopSpacing.CardGap
+
+    /** پدینگ داخلی کارت‌ها. */
+    val CardPadding = WorkshopSpacing.CardPadding
+
+    /** فاصله محتوای داخل کارت و ردیف‌های هم‌خانواده. */
+    val ContentGap = 12.dp
+
+    /** فاصله ریز برچسب و چیپ و نقطه وضعیت. */
+    val SmallGap = 8.dp
+}
+
 /**
  * اندازه‌های ثابت چیدمان؛ همه بخش‌ها از همین توکن‌ها می‌خوانند تا سربرگ،
  * جستجو، دکمه اقدام و ناوبری در هر سه بخش دقیقاً هم‌اندازه بمانند و متن
@@ -213,7 +236,7 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
 object WorkshopSizes {
     // زبان نمونه مرجع: حاشیه صفحه سخاوتمند و فاصله کارت‌ها باز است تا
     // کارت‌های ذغالی روی مشکی خالص نفس بکشند.
-    val ScreenPadding = 20.dp
+    val ScreenPadding = WorkshopSpacing.ScreenHorizontal
     val HeaderHeight = 56.dp
     val HeaderVerticalPadding = 4.dp
     val HeaderActionWidth = 136.dp
@@ -225,13 +248,13 @@ object WorkshopSizes {
     val PrimaryButtonHeight = 58.dp
     val SearchHeight = 50.dp
     val SectionGap = 14.dp
-    val CardGap = 16.dp
+    val CardGap = WorkshopSpacing.CardGap
 
     /** شعاع کارت‌های تخت ذغالی نمونه؛ خیلی گرد و بدون سایه سنگین. */
     val CardRadius = 28.dp
 
     /** پدینگ داخلی کارت‌ها؛ فاصله سخاوتمند نمونه. */
-    val CardPadding = 22.dp
+    val CardPadding = WorkshopSpacing.CardPadding
     val EmptyStateHeight = 224.dp
     val BottomNavHeight = 58.dp
     val BottomNavHorizontalPadding = 16.dp

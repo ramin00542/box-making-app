@@ -47,6 +47,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
@@ -117,8 +118,8 @@ fun CustomerDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان مشتری: نام بزرگ، وضعیت مانده نقطه‌ای و
             // شاخص‌های حساب مثل KPI نمونه با رقم غلتان.

@@ -67,6 +67,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
@@ -202,8 +203,8 @@ fun InvoiceDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان سند: شماره و مشتری بزرگ، وضعیت‌های نقطه‌ای
             // و شاخص‌های تاریخ/سررسید/جمع/مانده مثل KPI نمونه.

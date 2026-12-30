@@ -41,6 +41,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
@@ -142,7 +143,7 @@ fun CustomerListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
                 item { MinimalSectionLabel(text = "همه مشتری‌ها") }
                 items(uiState.customers, key = { it.customer.id }) { item ->

@@ -37,6 +37,10 @@ data class FinanceSummary(
     val generalExpenses: Long = 0,
     val netProfit: Long = 0,
     val receivable: Long = 0,
+    /** جمع کل همه فاکتورهای صادرشده؛ مبنای حلقه درصد تسویه طلب‌ها. */
+    val issuedTotal: Long = 0,
+    /** پرداختی همه فاکتورهای صادرشده، سقف هر فاکتور جمع کل خودش. */
+    val issuedPaid: Long = 0,
     val profitPercentBasisPoints: Long? = null,
 )
 
@@ -287,6 +291,27 @@ object FinanceCalculator {
         ).toLong()
     }
 
+    /**
+     * درصد تسویه طلب‌ها بر حسب یک‌صدم درصد: پرداختی همه فاکتورهای
+     * صادرشده تقسیم بر جمع کل همان‌ها. جمع کل صفر یعنی هنوز فاکتور
+     * صادرشده‌ای نیست و درصد تعریف‌نشده است (null و نمایش خط تیره)،
+     * نه صفر و نه صد درصد گمراه‌کننده. پرداختی بیشتر از جمع کل به
+     * صد درصد سقف می‌خورد و منفی صفر حساب می‌شود.
+     */
+    fun settlementPercentBasisPoints(paidToman: Long, totalToman: Long): Long? {
+        if (totalToman <= 0L) return null
+        val paid = paidToman.coerceIn(0L, totalToman)
+        return (BigInteger.valueOf(paid) * BigInteger.valueOf(10_000) /
+            BigInteger.valueOf(totalToman)).toLong()
+    }
+
+    /** نسبت حلقه تسویه بین صفر و یک؛ مبنای صفر حلقه خالی می‌دهد. */
+    fun settlementFraction(paidToman: Long, totalToman: Long): Float {
+        if (totalToman <= 0L || paidToman <= 0L) return 0f
+        return (paidToman.toDouble() / totalToman.toDouble())
+            .coerceIn(0.0, 1.0).toFloat()
+    }
+
     /** نمایش درصد سود با یک رقم اعشار فارسی؛ تعریف‌نشده خط تیره است. */
     fun formatProfitPercent(basisPoints: Long?): String {
         if (basisPoints == null) return "—"
@@ -404,6 +429,12 @@ object FinanceCalculator {
         )
         val net = saturatingSubtract(sales, expenses)
         val receivable = saturatingSum(issued.map { it.remaining })
+        val issuedTotal = saturatingSum(issued.map { it.total.coerceAtLeast(0L) })
+        val issuedPaid = saturatingSum(
+            issued.map {
+                it.paidAmount.coerceIn(0L, it.total.coerceAtLeast(0L))
+            },
+        )
         return FinanceSummary(
             sales = sales,
             received = received,
@@ -411,6 +442,8 @@ object FinanceCalculator {
             generalExpenses = general,
             netProfit = net,
             receivable = receivable,
+            issuedTotal = issuedTotal,
+            issuedPaid = issuedPaid,
             profitPercentBasisPoints = profitPercentBasisPoints(net, sales),
         )
     }

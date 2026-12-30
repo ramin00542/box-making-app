@@ -223,6 +223,52 @@ data class Invoice(
             dueAt < now
 }
 
+/** حالت یک مرحله سند در کارت بازشونده فهرست فاکتور. */
+enum class InvoiceStageState { DONE, CURRENT, TODO }
+
+/** یک مرحله سند: ثبت، ارسال، پرداخت جزئی و تسویه. */
+data class InvoiceStage(
+    val label: String,
+    val state: InvoiceStageState,
+)
+
+/**
+ * مراحل سند از وضعیت و ارسال و مبلغ‌های خودش درمی‌آید و داده تازه‌ای
+ * ذخیره نمی‌شود: ثبت یعنی سند از پیش‌نویس بیرون آمده، ارسال از وضعیت
+ * ارسال، پرداخت جزئی یعنی پرداختی بیشتر از صفر و تسویه یعنی مانده
+ * صفر روی سند صادرشده. اولین مرحله انجام‌نشده «مرحله فعلی» است؛
+ * سند لغوشده مرحله فعلی ندارد و فقط ثبتش انجام‌شده می‌ماند.
+ * جمع کل صفرِ سند صادرشده تسویه‌شده حساب می‌شود، ولی پیش‌فاکتور و
+ * پیش‌نویس با پرداخت صفر تسویه نمی‌شوند.
+ */
+fun invoiceStages(invoice: Invoice): List<InvoiceStage> {
+    val cancelled = invoice.status == InvoiceStatus.CANCELLED
+    val registered = invoice.status != InvoiceStatus.DRAFT
+    val sent = !cancelled && invoice.deliveryStatus == DeliveryStatus.SENT
+    val partialPaid = !cancelled && invoice.paidAmount > 0L
+    val settled = !cancelled &&
+        invoice.type == InvoiceType.INVOICE &&
+        invoice.status != InvoiceStatus.DRAFT &&
+        invoice.remaining == 0L
+    val doneFlags = listOf(registered, sent, partialPaid, settled)
+    val labels = listOf("ثبت", "ارسال", "پرداخت جزئی", "تسویه")
+    val currentIndex = if (cancelled) {
+        -1
+    } else {
+        doneFlags.indexOfFirst { !it }
+    }
+    return labels.mapIndexed { index, label ->
+        InvoiceStage(
+            label = label,
+            state = when {
+                doneFlags[index] -> InvoiceStageState.DONE
+                index == currentIndex -> InvoiceStageState.CURRENT
+                else -> InvoiceStageState.TODO
+            },
+        )
+    }
+}
+
 /** فاکتور در فهرست با شمار ردیف‌ها. */
 data class InvoiceListItem(
     val invoice: Invoice,

@@ -71,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiPanel
@@ -209,7 +210,7 @@ fun TemplateListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
                 item { MinimalSectionLabel(text = "همه قالب‌ها") }
                 items(uiState.templates, key = { it.id }) { template ->

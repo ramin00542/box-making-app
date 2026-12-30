@@ -55,6 +55,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiPanel
@@ -125,8 +126,8 @@ fun TemplateDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان جزئیات: کد و نام بزرگ، وضعیت نقطه‌ای و
             // شاخص‌های اصلی مثل KPI نمونه.
