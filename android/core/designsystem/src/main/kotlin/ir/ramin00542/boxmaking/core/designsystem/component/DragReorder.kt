@@ -2,7 +2,7 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectVerticalDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +82,7 @@ fun <T> DragReorderColumn(
                 val dragHandle = Modifier
                     .semantics { contentDescription = "کشیدن برای جابه‌جایی ردیف" }
                     .pointerInput(rowKey) {
-                        detectVerticalDragGesturesAfterLongPress(
+                        detectDragGesturesAfterLongPress(
                             onDragStart = {
                                 draggingKey = rowKey
                                 dragOffset = 0f
@@ -95,9 +95,9 @@ fun <T> DragReorderColumn(
                                 draggingKey = null
                                 dragOffset = 0f
                             },
-                            onVerticalDrag = { change, dragAmount ->
+                            onDrag = { change, dragAmount ->
                                 change.consume()
-                                dragOffset += dragAmount
+                                dragOffset += dragAmount.y
                                 // تا وقتی مرکز ردیف از وسط همسایه رد شده،
                                 // جابه‌جایی ادامه دارد؛ هر بار فقط یک خانه.
                                 var moved = true
