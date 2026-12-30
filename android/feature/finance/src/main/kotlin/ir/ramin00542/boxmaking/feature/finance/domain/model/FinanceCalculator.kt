@@ -125,6 +125,26 @@ data class MonthlyFinancePoint(
     val profit: Long,
 )
 
+/**
+ * مقیاس محور مبلغ نمودار ماهانه. سقف هر طرف خط صفر به عدد گرد بعدی
+ * رسیده است و [tickValuesToman] از بالا به پایین مرتب است و صفر را
+ * همیشه دارد؛ مقیاس هر دو طرف یکی است تا بلندی ستون‌ها گمراه نکند.
+ */
+data class ChartAxisScale(
+    val maxPositiveToman: Long,
+    val maxNegativeToman: Long,
+    val tickValuesToman: List<Long>,
+)
+
+/**
+ * جمله پاسخ روشن کارت KPI؛ فقط از عددهای همان خلاصه ساخته می‌شود و
+ * [positive] جهت معنایی جمله است (null یعنی خنثی).
+ */
+data class ReportInsight(
+    val text: String,
+    val positive: Boolean?,
+)
+
 /** چک پیش‌رو؛ دریافتی از مشتری یا پرداختی خرج کارگاه. */
 data class UpcomingCheck(
     val title: String,
@@ -379,6 +399,117 @@ object FinanceCalculator {
                 changePercent(current.expenses, previous.expenses),
             receivedChangePercent =
                 changePercent(current.received, previous.received),
+        )
+    }
+
+    // ---------- نمایش دقیق گزارش: مقیاس محور و جمله پاسخ ----------
+
+    /**
+     * سقف گرد محور برای یک مقدار مثبت: کوچک‌ترین عدد از خانواده
+     * ۱، ۲، ۲٫۵، ۵ و ۱۰ برابر توان ده که از مقدار کمتر نباشد؛ صفر یا
+     * منفی سقف صفر می‌دهد. با BigInteger حساب می‌شود تا نزدیک سقف
+     * Long سرریز نکند و نتیجه اشباع می‌شود.
+     */
+    fun niceAxisCeiling(valueToman: Long): Long {
+        if (valueToman <= 0L) return 0L
+        val value = BigInteger.valueOf(valueToman)
+        var power = BigInteger.ONE
+        while (power * BigInteger.TEN <= value) {
+            power *= BigInteger.TEN
+        }
+        // گام‌های گرد در همان توان ده؛ ۲٫۵ با ضرب در ۵ و تقسیم بر ۲.
+        val steps = listOf(
+            power,
+            power * BigInteger.TWO,
+            power * BigInteger.valueOf(5) / BigInteger.TWO,
+            power * BigInteger.valueOf(5),
+            power * BigInteger.TEN,
+        )
+        val ceiling = steps.firstOrNull { it >= value } ?: steps.last()
+        return ceiling.coerceAtMost(BigInteger.valueOf(Long.MAX_VALUE)).toLong()
+    }
+
+    /**
+     * مقیاس محور نمودار ماهانه از بیشینه مثبت و منفی داده‌ها. هر طرف
+     * حداکثر [divisions] خط راهنما دارد و گام هر دو طرف از سقف گرد
+     * خودش می‌آید، ولی بلندی پیکسلی هر تومان در دو طرف یکی است چون
+     * نمایش با همین دو سقف نسبت می‌بندد. داده همه‌صفر فقط خط صفر دارد.
+     */
+    fun chartAxisScale(
+        maxPositiveToman: Long,
+        maxNegativeToman: Long,
+        divisions: Int = 4,
+    ): ChartAxisScale {
+        val safeDivisions = divisions.coerceIn(1, 8)
+        val positiveCeiling = niceAxisCeiling(maxPositiveToman)
+        val negativeCeiling = niceAxisCeiling(maxNegativeToman)
+        val ticks = sortedSetOf<Long>(compareByDescending { it })
+        ticks += 0L
+        if (positiveCeiling > 0L) {
+            for (step in 1..safeDivisions) {
+                ticks += positiveCeiling * step / safeDivisions
+            }
+        }
+        if (negativeCeiling > 0L) {
+            for (step in 1..safeDivisions) {
+                ticks += -(negativeCeiling * step / safeDivisions)
+            }
+        }
+        return ChartAxisScale(
+            maxPositiveToman = positiveCeiling,
+            maxNegativeToman = negativeCeiling,
+            tickValuesToman = ticks.toList(),
+        )
+    }
+
+    /**
+     * جمله پاسخ روشن خلاصه دوره. قاعده‌ها به ترتیب و فقط با عددهای
+     * خود خلاصه‌اند تا ادعای گمراه‌کننده ساخته نشود:
+     * زیان خالص، پوشش کل خرج با سود، بیشتر بودن مانده طلب از خرج،
+     * نسبت سود به کل خرج، و حالت بدون فروش و خرج.
+     */
+    fun reportInsight(summary: FinanceSummary): ReportInsight = when {
+        summary.sales == 0L && summary.expenses == 0L -> ReportInsight(
+            text = "در این دوره فروش و خرجی ثبت نشده است؛ " +
+                "با ثبت فاکتور و خرج، گزارش همین‌جا کامل می‌شود.",
+            positive = null,
+        )
+        summary.netProfit < 0L -> ReportInsight(
+            text = "این دوره زیان خالص دارد؛ کل خرج‌ها از فروش دوره " +
+                "بیشتر شده‌اند و سود خالص منفی است.",
+            positive = false,
+        )
+        summary.expenses > 0L && summary.netProfit >= summary.expenses ->
+            ReportInsight(
+                text = "سود خالص دوره، کل خرج‌های همین دوره را " +
+                    "پوشش می‌دهد و از آن بیشتر است.",
+                positive = true,
+            )
+        summary.expenses > 0L && summary.receivable > summary.expenses ->
+            ReportInsight(
+                text = "کل مانده طلب مشتری‌ها از کل خرج‌های این دوره " +
+                    "بیشتر است؛ وصول آن‌ها خرج دوره را جبران می‌کند.",
+                positive = true,
+            )
+        summary.expenses > 0L && summary.netProfit > 0L -> {
+            val coverage = summary.netProfit.toDouble() /
+                summary.expenses.toDouble() * 100.0
+            ReportInsight(
+                text = "سود خالص دوره معادل " +
+                    "${formatGoalPercent(coverage)} کل خرج‌های " +
+                    "همین دوره است.",
+                positive = true,
+            )
+        }
+        summary.netProfit == 0L && summary.sales > 0L -> ReportInsight(
+            text = "فروش و کل خرج‌های این دوره برابرند و سود خالص " +
+                "دوره صفر است.",
+            positive = null,
+        )
+        else -> ReportInsight(
+            text = "سود خالص دوره از فروش منهای کل خرج‌های دوره " +
+                "حساب شده است.",
+            positive = null,
         )
     }
 

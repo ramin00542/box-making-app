@@ -14,8 +14,8 @@ android {
         applicationId = "ir.ramin00542.boxmaking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.10.1"
+        versionCode = 27
+        versionName = "0.10.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

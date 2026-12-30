@@ -129,7 +129,7 @@ fun invoiceCsvText(
     }
     rows += listOf("وضعیت سند", invoice.status.label)
     rows += listOf("وضعیت ارسال", invoice.deliveryStatus.label)
-    rows += emptyList()
+    rows.add(emptyList())
     rows += listOf(
         "ردیف",
         "شرح",
@@ -152,7 +152,7 @@ fun invoiceCsvText(
             money(item.lineTotal),
         )
     }
-    rows += emptyList()
+    rows.add(emptyList())
     rows += listOf("عنوان", "مبلغ ($unit)")
     rows += listOf("جمع ردیف‌ها", money(invoice.subtotal))
     if (invoice.surchargeAmount > 0) {
@@ -182,7 +182,7 @@ fun invoiceCsvText(
     }
     rows += listOf("مانده", money(invoice.remaining))
     invoicePrintNotes(invoice, settings)?.let { notes ->
-        rows += emptyList()
+        rows.add(emptyList())
         rows += listOf("توضیحات", notes)
     }
 

@@ -13,6 +13,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceSummary
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -698,5 +699,88 @@ class FinanceCalculatorTest {
         assertEquals("-۲۰٫۰٪", FinanceCalculator.formatGoalPercent(-20.0))
         assertEquals("۰٫۰٪", FinanceCalculator.formatGoalPercent(-0.01))
         assertEquals("—", FinanceCalculator.formatGoalPercent(Double.NaN))
+    }
+
+    @Test
+    fun niceAxisCeiling_roundStepsAndZero() {
+        assertEquals(0L, FinanceCalculator.niceAxisCeiling(0L))
+        assertEquals(0L, FinanceCalculator.niceAxisCeiling(-5L))
+        assertEquals(1L, FinanceCalculator.niceAxisCeiling(1L))
+        assertEquals(10L, FinanceCalculator.niceAxisCeiling(7L))
+        assertEquals(25L, FinanceCalculator.niceAxisCeiling(21L))
+        assertEquals(2_500_000L, FinanceCalculator.niceAxisCeiling(2_100_000L))
+        assertEquals(5_000_000L, FinanceCalculator.niceAxisCeiling(5_000_000L))
+        assertEquals(10_000_000L, FinanceCalculator.niceAxisCeiling(9_900_000L))
+        // نزدیک سقف Long سرریز نمی‌کند و اشباع می‌شود.
+        assertEquals(
+            Long.MAX_VALUE,
+            FinanceCalculator.niceAxisCeiling(Long.MAX_VALUE),
+        )
+    }
+
+    @Test
+    fun chartAxisScale_ticksSortedWithZeroAndNegativeSide() {
+        val scale = FinanceCalculator.chartAxisScale(
+            maxPositiveToman = 8_400_000L,
+            maxNegativeToman = 1_200_000L,
+        )
+        assertEquals(10_000_000L, scale.maxPositiveToman)
+        assertEquals(2_000_000L, scale.maxNegativeToman)
+        assertEquals(
+            listOf(
+                10_000_000L, 7_500_000L, 5_000_000L, 2_500_000L, 0L,
+                -500_000L, -1_000_000L, -1_500_000L, -2_000_000L,
+            ),
+            scale.tickValuesToman,
+        )
+        // داده همه‌صفر فقط خط صفر دارد.
+        val empty = FinanceCalculator.chartAxisScale(0L, 0L)
+        assertEquals(listOf(0L), empty.tickValuesToman)
+        // بدون سود منفی، زیر صفر خطی نیست.
+        val positiveOnly = FinanceCalculator.chartAxisScale(400_000L, 0L)
+        assertEquals(500_000L, positiveOnly.maxPositiveToman)
+        assertTrue(positiveOnly.tickValuesToman.all { it >= 0L })
+    }
+
+    @Test
+    fun reportInsight_rulesFollowSummaryNumbers() {
+        val empty = FinanceCalculator.reportInsight(FinanceSummary())
+        assertNull(empty.positive)
+        assertTrue(empty.text.contains("ثبت نشده"))
+
+        val loss = FinanceCalculator.reportInsight(
+            FinanceSummary(sales = 100L, expenses = 160L, netProfit = -60L),
+        )
+        assertEquals(false, loss.positive)
+        assertTrue(loss.text.contains("زیان خالص"))
+
+        val covers = FinanceCalculator.reportInsight(
+            FinanceSummary(sales = 500L, expenses = 200L, netProfit = 300L),
+        )
+        assertEquals(true, covers.positive)
+        assertTrue(covers.text.contains("پوشش می‌دهد"))
+
+        val receivable = FinanceCalculator.reportInsight(
+            FinanceSummary(
+                sales = 300L,
+                expenses = 200L,
+                netProfit = 100L,
+                receivable = 900L,
+            ),
+        )
+        assertEquals(true, receivable.positive)
+        assertTrue(receivable.text.contains("مانده طلب"))
+
+        val coverage = FinanceCalculator.reportInsight(
+            FinanceSummary(sales = 300L, expenses = 200L, netProfit = 100L),
+        )
+        assertEquals(true, coverage.positive)
+        assertTrue(coverage.text.contains("۵۰٫۰٪"))
+
+        val flat = FinanceCalculator.reportInsight(
+            FinanceSummary(sales = 200L, expenses = 200L, netProfit = 0L),
+        )
+        assertNull(flat.positive)
+        assertTrue(flat.text.contains("صفر"))
     }
 }

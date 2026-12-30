@@ -1,6 +1,8 @@
 package ir.ramin00542.boxmaking.core.designsystem
 
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.component.DonutSlice
+import ir.ramin00542.boxmaking.core.designsystem.component.compactAxisMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.donutShares
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.goalFilledSegments
@@ -93,5 +95,28 @@ class FinanceWidgetsTest {
         assertEquals(0.75f, goalFraction(75f), 0.0001f)
         assertEquals(1f, goalFraction(140f), 0.0001f)
         assertEquals(0f, goalFraction(Float.NaN), 0.0001f)
+    }
+
+    @Test
+    fun compactAxisMoneyTextScalesAndKeepsSign() {
+        assertEquals("۰", compactAxisMoneyText(0, CurrencyUnit.TOMAN))
+        assertEquals("۸۵۰", compactAxisMoneyText(850, CurrencyUnit.TOMAN))
+        assertEquals(
+            "۱۲٫۵ میلیون",
+            compactAxisMoneyText(12_500_000, CurrencyUnit.TOMAN),
+        )
+        assertEquals(
+            "−۲٫۵ میلیون",
+            compactAxisMoneyText(-2_500_000, CurrencyUnit.TOMAN),
+        )
+        // در حالت ریال مقدار نمایشی ده برابر تومان ذخیره‌شده است.
+        assertEquals(
+            "۱۲۵ میلیون",
+            compactAxisMoneyText(12_500_000, CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            "۳ میلیارد",
+            compactAxisMoneyText(3_000_000_000, CurrencyUnit.TOMAN),
+        )
     }
 }

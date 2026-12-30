@@ -391,6 +391,41 @@ fun ExpenseCategoryIcon(
     }
 }
 
+/**
+ * مبلغ فشرده برچسب محور نمودار با واحد جاری، مثل «۱۲٫۵ میلیون» یا
+ * «۸۵۰ هزار»؛ واحد پول جدا در راهنمای نمودار می‌آید تا برچسب‌ها
+ * کوتاه و خوانا بمانند. مبلغ ذخیره تومان است و در حالت ریال مقدار
+ * نمایشی ده برابر می‌شود. گرد کردن حداکثر یک رقم اعشار است و برای
+ * برچسب محور است، نه مبلغ دقیق سند.
+ */
+fun compactAxisMoneyText(amountToman: Long, unit: CurrencyUnit): String {
+    val display = if (unit == CurrencyUnit.RIAL) {
+        amountToman.toDouble() * 10.0
+    } else {
+        amountToman.toDouble()
+    }
+    if (display == 0.0) return "۰"
+    val sign = if (display < 0) "−" else ""
+    val absValue = abs(display)
+    val (scaled, suffix) = when {
+        absValue >= 1_000_000_000.0 -> absValue / 1_000_000_000.0 to " میلیارد"
+        absValue >= 1_000_000.0 -> absValue / 1_000_000.0 to " میلیون"
+        absValue >= 1_000.0 -> absValue / 1_000.0 to " هزار"
+        else -> absValue to ""
+    }
+    val formatted = String.format(Locale.ROOT, "%.1f", scaled)
+        .removeSuffix(".0")
+    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
+    val persian = formatted.map { ch ->
+        when {
+            ch.isDigit() -> persianDigits[ch - '0']
+            ch == '.' -> '٫'
+            else -> ch
+        }
+    }.joinToString("")
+    return "$sign$persian$suffix"
+}
+
 /** درصد فارسی با حداکثر یک رقم اعشار؛ صفر اضافی اعشار حذف می‌شود. */
 fun persianPercentText(valuePercent: Double): String {
     if (!valuePercent.isFinite()) return "—"
@@ -489,6 +524,8 @@ fun KpiTableCard(
     subtitle: String,
     metrics: List<KpiMetric>,
     modifier: Modifier = Modifier,
+    insightText: String? = null,
+    insightPositive: Boolean? = null,
 ) {
     val unit = LocalCurrencyUnit.current
     WorkshopCard(modifier = modifier) {
@@ -509,6 +546,37 @@ fun KpiTableCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (!insightText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            val insightColor = when (insightPositive) {
+                true -> WorkshopColors.Ok
+                false -> WorkshopColors.Danger
+                null -> WorkshopColors.Muted
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(WorkshopColors.Surface2)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(insightColor),
+                )
+                Spacer(modifier = Modifier.width(9.dp))
+                Text(
+                    text = insightText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(18.dp))
         if (metrics.isEmpty()) {
@@ -735,12 +803,18 @@ fun DonutChartCard(
     totalValueLabel: String,
     slices: List<DonutSlice>,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
 ) {
-    val shares = donutShares(slices)
+    // راهنما همیشه از بزرگ‌ترین سهم به کوچک‌ترین مرتب است تا چشم
+    // اول خرج اصلی دوره را ببیند؛ رنگ برش با همین ترتیب می‌آید.
+    val sortedSlices = slices.sortedByDescending { it.valueToman }
+    val shares = donutShares(sortedSlices)
     val colors = donutSliceColors()
     val trackColor = WorkshopColors.Surface2
-    val summary = slices.mapIndexed { index, slice ->
-        "${slice.label} ${persianPercentText(shares[index] * 100.0)}"
+    val unit = LocalCurrencyUnit.current
+    val summary = sortedSlices.mapIndexed { index, slice ->
+        "${slice.label} ${slice.valueToman.toMoneyText(unit)} " +
+            persianPercentText(shares[index] * 100.0)
     }.joinToString("، ")
     WorkshopCard(modifier = modifier) {
         Text(
@@ -748,9 +822,19 @@ fun DonutChartCard(
             style = MaterialTheme.typography.titleMedium,
             color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(modifier = Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -845,35 +929,45 @@ fun DonutChartCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                if (slices.isEmpty()) {
+                if (sortedSlices.isEmpty()) {
                     Text(
                         text = "داده‌ای برای این دوره نیست.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = WorkshopColors.Muted,
                     )
                 }
-                slices.forEachIndexed { index, slice ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                sortedSlices.forEachIndexed { index, slice ->
+                    Row(verticalAlignment = Alignment.Top) {
                         Box(
                             modifier = Modifier
+                                .padding(top = 5.dp)
                                 .size(9.dp)
                                 .clip(CircleShape)
                                 .background(colors[index % colors.size]),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = slice.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WorkshopColors.Ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = slice.label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WorkshopColors.Ink,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = slice.valueToman.toMoneyText(unit),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WorkshopColors.Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = persianPercentText(shares[index] * 100.0),
                             style = MaterialTheme.typography.labelMedium,
-                            color = WorkshopColors.Muted,
+                            color = WorkshopColors.Ink,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                         )
