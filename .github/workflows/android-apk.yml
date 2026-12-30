@@ -128,7 +128,7 @@ jobs:
           echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۳ یکی است."
 
       - name: آپلود اسکیمای Room برای بررسی
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: room-schema
           path: android/core/database/schemas
@@ -142,7 +142,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: آپلود APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: box-making-debug-apk-${{ steps.version.outputs.version }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
