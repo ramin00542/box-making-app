@@ -424,7 +424,7 @@ private fun TemplateStatusChip(status: TemplateStatus) {
     StatusChip(text = status.label, containerColor = container, contentColor = content)
 }
 
-/** چیپ «فقط ستاره‌دارها» زیر جستجو؛ روشن‌شده‌اش طلایی کارگاه است. */
+/** چیپ «فقط ستاره‌دارها» زیر جستجو؛ روشن‌شده‌اش سبز کارگاه است. */
 @Composable
 private fun StarredFilterChip(
     selected: Boolean,

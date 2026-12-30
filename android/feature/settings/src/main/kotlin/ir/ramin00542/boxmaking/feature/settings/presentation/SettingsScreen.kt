@@ -192,7 +192,7 @@ fun SettingsScreen(
                     label = "تم برنامه",
                     selectedIndex = ThemeMode.entries.indexOf(settings.themeMode),
                     options = listOf("سیستم", "روشن", "تیره"),
-                    helper = "تم تیره با همان رنگ‌های سیاه و طلایی کارگاه است",
+                    helper = "تم تیره مشکی و سبز لیمویی کارگاه است",
                     onSelectIndex = { index ->
                         onThemeModeChange(ThemeMode.entries[index])
                     },

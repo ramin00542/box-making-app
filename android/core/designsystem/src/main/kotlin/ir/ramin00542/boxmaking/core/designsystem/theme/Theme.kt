@@ -31,113 +31,142 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 
 /**
- * سیستم طراحی «میز برش کارگاه» با پالت «سیاه و طلایی» که کاربر از گالری
- * طراحی انتخاب کرد: زمینه عاجی گرم، سربرگ و ناوبری مشکی عمیق با هاله طلایی،
- * کارت‌های منحنی ۲۸ تا ۳۲، دکمه و جستجوی قرصی، بدون ایموجی.
+ * سیستم طراحی «میز برش کارگاه» با پالت «مشکی و سبز لیمویی» که کاربر
+ * از تست طرح تأیید کرد: پس‌زمینه کاملاً ساده و بدون تزئین، کارت‌های
+ * ذغالی منحنی ۲۸ تا ۳۲، دکمه و جستجوی قرصی، بدون ایموجی.
  *
  * رنگ‌های جاری برنامه. مقدارها state هستند تا با عوض‌شدن تم روشن/تیره
  * همه صفحه‌ها بدون بازسازی دستی دوباره رنگ بگیرند؛ [BoxMakingTheme]
  * قبل از نمایش محتوا پالت درست را اعمال می‌کند.
  */
 object WorkshopColors {
-    var Bg by mutableStateOf(Color(0xFFF8F4EC))
-    var Surface by mutableStateOf(Color(0xFFFFFDF7))
-    var Surface2 by mutableStateOf(Color(0xFFF3EBDA))
-    var Ink by mutableStateOf(Color(0xFF171410))
-    var Muted by mutableStateOf(Color(0xFF6B6252))
-    var Line by mutableStateOf(Color(0xFFE3D5B8))
-    var Kraft by mutableStateOf(Color(0xFFA67C1A))
-    var KraftDeep by mutableStateOf(Color(0xFF7A5A06))
-    var KraftSoft by mutableStateOf(Color(0xFFF6EBCB))
-    var Danger by mutableStateOf(Color(0xFFA63A2A))
-    var Ok by mutableStateOf(Color(0xFF3E6B3A))
-    var Warn by mutableStateOf(Color(0xFF8A5A00))
+    var Bg by mutableStateOf(Color(0xFFF7F7F2))
+    var Surface by mutableStateOf(Color(0xFFFFFFFF))
+    var Surface2 by mutableStateOf(Color(0xFFEFF3E4))
+    var Ink by mutableStateOf(Color(0xFF111408))
+    var Muted by mutableStateOf(Color(0xFF4E5546))
+    var Line by mutableStateOf(Color(0xFFD9DFC9))
+    // Kraft نام تاریخی توکن رنگ اصلی است؛ از نسخه 0.9.3 مقدارش سبز است:
+    // در تم تیره سبز لیمویی روشن با متن مشکی و در تم روشن سبز تیره‌تر
+    // با متن سفید تا کنتراست AA در هر دو حفظ شود.
+    var Kraft by mutableStateOf(Color(0xFF4D7C0F))
+    var KraftDeep by mutableStateOf(Color(0xFF3F6212))
+    var KraftSoft by mutableStateOf(Color(0xFFE9F5C8))
+    var Danger by mutableStateOf(Color(0xFFB42318))
+    var Ok by mutableStateOf(Color(0xFF047857))
+    var Warn by mutableStateOf(Color(0xFF92400E))
     // پس‌زمینه نرم چیپ‌های وضعیت؛ در تم تیره نسخه تیره همان رنگ‌هاست تا
-    // متن روشن چیپ روی پس‌زمینه روشن ثابت نیفتد و خوانا بماند.
-    var OkSoft by mutableStateOf(Color(0xFFDFEAD6))
-    var WarnSoft by mutableStateOf(Color(0xFFF7E7BE))
-    var DangerSoft by mutableStateOf(Color(0xFFF6DCD2))
-    var NeutralSoft by mutableStateOf(Color(0xFFECE4D2))
-    // متن و آیکون روی گرادیان طلایی؛ در تم تیره گرادیان روشن‌تر است و
-    // متن تیره کنتراست بیشتری از سفید دارد.
+    // متن روشن چیپ روی پس‌زمینه روشن ثابت نیفتد و خوانا بماند. وضعیت‌ها
+    // علاوه بر رنگ، برچسب و نقطه دارند و فقط به رنگ وابسته نیستند.
+    var OkSoft by mutableStateOf(Color(0xFFD1FAE5))
+    var WarnSoft by mutableStateOf(Color(0xFFFEF3C7))
+    var DangerSoft by mutableStateOf(Color(0xFFFEE4E2))
+    var NeutralSoft by mutableStateOf(Color(0xFFECEFE3))
     var OnKraft by mutableStateOf(Color.White)
-    val HeaderText = Color(0xFFF9F1DC)
-    val HeaderSub = Color(0xFFDCC99E)
-    val HeaderButtonText = Color(0xFF2A2008)
+    val HeaderText = Color(0xFFF5F5F0)
+    val HeaderSub = Color(0xFFC9D6B8)
+    val HeaderButtonText = Color(0xFF0A0F02)
 
+    // سطح‌ها تخت و بدون گرادیان‌اند (طرح تأییدشده سبز و سیاه با
+    // پس‌زمینه ساده)؛ براش‌ها فقط برای سازگاری کامپوننت‌های موجود
+    // مانده‌اند و هر دو سرشان یک رنگ است.
     var KraftGradient by mutableStateOf(
-        Brush.linearGradient(listOf(Color(0xFF8F6B10), Color(0xFF7A5A06))),
+        Brush.linearGradient(listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F))),
     )
-    val DarkGradient: Brush = Brush.linearGradient(
-        listOf(Color(0xFF211D16), Color(0xFF171410), Color(0xFF2A2008)),
+    var DarkGradient: Brush by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFF111408), Color(0xFF111408))),
     )
     var CardGradient by mutableStateOf(
-        Brush.linearGradient(listOf(Color(0xFFFFFDF7), Color(0xFFF6EDD8))),
+        Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF))),
     )
-    val HeaderButtonGradient: Brush =
-        Brush.linearGradient(listOf(Color(0xFFF0D98C), Color(0xFFD9B64F)))
-    val AvatarGradient: Brush =
-        Brush.linearGradient(listOf(Color(0xFFF0D98C), Color(0xFFD9B64F)))
-    val DangerGradient: Brush =
-        Brush.linearGradient(listOf(Color(0xFFB54434), Color(0xFF8C2E20)))
+    var HeaderButtonGradient: Brush by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFFC8F542), Color(0xFFC8F542))),
+    )
+    var AvatarGradient: Brush by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFFC8F542), Color(0xFFC8F542))),
+    )
+    var DangerGradient: Brush by mutableStateOf(
+        Brush.linearGradient(listOf(Color(0xFFB42318), Color(0xFFB42318))),
+    )
 
     private var paletteDark: Boolean? = null
 
-    /** اعمال پالت روشن یا تیره؛ هویت سیاه و طلایی در هر دو می‌ماند. */
+    /** اعمال پالت روشن یا تیره؛ هویت مشکی و سبز لیمویی در هر دو می‌ماند. */
     fun applyPalette(dark: Boolean) {
-        // فقط هنگام تغییر تم؛ وگرنه گرادیان تازه در هر بازترکیب خواننده‌ها
+        // فقط هنگام تغییر تم؛ وگرنه براش تازه در هر بازترکیب خواننده‌ها
         // را دوباره باطل می‌کند و حرکت تیک‌تیک می‌شود.
         if (paletteDark == dark) return
         paletteDark = dark
         if (dark) {
-            Bg = Color(0xFF0D0C0A)
-            Surface = Color(0xFF1B1915)
-            Surface2 = Color(0xFF26221B)
-            Ink = Color(0xFFF5EDD8)
-            Muted = Color(0xFFC9BBA0)
-            Line = Color(0xFF4A3F28)
-            Kraft = Color(0xFFD9B64F)
-            KraftDeep = Color(0xFFEBCB7A)
-            KraftSoft = Color(0xFF332A16)
-            Danger = Color(0xFFE89A86)
-            Ok = Color(0xFFA8C69A)
-            Warn = Color(0xFFD9B64F)
-            OkSoft = Color(0xFF27351F)
-            WarnSoft = Color(0xFF3D2F12)
-            DangerSoft = Color(0xFF43261E)
-            NeutralSoft = Color(0xFF2B261D)
-            OnKraft = Color(0xFF171410)
+            // مثل عکس مرجع: پس‌زمینه کاملاً مشکی و ساده، کارت ذغالی
+            // گرد، سبز لیمویی برای دکمه و چیپ انتخاب‌شده و تب فعال
+            // با متن مشکی روی آن.
+            Bg = Color(0xFF000000)
+            Surface = Color(0xFF141414)
+            Surface2 = Color(0xFF1E1E1E)
+            Ink = Color(0xFFF5F5F0)
+            Muted = Color(0xFFA8A8A0)
+            Line = Color(0xFF2E2E2E)
+            Kraft = Color(0xFFC8F542)
+            KraftDeep = Color(0xFFD9FF6A)
+            KraftSoft = Color(0xFF26330F)
+            Danger = Color(0xFFFF8A75)
+            Ok = Color(0xFF34D399)
+            Warn = Color(0xFFFFB020)
+            OkSoft = Color(0xFF0C2B21)
+            WarnSoft = Color(0xFF3A2A08)
+            DangerSoft = Color(0xFF3D1D16)
+            NeutralSoft = Color(0xFF262626)
+            OnKraft = Color(0xFF0A0F02)
             KraftGradient = Brush.linearGradient(
-                listOf(Color(0xFFE3C56A), Color(0xFFC9A227)),
+                listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
+            )
+            DarkGradient = Brush.linearGradient(
+                listOf(Color(0xFF1E1E1E), Color(0xFF1E1E1E)),
             )
             CardGradient = Brush.linearGradient(
-                listOf(Color(0xFF171410), Color(0xFF1B1915)),
+                listOf(Color(0xFF141414), Color(0xFF141414)),
+            )
+            DangerGradient = Brush.linearGradient(
+                listOf(Color(0xFFB3402A), Color(0xFFB3402A)),
             )
         } else {
-            Bg = Color(0xFFF8F4EC)
-            Surface = Color(0xFFFFFDF7)
-            Surface2 = Color(0xFFF3EBDA)
-            Ink = Color(0xFF171410)
-            Muted = Color(0xFF6B6252)
-            Line = Color(0xFFE3D5B8)
-            Kraft = Color(0xFFA67C1A)
-            KraftDeep = Color(0xFF7A5A06)
-            KraftSoft = Color(0xFFF6EBCB)
-            Danger = Color(0xFFA63A2A)
-            Ok = Color(0xFF3E6B3A)
-            Warn = Color(0xFF8A5A00)
-            OkSoft = Color(0xFFDFEAD6)
-            WarnSoft = Color(0xFFF7E7BE)
-            DangerSoft = Color(0xFFF6DCD2)
-            NeutralSoft = Color(0xFFECE4D2)
+            Bg = Color(0xFFF7F7F2)
+            Surface = Color(0xFFFFFFFF)
+            Surface2 = Color(0xFFEFF3E4)
+            Ink = Color(0xFF111408)
+            Muted = Color(0xFF4E5546)
+            Line = Color(0xFFD9DFC9)
+            Kraft = Color(0xFF4D7C0F)
+            KraftDeep = Color(0xFF3F6212)
+            KraftSoft = Color(0xFFE9F5C8)
+            Danger = Color(0xFFB42318)
+            Ok = Color(0xFF047857)
+            Warn = Color(0xFF92400E)
+            OkSoft = Color(0xFFD1FAE5)
+            WarnSoft = Color(0xFFFEF3C7)
+            DangerSoft = Color(0xFFFEE4E2)
+            NeutralSoft = Color(0xFFECEFE3)
             OnKraft = Color.White
             KraftGradient = Brush.linearGradient(
-                listOf(Color(0xFF8F6B10), Color(0xFF7A5A06)),
+                listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
+            )
+            DarkGradient = Brush.linearGradient(
+                listOf(Color(0xFF111408), Color(0xFF111408)),
             )
             CardGradient = Brush.linearGradient(
-                listOf(Color(0xFFFFFDF7), Color(0xFFF6EDD8)),
+                listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF)),
+            )
+            DangerGradient = Brush.linearGradient(
+                listOf(Color(0xFFB42318), Color(0xFFB42318)),
             )
         }
+        HeaderButtonGradient = Brush.linearGradient(
+            listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
+        )
+        AvatarGradient = Brush.linearGradient(
+            listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
+        )
     }
 }
 
@@ -176,43 +205,43 @@ object WorkshopSizes {
 // رنگ‌های ثابت روشن؛ از WorkshopColors خوانده نمی‌شود چون آن پالت جاری
 // (ممکن است تیره) را نگه می‌دارد و مقدار اشتباه در اسکیم روشن قفل می‌شد.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF7A5A06),
+    primary = Color(0xFF4D7C0F),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF6EBCB),
-    onPrimaryContainer = Color(0xFF2A2008),
-    secondary = Color(0xFF6B6252),
+    primaryContainer = Color(0xFFE9F5C8),
+    onPrimaryContainer = Color(0xFF111408),
+    secondary = Color(0xFF4E5546),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF0E6CE),
-    onSecondaryContainer = Color(0xFF171410),
-    background = Color(0xFFF8F4EC),
-    onBackground = Color(0xFF171410),
-    surface = Color(0xFFFFFDF7),
-    onSurface = Color(0xFF171410),
-    surfaceVariant = Color(0xFFF3EBDA),
-    onSurfaceVariant = Color(0xFF6B6252),
-    outline = Color(0xFFE3D5B8),
-    error = Color(0xFFA63A2A),
+    secondaryContainer = Color(0xFFECEFE3),
+    onSecondaryContainer = Color(0xFF111408),
+    background = Color(0xFFF7F7F2),
+    onBackground = Color(0xFF111408),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF111408),
+    surfaceVariant = Color(0xFFEFF3E4),
+    onSurfaceVariant = Color(0xFF4E5546),
+    outline = Color(0xFFD9DFC9),
+    error = Color(0xFFB42318),
     onError = Color.White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFEBCB7A),
-    onPrimary = Color(0xFF171410),
-    primaryContainer = Color(0xFF332A16),
-    onPrimaryContainer = Color(0xFFF0D98C),
-    secondary = Color(0xFFC9BBA0),
-    onSecondary = Color(0xFF1B1915),
-    secondaryContainer = Color(0xFF26221B),
-    onSecondaryContainer = Color(0xFFF5EDD8),
-    background = Color(0xFF0D0C0A),
-    onBackground = Color(0xFFF5EDD8),
-    surface = Color(0xFF1B1915),
-    onSurface = Color(0xFFF5EDD8),
-    surfaceVariant = Color(0xFF26221B),
-    onSurfaceVariant = Color(0xFFC9BBA0),
-    outline = Color(0xFF4A3F28),
-    error = Color(0xFFE89A86),
-    onError = Color(0xFF171410),
+    primary = Color(0xFFC8F542),
+    onPrimary = Color(0xFF0A0F02),
+    primaryContainer = Color(0xFF26330F),
+    onPrimaryContainer = Color(0xFFD9FF6A),
+    secondary = Color(0xFFA8A8A0),
+    onSecondary = Color(0xFF141414),
+    secondaryContainer = Color(0xFF1E1E1E),
+    onSecondaryContainer = Color(0xFFF5F5F0),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF5F5F0),
+    surface = Color(0xFF141414),
+    onSurface = Color(0xFFF5F5F0),
+    surfaceVariant = Color(0xFF1E1E1E),
+    onSurfaceVariant = Color(0xFFA8A8A0),
+    outline = Color(0xFF2E2E2E),
+    error = Color(0xFFFF8A75),
+    onError = Color(0xFF141414),
 )
 
 /** گوشه‌های نرم و منحنی در همه‌جا؛ کارت‌ها بزرگ‌ترین شعاع را دارند. */

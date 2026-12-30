@@ -84,7 +84,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -140,37 +139,16 @@ fun formatPersianDate(millis: Long?): String {
     }
 }
 
-/** زمینه کرافت گرم با هاله‌های کهربایی ملایم، مثل پس‌زمینه نسخه وب. */
+/** پس‌زمینه کاملاً ساده و بدون تزئین؛ در تم تیره مشکی خالص مثل عکس مرجع. */
 @Composable
 fun WorkshopBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // هاله‌ها با drawWithCache کش می‌شوند و در هر فریم گذار صفحه از نو
-    // رسم نمی‌شوند؛ Canvas تمام‌صفحه قبلی یکی از علت‌های گیر انیمیشن بود.
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(WorkshopColors.Bg)
-            .drawWithCache {
-                onDrawBehind {
-                    drawCircle(
-                        color = Color(0xFFD9B64F).copy(alpha = 0.16f),
-                        radius = size.width * 0.55f,
-                        center = Offset(size.width * 1.02f, -size.height * 0.06f),
-                    )
-                    drawCircle(
-                        color = Color(0xFFA67C1A).copy(alpha = 0.10f),
-                        radius = size.width * 0.45f,
-                        center = Offset(-size.width * 0.18f, size.height * 0.38f),
-                    )
-                    drawCircle(
-                        color = Color(0xFF7A5A06).copy(alpha = 0.08f),
-                        radius = size.width * 0.6f,
-                        center = Offset(size.width * 0.55f, size.height * 1.08f),
-                    )
-                }
-            },
+            .background(WorkshopColors.Bg),
     ) {
         content()
     }
@@ -275,7 +253,7 @@ private fun Modifier.pressClickable(
         )
 }
 
-/** دکمه قرصی اصلی با گرادیان کرافت؛ روی سربرگ تیره نسخه روشن آن می‌آید. */
+/** دکمه قرصی اصلی سبز؛ روی سربرگ تیره نسخه لیمویی روشن آن می‌آید. */
 @Composable
 fun PrimaryPillButton(
     text: String,
@@ -330,7 +308,7 @@ fun PrimaryPillButton(
     }
 }
 
-/** دکمه قرصی فرعی روشن با حاشیه کرافت. */
+/** دکمه قرصی فرعی با حاشیه خنثی. */
 @Composable
 fun GhostPillButton(
     text: String,
@@ -372,7 +350,7 @@ fun GhostPillButton(
     }
 }
 
-/** دکمه قرصی خطر با گرادیان قرمز گرم. */
+/** دکمه قرصی خطر قرمز تخت. */
 @Composable
 fun DangerPillButton(
     text: String,
@@ -533,14 +511,14 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF171410))
+            .background(Color(0xFF0A0A0A))
             .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.55f), RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFF0D98C),
+            color = Color(0xFFC8F542),
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -606,7 +584,7 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** آواتار مشتری با حرف اول نام و گرادیان کرافت روشن نسخه وب. */
+/** آواتار مشتری با حرف اول نام روی سبز لیمویی. */
 @Composable
 fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
@@ -625,7 +603,7 @@ fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** حالت خالی با حاشیه خط‌چین کرافت، مثل نسخه وب. */
+/** حالت خالی با حاشیه خط‌چین سبز. */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -1116,7 +1094,7 @@ fun DetailRow(
     }
 }
 
-/** خط جداکننده خط‌چین کرافت. */
+/** خط جداکننده خط‌چین. */
 @Composable
 fun DashedDivider(modifier: Modifier = Modifier) {
     Canvas(
@@ -1159,7 +1137,7 @@ fun SummaryChip(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (emphasized) Color(0xFFF0D98C) else WorkshopColors.Ink,
+            color = if (emphasized) Color(0xFFC8F542) else WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1492,7 +1470,7 @@ fun CollapsibleSearchField(
 }
 
 /**
- * دکمه افزودن شناور پایین صفحه: فقط علامت +، بدون نوشته؛ دایره طلایی
+ * دکمه افزودن شناور پایین صفحه: فقط علامت +، بدون نوشته؛ دایره سبز لیمویی
  * بالای ناوبری پایین. توضیح دسترس‌پذیری نام کامل اقدام را دارد.
  */
 @Composable
@@ -1790,7 +1768,7 @@ data class BottomNavItem(
 /**
  * ناوبری پایین شناور و قرصی با نشان فعال بزرگ که با انیمیشن فنری بین
  * گزینه‌ها می‌لغزد؛ الهام از نرمی و نشان روشن ناوبری Carbon، با رنگ و
- * هویت کرافت و گرافیت کارگاه. در راست‌چین اولین گزینه سمت راست است،
+ * هویت مشکی و سبز لیمویی کارگاه. در راست‌چین اولین گزینه سمت راست است،
  * پس جای نشان از راست حساب می‌شود.
  */
 @Composable
@@ -1809,7 +1787,7 @@ fun FloatingBottomNav(
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight),
         shape = RoundedCornerShape(26.dp),
-        color = Color(0xFF100E0B).copy(alpha = 0.97f),
+        color = Color(0xFF0A0A0A).copy(alpha = 0.97f),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -1844,7 +1822,7 @@ fun FloatingBottomNav(
                     val closeness =
                         (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
                     val contentColor = androidx.compose.ui.graphics.lerp(
-                        Color(0xFFD8C9A8),
+                        Color(0xFFB8BDB0),
                         WorkshopColors.OnKraft,
                         closeness,
                     )
@@ -1974,7 +1952,7 @@ fun SavePillButton(
 
 /**
  * انتخاب‌گر لغزان تنظیمات، مثل انتخاب تومان/ریال و تم در تست تعاملی:
- * نشان طلایی با فنر تنظیم‌شده بین گزینه‌ها می‌لغزد و متن گزینه انتخاب‌شده
+ * نشان سبز با فنر تنظیم‌شده بین گزینه‌ها می‌لغزد و متن گزینه انتخاب‌شده
  * تدریجی عوض می‌شود. در راست‌چین گزینه اول سمت راست است، پس جای نشان
  * فیزیکی از لبه چپ حساب می‌شود تا آینه‌شدن خودکار آن را برعکس نکند.
  */
@@ -2104,7 +2082,7 @@ fun SummaryMoneyChip(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val contentColor = if (emphasized) Color(0xFFF0D98C) else WorkshopColors.Ink
+        val contentColor = if (emphasized) Color(0xFFC8F542) else WorkshopColors.Ink
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,

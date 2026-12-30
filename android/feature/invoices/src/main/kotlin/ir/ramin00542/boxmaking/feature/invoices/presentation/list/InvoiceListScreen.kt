@@ -474,7 +474,7 @@ fun InvoiceStatusChip(status: InvoiceStatus) {
     StatusChip(text = status.label, containerColor = container, contentColor = content)
 }
 
-/** چیپ فیلتر سریع؛ انتخاب‌شده با گرادیان طلایی مشخص است. */
+/** چیپ فیلتر سریع؛ انتخاب‌شده با سبز مشخص است. */
 @Composable
 private fun QuickFilterChip(
     text: String,

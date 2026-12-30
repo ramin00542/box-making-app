@@ -385,7 +385,7 @@ private fun JalaliCalendarSheet(
 private fun LocalDate.toJalali(): JalaliDate =
     JalaliCalendar.fromGregorian(year, monthValue, dayOfMonth)
 
-/** چیپ انتخاب سریع تاریخ؛ «امروز» با گرادیان طلایی برجسته است. */
+/** چیپ انتخاب سریع تاریخ؛ «امروز» با سبز لیمویی برجسته است. */
 @Composable
 private fun QuickDateChip(
     text: String,
