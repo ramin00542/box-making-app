@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "docs/RELEASE_NOTES.md"
       - ".github/workflows/android-apk.yml"
       - ".github/boxmaking-keystore.enc.b64"
       - ".github/scripts/check-secrets.sh"
@@ -157,9 +158,30 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk "box-making-app-$VERSION.apk"
           TAG="v$VERSION"
-          NOTES="نسخه $VERSION اپ مدیریت کارگاه جعبه‌سازی. فایل APK را روی نسخه قبلی نصب کنید و برنامه را حذف نکنید تا داده‌ها بماند."
+          # متن انتشار از بخش همین نسخه در docs/RELEASE_NOTES.md خوانده می‌شود؛
+          # قانون پروژه: هر نسخه تازه قبل از push باید بخشش آنجا نوشته شده باشد.
+          NOTES_FILE="$RUNNER_TEMP/release-notes-$VERSION.md"
+          awk -v version="$VERSION" '
+            $0 ~ "^## نسخه " version "([[:space:]]|$)" { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' "$GITHUB_WORKSPACE/docs/RELEASE_NOTES.md" > "$NOTES_FILE" || true
+          if [ ! -s "$NOTES_FILE" ]; then
+            {
+              echo "نسخه $VERSION اپ مدیریت کارگاه جعبه‌سازی."
+              echo ""
+              echo "یادداشت این نسخه هنوز در docs/RELEASE_NOTES.md نوشته نشده است؛ جزئیات کارها در docs/WORKLOG.md هست:"
+              echo "https://github.com/$GITHUB_REPOSITORY/blob/main/docs/WORKLOG.md"
+            } > "$NOTES_FILE"
+          fi
+          {
+            echo ""
+            echo "---"
+            echo "فایل APK را روی نسخه قبلی نصب کنید و برنامه را حذف نکنید تا داده‌ها بماند."
+          } >> "$NOTES_FILE"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "box-making-app-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "نسخه $VERSION" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG" "box-making-app-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --title "نسخه $VERSION" --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release create "$TAG" "box-making-app-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --title "نسخه $VERSION" --notes-file "$NOTES_FILE" --target "$GITHUB_SHA"
           fi
