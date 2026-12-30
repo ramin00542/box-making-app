@@ -78,13 +78,13 @@ jobs:
           fi
           base64 -d "$GITHUB_WORKSPACE/.github/boxmaking-keystore.enc.b64" | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/boxmaking.p12"
 
-      - name: ساخت APK دیباگ
+      - name: ساخت APK انتشار
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/boxmaking.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: boxmaking
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleRelease --stacktrace
 
       - name: راستی‌آزمایی امضای ثابت APK
         if: env.BOXMAKING_REQUIRE_FIXED_SIGNING == 'true'
@@ -92,7 +92,7 @@ jobs:
           EXPECTED_CERT_SHA256: 71AF1A879DEE997EDF43C10643C0B07E8F460D2371B8579370CD16F50C4BAF0D
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          OUTPUT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)
+          OUTPUT=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk)
           echo "$OUTPUT"
           ACTUAL=$(echo "$OUTPUT" | grep -i "SHA-256 digest" | head -n 1 | sed 's/.*: //' | tr -d ': ' | tr 'a-f' 'A-F')
           if [ "$ACTUAL" != "$EXPECTED_CERT_SHA256" ]; then
@@ -144,8 +144,8 @@ jobs:
       - name: آپلود APK
         uses: actions/upload-artifact@v7
         with:
-          name: box-making-debug-apk-${{ steps.version.outputs.version }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: box-making-apk-${{ steps.version.outputs.version }}
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -155,7 +155,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "box-making-app-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "box-making-app-$VERSION.apk"
           TAG="v$VERSION"
           NOTES="نسخه $VERSION اپ مدیریت کارگاه جعبه‌سازی. فایل APK را روی نسخه قبلی نصب کنید و برنامه را حذف نکنید تا داده‌ها بماند."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
