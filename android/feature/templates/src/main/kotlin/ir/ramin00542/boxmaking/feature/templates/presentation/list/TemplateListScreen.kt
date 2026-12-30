@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
+import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
@@ -73,19 +78,29 @@ object TemplateListTestTags {
 @Composable
 fun TemplateListRoute(
     onAddTemplate: () -> Unit,
+    onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
     viewModel: TemplateListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     TemplateListScreen(
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onAddTemplate = onAddTemplate,
+        onOpenTemplate = onOpenTemplate,
         onEditTemplate = onEditTemplate,
-        onDeleteTemplate = viewModel::onDeleteTemplate,
+        onDeleteTemplate = { template ->
+            viewModel.onDeleteTemplate(template)
+            // عکس قالب حذف‌شده هم از فضای خصوصی پاک می‌شود.
+            scope.launch(Dispatchers.IO) {
+                deleteWorkshopPhotoFile(context, template.photoPath)
+            }
+        },
     )
 }
 
@@ -95,6 +110,7 @@ fun TemplateListScreen(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onAddTemplate: () -> Unit,
+    onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
     onDeleteTemplate: (CuttingTemplate) -> Unit,
 ) {
@@ -155,6 +171,7 @@ fun TemplateListScreen(
                 items(uiState.templates, key = { it.id }) { template ->
                     TemplateCard(
                         template = template,
+                        onOpen = { onOpenTemplate(template.id) },
                         onEdit = { onEditTemplate(template.id) },
                         onDelete = { templateToDelete = template },
                     )
@@ -182,10 +199,12 @@ fun TemplateListScreen(
 @Composable
 private fun TemplateCard(
     template: CuttingTemplate,
+    onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    WorkshopCard(onClick = onEdit) {
+    // زدن خود کارت جزئیات نمایش را باز می‌کند؛ ویرایش و حذف دکمه جدا دارند.
+    WorkshopCard(onClick = onOpen) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

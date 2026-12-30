@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -41,6 +42,22 @@ data class InvoiceEntity(
     val isSample: Boolean = false,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    /** درصد اضافه بر حسب واحد یک‌صدم درصد؛ ۷٫۵ درصد یعنی 750. */
+    @ColumnInfo(defaultValue = "0") val surchargeBasisPoints: Int = 0,
+    /** مبلغ درصد اضافه به تومان صحیح؛ از جمع ردیف‌ها حساب و ذخیره می‌شود. */
+    @ColumnInfo(defaultValue = "0") val surchargeAmount: Long = 0,
+    /** وضعیت ارسال: not_sent یا sent. */
+    @ColumnInfo(defaultValue = "'not_sent'") val deliveryStatus: String = "not_sent",
+    /** مسیر عکس رسید در حافظه داخلی برنامه؛ null یعنی عکس ندارد. */
+    val receiptPhotoPath: String? = null,
+    /** زمان تأیید صدور فاکتور؛ برای پیش‌فاکتور null است. */
+    val issuedConfirmedAt: Long? = null,
+    /** آخرین پرداخت سند برای نمایش سریع؛ دفتر کامل در invoice_payments است. */
+    val lastPaymentType: String? = null,
+    val lastPaymentAmount: Long? = null,
+    val lastPaymentAt: Long? = null,
+    val lastPaymentCheckNumber: String? = null,
+    val lastPaymentCheckDueAt: Long? = null,
 )
 
 /**

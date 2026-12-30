@@ -43,4 +43,6 @@ data class CuttingTemplateEntity(
     val tags: String? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    /** مسیر عکس قالب در حافظه داخلی برنامه؛ null یعنی عکس ندارد. */
+    val photoPath: String? = null,
 )

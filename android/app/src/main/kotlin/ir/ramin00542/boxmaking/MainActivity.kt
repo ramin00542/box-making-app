@@ -62,6 +62,8 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.InvoiceDetai
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceEditRoute
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceEditViewModel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceListRoute
+import ir.ramin00542.boxmaking.feature.templates.presentation.detail.TemplateDetailRoute
+import ir.ramin00542.boxmaking.feature.templates.presentation.detail.TemplateDetailViewModel
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditViewModel
 import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsRoute
@@ -75,6 +77,8 @@ private object Routes {
     const val MAIN = "main"
     const val TEMPLATES = "templates"
     const val TEMPLATE_NEW = "templates/new"
+    const val TEMPLATE_DETAIL =
+        "templates/{${TemplateDetailViewModel.ARG_TEMPLATE_ID}}"
     const val TEMPLATE_EDIT = "templates/{${TemplateEditViewModel.ARG_TEMPLATE_ID}}/edit"
 
     const val CUSTOMERS = "customers"
@@ -92,6 +96,7 @@ private object Routes {
     const val INVOICE_EDIT =
         "invoices/{${InvoiceEditViewModel.ARG_INVOICE_ID}}/edit"
 
+    fun templateDetail(id: Long): String = "templates/$id"
     fun templateEdit(id: Long): String = "templates/$id/edit"
     fun customerDetail(id: Long): String = "customers/$id"
     fun customerEdit(id: Long): String = "customers/$id/edit"
@@ -231,6 +236,9 @@ private fun BoxMakingApp() {
                         when (tab) {
                             0 -> TemplateListRoute(
                                 onAddTemplate = { navigateSingle(Routes.TEMPLATE_NEW) },
+                                onOpenTemplate = { id ->
+                                    navigateSingle(Routes.templateDetail(id))
+                                },
                                 onEditTemplate = { id ->
                                     navigateSingle(Routes.templateEdit(id))
                                 },
@@ -254,6 +262,21 @@ private fun BoxMakingApp() {
             }
             page(Routes.TEMPLATE_NEW) {
                 TemplateEditRoute(onBack = { navController.popBackStack() })
+            }
+            page(
+                route = Routes.TEMPLATE_DETAIL,
+                arguments = listOf(
+                    navArgument(TemplateDetailViewModel.ARG_TEMPLATE_ID) {
+                        type = NavType.LongType
+                    },
+                ),
+            ) {
+                TemplateDetailRoute(
+                    onBack = { navController.popBackStack() },
+                    onEditTemplate = { id ->
+                        navigateSingle(Routes.templateEdit(id))
+                    },
+                )
             }
             page(
                 route = Routes.TEMPLATE_EDIT,
@@ -283,7 +306,7 @@ private fun BoxMakingApp() {
                         navigateSingle(Routes.customerEdit(id))
                     },
                     onOpenTemplate = { id ->
-                        navigateSingle(Routes.templateEdit(id))
+                        navigateSingle(Routes.templateDetail(id))
                     },
                     onOpenInvoice = { id ->
                         navigateSingle(Routes.invoiceDetail(id))

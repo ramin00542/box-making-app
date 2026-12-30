@@ -1,5 +1,10 @@
 package ir.ramin00542.boxmaking.feature.invoices.domain.model
 
+import ir.ramin00542.boxmaking.core.common.initialInvoiceCounter
+import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import java.math.BigInteger
+
 /** نوع سند؛ همان مقادیر نسخه وب. */
 enum class InvoiceType(val value: String, val label: String) {
     INVOICE("invoice", "فاکتور"),
@@ -30,6 +35,31 @@ enum class InvoiceStatus(val value: String, val label: String) {
     }
 }
 
+/** نوع پرداخت ثبت‌شده در دفتر پرداخت سند. */
+enum class PaymentType(val value: String, val label: String) {
+    CASH("cash", "نقدی"),
+    TRANSFER("transfer", "کارت‌به‌کارت یا حواله"),
+    CHECK("check", "چک"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): PaymentType? =
+            entries.firstOrNull { it.value == value }
+    }
+}
+
+/** وضعیت ارسال سفارش سند. */
+enum class DeliveryStatus(val value: String, val label: String) {
+    NOT_SENT("not_sent", "ارسال نشده"),
+    SENT("sent", "ارسال شده"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): DeliveryStatus =
+            entries.firstOrNull { it.value == value } ?: NOT_SENT
+    }
+}
+
 /** ردیف کالا یا خدمت فاکتور با اتصال اختیاری به قالب برش. */
 data class InvoiceItem(
     val id: Long = 0,
@@ -48,8 +78,27 @@ data class InvoiceItem(
 }
 
 /**
+ * یک پرداخت ثبت‌شده برای سند؛ دفتر پرداخت کامل. برای چک شماره و سررسید
+ * هم نگه داشته می‌شود. مبلغ تومان صحیح و تاریخ‌ها میلی‌ثانیه epoch هستند.
+ */
+data class InvoicePayment(
+    val id: Long = 0,
+    val invoiceId: Long = 0,
+    val amount: Long,
+    val type: PaymentType = PaymentType.CASH,
+    val checkNumber: String? = null,
+    val checkDueAt: Long? = null,
+    val paidAt: Long = 0,
+    val createdAt: Long = 0,
+)
+
+/**
  * مدل دامنه فاکتور و پیش‌فاکتور؛ همان فیلدها و رفتار نسخه وب.
  * مبلغ‌ها تومان صحیح و تاریخ‌ها میلی‌ثانیه epoch هستند.
+ *
+ * درصد اضافه با [surchargeBasisPoints] نگه داشته می‌شود: واحد یک‌صدم درصد
+ * است تا درصد اعشاری دقیق بماند؛ ۷٫۵ درصد یعنی 750. مبلغش
+ * [surchargeAmount] از جمع ردیف‌ها حساب می‌شود.
  */
 data class Invoice(
     val id: Long = 0,
@@ -68,10 +117,36 @@ data class Invoice(
     val notes: String? = null,
     val isSample: Boolean = false,
     val items: List<InvoiceItem> = emptyList(),
+    /** درصد اضافه بر حسب یک‌صدم درصد؛ ۷٫۵ درصد یعنی 750. */
+    val surchargeBasisPoints: Int = 0,
+    /** مبلغ درصد اضافه به تومان صحیح. */
+    val surchargeAmount: Long = 0,
+    val deliveryStatus: DeliveryStatus = DeliveryStatus.NOT_SENT,
+    /** مسیر عکس رسید؛ null یعنی عکس ندارد. */
+    val receiptPhotoPath: String? = null,
+    /** زمان تأیید صدور؛ برای پیش‌فاکتور و پیش‌نویس null است. */
+    val issuedConfirmedAt: Long? = null,
+    /** دفتر پرداخت سند؛ در فهرست خالی است و در جزئیات پر می‌شود. */
+    val payments: List<InvoicePayment> = emptyList(),
+    /** آخرین پرداخت برای نمایش سریع، حتی وقتی دفتر پرداخت خوانده نشده. */
+    val lastPaymentType: PaymentType? = null,
+    val lastPaymentAmount: Long? = null,
+    val lastPaymentAt: Long? = null,
+    val lastPaymentCheckNumber: String? = null,
+    val lastPaymentCheckDueAt: Long? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
     val remaining: Long get() = maxOf(0L, total - paidAmount)
+
+    /** درصد اضافه به صورت عدد درصدی، مثل 7.5 برای نمایش در فرم. */
+    val surchargePercent: Double get() = surchargeBasisPoints / 100.0
+
+    /** آخرین پرداخت از دفتر پرداخت؛ اگر دفتر خوانده نشده باشد null است. */
+    val lastPayment: InvoicePayment?
+        get() = payments.maxWithOrNull(
+            compareBy<InvoicePayment> { it.paidAt }.thenBy { it.id },
+        )
 
     /** نام نمایشی مشتری: ثبت‌شده، وگرنه متن آزاد. */
     val displayCustomer: String
@@ -115,25 +190,71 @@ data class InvoiceTemplateOption(
         }
 }
 
+/** بیشترین درصد اضافه مجاز: ۱۰۰۰ درصد. */
+const val MAX_SURCHARGE_BASIS_POINTS: Int = 100_000
+
 data class InvoiceTotals(
     val subtotal: Long,
+    val surchargeAmount: Long,
     val total: Long,
     val remaining: Long,
+    /** مبلغ‌ها از سقف Long گذشته‌اند و اعتبارسنجی باید خطا بدهد. */
+    val overflow: Boolean = false,
 )
 
-/** همه جمع‌ها فقط اینجا و از ردیف‌ها حساب می‌شوند؛ مثل نسخه وب. */
+/**
+ * همه جمع‌ها فقط اینجا و از ردیف‌ها حساب می‌شوند؛ مثل نسخه وب.
+ *
+ * ترتیب محاسبه: جمع ردیف‌ها، بعد درصد اضافه روی جمع ردیف‌ها، بعد
+ * کم‌کردن تخفیف. مبلغ درصد اضافه به تومان صحیح گرد می‌شود (نیم به بالا).
+ * محاسبه با BigInteger انجام می‌شود تا سرریز نکند؛ مبلغ بزرگ‌تر از سقف
+ * Long روی سقف می‌ایستد و [InvoiceTotals.overflow] روشن می‌شود تا
+ * اعتبارسنجی خطای روشن بدهد. درصد منفی یا بزرگ‌تر از سقف در محاسبه
+ * بریده می‌شود و خطایش را اعتبارسنجی می‌دهد.
+ */
 fun computeTotals(
     items: List<InvoiceItem>,
     discount: Long,
     paidAmount: Long,
+    surchargeBasisPoints: Int = 0,
 ): InvoiceTotals {
-    val subtotal = items.sumOf { it.lineTotal }
-    val total = maxOf(0L, subtotal - discount)
+    val max = BigInteger.valueOf(Long.MAX_VALUE)
+    var subtotal = BigInteger.ZERO
+    for (item in items) {
+        subtotal += BigInteger.valueOf(item.quantity.toLong()) *
+            BigInteger.valueOf(item.unitPrice)
+    }
+    val basisPoints = surchargeBasisPoints.coerceIn(0, MAX_SURCHARGE_BASIS_POINTS)
+    val surchargeBase = if (subtotal.signum() < 0) BigInteger.ZERO else subtotal
+    // گرد کردن نیم به بالا به تومان صحیح: (جمع × درصد + نیم مخرج) ÷ مخرج.
+    val surcharge = (surchargeBase * BigInteger.valueOf(basisPoints.toLong()) +
+        BigInteger.valueOf(5_000)) / BigInteger.valueOf(10_000)
+    val total = subtotal + surcharge - BigInteger.valueOf(discount)
+    val remaining = total - BigInteger.valueOf(paidAmount)
+    val overflow = subtotal > max || surcharge > max || total > max
     return InvoiceTotals(
-        subtotal = subtotal,
-        total = total,
-        remaining = maxOf(0L, total - paidAmount),
+        subtotal = subtotal.coerceIn(BigInteger.valueOf(Long.MIN_VALUE), max).toLong(),
+        surchargeAmount = surcharge.coerceAtMost(max).toLong(),
+        total = total.coerceIn(BigInteger.ZERO, max).toLong(),
+        remaining = remaining.coerceIn(BigInteger.ZERO, max).toLong(),
+        overflow = overflow,
     )
+}
+
+/**
+ * درصد اضافه از متن فرم (مثل «۷٫۵» یا "7.5") به یک‌صدم درصد؛ متن خالی یا
+ * نامعتبر null است. درصد منفی یا خیلی بزرگ همان‌طور برگردانده می‌شود تا
+ * اعتبارسنجی پیام روشن بدهد.
+ */
+fun parseSurchargePercentText(raw: String): Int? {
+    val normalized = normalizeNumberText(raw)
+    if (normalized.isEmpty()) return null
+    val percent = normalized.toDoubleOrNull() ?: return null
+    if (!percent.isFinite()) return null
+    return Math.round(percent * 100.0).coerceIn(
+        Int.MIN_VALUE.toLong(),
+        Int.MAX_VALUE.toLong(),
+    ).toInt()
 }
 
 /** وضعیت نهایی از انتخاب کاربر و مبلغ‌ها؛ پیش‌نویس و لغوشده دست‌نخورده می‌مانند. */
@@ -146,17 +267,13 @@ fun deriveStatus(choice: InvoiceStatus, total: Long, paidAmount: Long): InvoiceS
         else -> InvoiceStatus.ISSUED
     }
 
-/** شماره پیشنهادی بعدی: بزرگ‌ترین شماره عددی موجود + یک، از ۱۰۰۱ شروع می‌شود. */
-fun nextInvoiceNumber(existingNumbers: List<String>): String {
-    var max = 1000L
-    val trailing = Regex("(\\d+)\\s*$")
-    for (number in existingNumbers) {
-        val match = trailing.find(number) ?: continue
-        val value = match.groupValues[1].toLongOrNull() ?: continue
-        if (value > max) max = value
-    }
-    return (max + 1).toString()
-}
+/**
+ * شماره پیشنهادی بعدی از شماره‌های موجود؛ فقط برای ساخت شمارنده آغازین.
+ * شماره واقعی بعدی از شمارنده ماندگار می‌آید تا شماره سند حذف‌شده دوباره
+ * استفاده نشود.
+ */
+fun nextInvoiceNumber(existingNumbers: List<String>): String =
+    nextInvoiceNumberFromCounter(initialInvoiceCounter(existingNumbers))
 
 /**
  * اعتبارسنجی فاکتور؛ همان قواعد نسخه وب با پیام فارسی کنار هر فیلد.
@@ -179,6 +296,13 @@ object InvoiceValidator {
         if (invoice.paidAmount < 0) {
             errors["paidAmount"] = "پرداخت‌شده نمی‌تواند منفی باشد."
         }
+        when {
+            invoice.surchargeBasisPoints < 0 ->
+                errors["surcharge"] = "درصد اضافه نمی‌تواند منفی باشد."
+            invoice.surchargeBasisPoints > MAX_SURCHARGE_BASIS_POINTS ->
+                errors["surcharge"] =
+                    "درصد اضافه بیش از حد بزرگ است (حداکثر ۱۰۰۰ درصد)."
+        }
 
         invoice.items.forEachIndexed { index, item ->
             when {
@@ -196,11 +320,31 @@ object InvoiceValidator {
             errors["items"] = "دست‌کم یک ردیف کالا یا خدمت لازم است."
         }
 
-        val totals = computeTotals(invoice.items, invoice.discount, invoice.paidAmount)
-        if ("discount" !in errors && invoice.discount > totals.subtotal) {
-            errors["discount"] = "تخفیف نمی‌تواند از جمع ردیف‌ها بیشتر باشد."
+        val totals = computeTotals(
+            invoice.items,
+            invoice.discount,
+            invoice.paidAmount,
+            invoice.surchargeBasisPoints,
+        )
+        if (totals.overflow) {
+            errors["form"] =
+                "مبلغ‌ها بیش از حد بزرگ‌اند و جمع فاکتور قابل محاسبه نیست."
         }
-        if ("paidAmount" !in errors && invoice.paidAmount > totals.total) {
+        // تخفیف بعد از درصد اضافه کم می‌شود، پس سقفش جمع ردیف‌ها و درصد
+        // اضافه با هم است.
+        // مقایسه بدون جمع‌کردن تا سقف تخفیف خودش سرریز نکند.
+        if (!totals.overflow && "discount" !in errors &&
+            invoice.discount - totals.surchargeAmount > totals.subtotal
+        ) {
+            errors["discount"] = if (invoice.surchargeBasisPoints > 0) {
+                "تخفیف نمی‌تواند از جمع ردیف‌ها و درصد اضافه بیشتر باشد."
+            } else {
+                "تخفیف نمی‌تواند از جمع ردیف‌ها بیشتر باشد."
+            }
+        }
+        if (!totals.overflow && "paidAmount" !in errors &&
+            invoice.paidAmount > totals.total
+        ) {
             errors["paidAmount"] = "پرداخت‌شده نمی‌تواند از جمع کل بیشتر باشد."
         }
         return errors
@@ -213,4 +357,26 @@ object InvoiceValidator {
         amount > remaining -> "مبلغ پرداخت از مانده فاکتور بیشتر است."
         else -> null
     }
+
+    /** بررسی جزئیات نوع پرداخت؛ چک بدون شماره یا سررسید خطا می‌دهد. */
+    fun validatePaymentDetails(
+        type: PaymentType,
+        checkNumber: String?,
+        checkDueAt: Long?,
+    ): String? = when {
+        type != PaymentType.CHECK -> null
+        checkNumber.isNullOrBlank() -> "شماره چک را وارد کن."
+        checkDueAt == null -> "سررسید چک را وارد کن."
+        else -> null
+    }
+
+    /** بررسی کامل پرداخت تازه: مبلغ، مانده و جزئیات چک؛ خطا یا null. */
+    fun validatePayment(
+        amount: Long?,
+        remaining: Long,
+        type: PaymentType,
+        checkNumber: String?,
+        checkDueAt: Long?,
+    ): String? = validatePayment(amount, remaining)
+        ?: validatePaymentDetails(type, checkNumber, checkDueAt)
 }

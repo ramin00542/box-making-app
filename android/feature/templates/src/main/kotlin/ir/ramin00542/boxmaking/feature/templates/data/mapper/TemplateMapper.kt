@@ -33,6 +33,7 @@ fun CuttingTemplateEntity.toDomain(): CuttingTemplate = CuttingTemplate(
     lastUsedAt = lastUsedAt,
     notes = notes,
     tags = tags,
+    photoPath = photoPath,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -65,6 +66,7 @@ fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
     tags = tags,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    photoPath = photoPath,
 )
 
 /** قالب با برچسب مشتری ثبت‌شده برای کارت فهرست. */

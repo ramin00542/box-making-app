@@ -40,6 +40,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.common.BladeType
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
@@ -69,6 +70,8 @@ fun TemplateEditRoute(
         onUpdate = viewModel::update,
         onSave = viewModel::save,
         onBack = onBack,
+        onPhotoPathChange = viewModel::onPhotoPathChange,
+        onDiscardForm = viewModel::onDiscardForm,
     )
 }
 
@@ -79,6 +82,8 @@ fun TemplateEditScreen(
     onUpdate: ((TemplateEditUiState) -> TemplateEditUiState) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    onPhotoPathChange: (String?) -> Unit = {},
+    onDiscardForm: () -> Unit = {},
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
@@ -99,6 +104,7 @@ fun TemplateEditScreen(
             confirmText = "خارج شو",
             onConfirm = {
                 showDiscardConfirm = false
+                onDiscardForm()
                 onBack()
             },
             onDismiss = { showDiscardConfirm = false },
@@ -415,6 +421,20 @@ fun TemplateEditScreen(
                     error = uiState.fieldErrors["usageCount"],
                     keyboardType = KeyboardType.Number,
                     onValueChange = { value -> onUpdate { it.copy(usageCount = value) } },
+                )
+            }
+
+            FormSection(title = "عکس یا نقشه قالب") {
+                WorkshopPhotoField(
+                    label = "عکس یا نقشه قالب",
+                    photoPath = uiState.photoPath,
+                    directoryName = "template-photos",
+                    helper = "عکس قالب یا نقشه‌اش از گالری یا فایل انتخاب " +
+                        "می‌شود و داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    // فایل قبلی بعد از ذخیره موفق پاک می‌شود تا انصراف از
+                    // فرم عکس ذخیره‌شده قالب را از بین نبرد.
+                    deleteFileOnRemove = false,
+                    onPhotoPathChange = onPhotoPathChange,
                 )
             }
 

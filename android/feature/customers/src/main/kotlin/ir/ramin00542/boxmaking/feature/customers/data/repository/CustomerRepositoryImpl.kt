@@ -14,6 +14,7 @@ import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoices
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
+import ir.ramin00542.boxmaking.feature.customers.domain.model.customerOpenRemaining
 import ir.ramin00542.boxmaking.feature.customers.domain.repository.CustomerRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -55,9 +56,8 @@ class CustomerRepositoryImpl @Inject constructor(
             val invoices = rows.map { it.toSummary() }
             CustomerInvoices(
                 invoices = invoices,
-                totalRemaining = invoices
-                    .filter { it.statusValue == "issued" || it.statusValue == "partial" }
-                    .sumOf { it.remaining },
+                // پیش‌فاکتور بدهی مشتری نیست و در مانده حساب نمی‌شود.
+                totalRemaining = customerOpenRemaining(invoices),
             )
         }
 

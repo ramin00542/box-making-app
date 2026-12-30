@@ -15,6 +15,9 @@ interface CuttingTemplateRepository {
 
     suspend fun getTemplate(id: Long): CuttingTemplate?
 
+    /** مشاهده زنده یک قالب برای صفحه جزئیات؛ null یعنی قالب نیست یا حذف شده. */
+    fun observeTemplate(id: Long): Flow<CuttingTemplate?>
+
     suspend fun findByCode(code: String): CuttingTemplate?
 
     /** ذخیره قالب تازه یا ویرایش‌شده و برگرداندن نسخه ذخیره‌شده با شناسه. */
@@ -22,6 +25,9 @@ interface CuttingTemplateRepository {
     suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate?
 
     suspend fun deleteTemplate(template: CuttingTemplate)
+
+    /** مسیر عکس قالب را عوض می‌کند؛ null یعنی حذف عکس. false یعنی قالب نیست. */
+    suspend fun setTemplatePhotoPath(id: Long, photoPath: String?): Boolean
 
     /** مشتری‌های ثبت‌شده برای انتخاب در فرم قالب. */
     fun observeCustomerOptions(): Flow<List<CustomerOption>>

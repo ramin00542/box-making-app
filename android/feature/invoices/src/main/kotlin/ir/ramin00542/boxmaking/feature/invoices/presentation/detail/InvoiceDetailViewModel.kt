@@ -1,19 +1,27 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.detail
 
+import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentResult
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RevertInvoiceToProformaUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetDeliveryStatusUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetInvoiceStatusUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetReceiptPhotoPathUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,8 +35,15 @@ data class InvoiceDetailUiState(
     val isLoading: Boolean = true,
     val invoice: Invoice? = null,
     val paymentText: String = "",
+    val paymentType: PaymentType = PaymentType.CASH,
+    val checkNumber: String = "",
+    val checkDueAtMillis: Long? = null,
     val paymentError: String? = null,
+    val checkNumberError: String? = null,
+    val checkDueError: String? = null,
     val paymentDone: Boolean = false,
+    /** خطای کارهای سند (صدور، برگرداندن، ارسال، عکس) برای نمایش در صفحه. */
+    val actionError: String? = null,
     val isDeleted: Boolean = false,
     val isBusy: Boolean = false,
 )
@@ -40,8 +55,13 @@ class InvoiceDetailViewModel @Inject constructor(
     private val recordPayment: RecordPaymentUseCase,
     private val markPaid: MarkInvoicePaidUseCase,
     private val setStatus: SetInvoiceStatusUseCase,
+    private val issueInvoice: IssueInvoiceUseCase,
+    private val revertToProforma: RevertInvoiceToProformaUseCase,
+    private val setDeliveryStatus: SetDeliveryStatusUseCase,
+    private val setReceiptPhotoPath: SetReceiptPhotoPathUseCase,
     private val deleteInvoice: DeleteInvoiceUseCase,
     private val settingsRepository: SettingsRepository,
+    private val application: Application,
 ) : ViewModel() {
 
     val invoiceId: Long = savedStateHandle.get<Long>(ARG_INVOICE_ID) ?: 0L
@@ -60,12 +80,79 @@ class InvoiceDetailViewModel @Inject constructor(
     )
 
     fun onPaymentTextChange(text: String) {
-        local.update { it.copy(paymentText = text, paymentError = null, paymentDone = false) }
+        local.update {
+            it.copy(paymentText = text, paymentError = null, paymentDone = false)
+        }
     }
+
+    fun onPaymentTypeChange(type: PaymentType) {
+        local.update {
+            it.copy(
+                paymentType = type,
+                paymentError = null,
+                checkNumberError = null,
+                checkDueError = null,
+                paymentDone = false,
+            )
+        }
+    }
+
+    fun onCheckNumberChange(text: String) {
+        local.update {
+            it.copy(checkNumber = text, checkNumberError = null, paymentDone = false)
+        }
+    }
+
+    fun onCheckDueAtChange(millis: Long?) {
+        local.update {
+            it.copy(
+                checkDueAtMillis = millis,
+                checkDueError = null,
+                paymentDone = false,
+            )
+        }
+    }
+
+    /**
+     * بررسی فیلدهای چک قبل از صدا زدن UseCase تا خطا کنار همان فیلد دیده
+     * شود؛ اعتبارسنجی دامنه هم در UseCase دوباره انجام می‌شود.
+     */
+    private fun validateCheckFields(): Boolean {
+        val state = local.value
+        if (state.paymentType != PaymentType.CHECK) return true
+        val checkNumberError = if (state.checkNumber.isBlank()) {
+            "شماره چک را وارد کن."
+        } else {
+            null
+        }
+        val checkDueError = if (state.checkDueAtMillis == null) {
+            "سررسید چک را از تقویم شمسی انتخاب کن."
+        } else {
+            null
+        }
+        if (checkNumberError == null && checkDueError == null) return true
+        local.update {
+            it.copy(
+                checkNumberError = checkNumberError,
+                checkDueError = checkDueError,
+                paymentDone = false,
+            )
+        }
+        return false
+    }
+
+    private fun paymentCheckNumber(): String? =
+        local.value.checkNumber.trim().ifBlank { null }
+            .takeIf { local.value.paymentType == PaymentType.CHECK }
+
+    private fun paymentCheckDueAt(): Long? =
+        local.value.checkDueAtMillis
+            .takeIf { local.value.paymentType == PaymentType.CHECK }
 
     fun onRecordPayment() {
         if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
+        if (!validateCheckFields()) return
         val amount = try {
             parseMoneyInput(
                 local.value.paymentText,
@@ -74,12 +161,28 @@ class InvoiceDetailViewModel @Inject constructor(
         } catch (e: NumberFormatException) {
             null
         }
-        local.update { it.copy(isBusy = true) }
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
-                when (val result = recordPayment(invoice, amount)) {
+                when (
+                    val result = recordPayment(
+                        invoice = invoice,
+                        amount = amount,
+                        type = local.value.paymentType,
+                        checkNumber = paymentCheckNumber(),
+                        checkDueAt = paymentCheckDueAt(),
+                    )
+                ) {
                     is RecordPaymentResult.Success -> local.update {
-                        it.copy(paymentText = "", paymentError = null, paymentDone = true)
+                        it.copy(
+                            paymentText = "",
+                            checkNumber = "",
+                            checkDueAtMillis = null,
+                            paymentError = null,
+                            checkNumberError = null,
+                            checkDueError = null,
+                            paymentDone = true,
+                        )
                     }
                     is RecordPaymentResult.Invalid -> local.update {
                         it.copy(paymentError = result.message, paymentDone = false)
@@ -93,10 +196,33 @@ class InvoiceDetailViewModel @Inject constructor(
 
     fun onMarkPaid() {
         if (local.value.isBusy) return
-        local.update { it.copy(isBusy = true, paymentDone = true) }
+        if (!validateCheckFields()) return
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
-                markPaid(invoiceId)
+                when (
+                    val result = markPaid(
+                        id = invoiceId,
+                        type = local.value.paymentType,
+                        checkNumber = paymentCheckNumber(),
+                        checkDueAt = paymentCheckDueAt(),
+                    )
+                ) {
+                    is RecordPaymentResult.Success -> local.update {
+                        it.copy(
+                            paymentText = "",
+                            checkNumber = "",
+                            checkDueAtMillis = null,
+                            paymentError = null,
+                            checkNumberError = null,
+                            checkDueError = null,
+                            paymentDone = true,
+                        )
+                    }
+                    is RecordPaymentResult.Invalid -> local.update {
+                        it.copy(paymentError = result.message, paymentDone = false)
+                    }
+                }
             } finally {
                 local.update { it.copy(isBusy = false) }
             }
@@ -104,11 +230,63 @@ class InvoiceDetailViewModel @Inject constructor(
     }
 
     fun onSetStatus(choice: InvoiceStatus) {
+        runAction("تغییر وضعیت سند انجام نشد.") { setStatus(invoiceId, choice) }
+    }
+
+    /** صدور پیش‌فاکتور یا پیش‌نویس و تبدیلش به فاکتور صادرشده. */
+    fun onIssueInvoice() {
+        runAction("صدور فاکتور انجام نشد.") { issueInvoice(invoiceId) }
+    }
+
+    /** برگرداندن فاکتور صادرشده به پیش‌فاکتور پیش‌نویس. */
+    fun onRevertToProforma() {
+        runAction("برگرداندن به پیش‌فاکتور انجام نشد.") {
+            revertToProforma(invoiceId)
+        }
+    }
+
+    fun onSetDeliveryStatus(status: DeliveryStatus) {
+        runAction("تغییر وضعیت ارسال انجام نشد.") {
+            setDeliveryStatus(invoiceId, status)
+        }
+    }
+
+    /**
+     * ذخیره مسیر عکس رسید؛ فایل قبلی فقط بعد از ذخیره موفق پاک می‌شود و
+     * اگر ذخیره نشد، فایل تازه کپی‌شده بی‌مصرف نمی‌ماند.
+     */
+    fun onReceiptPhotoPathChange(path: String?) {
         if (local.value.isBusy) return
-        local.update { it.copy(isBusy = true) }
+        val previousPath = uiState.value.invoice?.receiptPhotoPath
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
-                setStatus(invoiceId, choice)
+                if (setReceiptPhotoPath(invoiceId, path)) {
+                    if (previousPath != null && previousPath != path) {
+                        deleteWorkshopPhotoFile(application, previousPath)
+                    }
+                } else {
+                    if (path != null && path != previousPath) {
+                        deleteWorkshopPhotoFile(application, path)
+                    }
+                    local.update {
+                        it.copy(actionError = "ذخیره عکس رسید انجام نشد.")
+                    }
+                }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
+    private fun runAction(errorMessage: String, action: suspend () -> Boolean) {
+        if (local.value.isBusy) return
+        local.update { it.copy(isBusy = true, actionError = null) }
+        viewModelScope.launch {
+            try {
+                if (!action()) {
+                    local.update { it.copy(actionError = errorMessage) }
+                }
             } finally {
                 local.update { it.copy(isBusy = false) }
             }
@@ -122,6 +300,8 @@ class InvoiceDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 deleteInvoice(invoice)
+                // عکس رسید سند حذف‌شده هم از فضای خصوصی پاک می‌شود.
+                deleteWorkshopPhotoFile(application, invoice.receiptPhotoPath)
                 local.update { it.copy(isDeleted = true) }
             } finally {
                 local.update { it.copy(isBusy = false) }

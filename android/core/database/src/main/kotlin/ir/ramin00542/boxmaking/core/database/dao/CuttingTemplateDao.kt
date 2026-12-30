@@ -70,6 +70,11 @@ interface CuttingTemplateDao {
     @Query("SELECT * FROM cutting_templates WHERE id = :id")
     suspend fun getById(id: Long): CuttingTemplateEntity?
 
+    /** یک قالب با مشتری وصل‌شده برای صفحه جزئیات؛ با هر تغییر زنده به‌روز می‌شود. */
+    @Transaction
+    @Query("SELECT * FROM cutting_templates WHERE id = :id")
+    fun observeById(id: Long): Flow<TemplateWithCustomer?>
+
     @Query("SELECT * FROM cutting_templates WHERE code = :code COLLATE NOCASE LIMIT 1")
     suspend fun getByCode(code: String): CuttingTemplateEntity?
 
@@ -79,6 +84,13 @@ interface CuttingTemplateDao {
      */
     @Query("UPDATE cutting_templates SET customerId = NULL WHERE customerId = :customerId")
     suspend fun detachCustomer(customerId: Long)
+
+    /** فقط مسیر عکس قالب را عوض می‌کند؛ null یعنی حذف عکس. */
+    @Query(
+        "UPDATE cutting_templates SET photoPath = :photoPath, updatedAt = :updatedAt " +
+            "WHERE id = :id",
+    )
+    suspend fun setPhotoPath(id: Long, photoPath: String?, updatedAt: Long): Int
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CuttingTemplateEntity): Long

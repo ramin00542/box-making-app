@@ -15,10 +15,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۳.
+ * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۴.
  *
  * اسکیمای نسخه ۱ از موجودیت کامیت 23d4c83 و نسخه ۲ از موجودیت‌های کامیت
- * 50be7f3 بازسازی شده‌اند و نسخه ۳ همان اسکیمای فعلی برنامه است. داده‌ها
+ * 50be7f3 بازسازی شده‌اند، نسخه ۳ اسکیمای تحویل‌شده قبلی است و نسخه ۴
+ * درصد اضافه و دفتر پرداخت و شمارنده شماره سند را اضافه می‌کند. داده‌ها
  * واقعی‌نما هستند: متن فارسی، ابعاد اعشاری، مقدارهای null و مانده فاکتور.
  * حذف مخرب ممنوع است؛ این تست‌ها ثابت می‌کنند داده کاربر در هر مسیر
  * مهاجرت می‌ماند و جدول‌ها و ایندکس‌ها و کلیدهای خارجی درست ساخته می‌شوند.
@@ -167,6 +168,171 @@ class DatabaseMigrationTest {
         }
         assertTrue(indexExists(db, "index_cutting_templates_code"))
         assertTrue(indexExists(db, "index_invoices_number"))
+    }
+
+    @Test
+    fun migrate3To4_preservesDataDefaultsAndSeedsCounter() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            insertTemplateV1(this)
+            execSQL("UPDATE cutting_templates SET bladeType = '2pt', customerId = 1 WHERE id = 1")
+            execSQL(
+                "INSERT INTO customers (id, name, brand, mobile, phone, address, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (1, 'مشتری نمونه', 'برند نمونه', '09120000000', NULL, 'تهران، بازار', NULL, 0, 1000, 2000)",
+            )
+            // فاکتور مانده‌دار، پیش‌فاکتور و فاکتور با شماره پیشونددار؛
+            // بزرگ‌ترین شماره عددی ۱۰۱۰ است و شمارنده باید از آن شروع شود.
+            execSQL(
+                "INSERT INTO invoices (id, number, type, status, issuedAt, dueAt, customerId, customerName, " +
+                    "discount, subtotal, total, paidAmount, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (1, '1001', 'invoice', 'partial', 3000, 4000, 1, 'مشتری نمونه', " +
+                    "0, 1500000, 1500000, 500000, NULL, 0, 3000, 3000)",
+            )
+            execSQL(
+                "INSERT INTO invoices (id, number, type, status, issuedAt, dueAt, customerId, customerName, " +
+                    "discount, subtotal, total, paidAmount, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (2, '1007', 'proforma', 'issued', 3000, NULL, 1, 'مشتری نمونه', " +
+                    "0, 800000, 800000, 0, NULL, 0, 3000, 3000)",
+            )
+            execSQL(
+                "INSERT INTO invoices (id, number, type, status, issuedAt, dueAt, customerId, customerName, " +
+                    "discount, subtotal, total, paidAmount, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (3, 'INV-1010', 'invoice', 'paid', 3000, NULL, NULL, NULL, " +
+                    "0, 200000, 200000, 200000, NULL, 0, 3000, 3000)",
+            )
+            execSQL(
+                "INSERT INTO invoice_items (id, invoiceId, templateId, description, quantity, unitPrice, lineTotal, sortOrder) " +
+                    "VALUES (1, 1, 1, 'جعبه پستی', 100, 15000, 1500000, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, MIGRATION_3_4)
+
+        // داده قبلی مانده و ستون‌های تازه پیش‌فرض امن گرفته‌اند.
+        db.query(
+            "SELECT bladeType, photoPath FROM cutting_templates WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("2pt", cursor.getString(0))
+            assertTrue(cursor.isNull(1))
+        }
+        db.query(
+            "SELECT surchargeBasisPoints, surchargeAmount, deliveryStatus, receiptPhotoPath, " +
+                "issuedConfirmedAt, lastPaymentType, lastPaymentAmount, lastPaymentAt, " +
+                "lastPaymentCheckNumber, lastPaymentCheckDueAt, total - paidAmount " +
+                "FROM invoices WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+            assertEquals(0L, cursor.getLong(1))
+            assertEquals("not_sent", cursor.getString(2))
+            assertTrue(cursor.isNull(3))
+            assertTrue(cursor.isNull(4))
+            assertTrue(cursor.isNull(5))
+            assertTrue(cursor.isNull(6))
+            assertTrue(cursor.isNull(7))
+            assertTrue(cursor.isNull(8))
+            assertTrue(cursor.isNull(9))
+            assertEquals(1_000_000L, cursor.getLong(10))
+        }
+        assertEquals(3, count(db, "invoices"))
+        assertEquals(1, count(db, "invoice_items"))
+
+        // مانده باز فقط فاکتور است؛ پیش‌فاکتور ۸۰۰ هزار تومانی شمرده نمی‌شود.
+        assertEquals(
+            1_000_000L,
+            singleLong(
+                db,
+                "SELECT IFNULL(SUM(total - paidAmount), 0) FROM invoices " +
+                    "WHERE type = 'invoice' AND status IN ('issued', 'partial')",
+            ),
+        )
+
+        // شمارنده از بزرگ‌ترین شماره عددی موجود پر شده تا شماره حذف‌شده
+        // دوباره استفاده نشود؛ جدول پرداخت خالی و ایندکسش ساخته شده است.
+        assertEquals(
+            1010L,
+            singleLong(
+                db,
+                "SELECT `value` FROM document_counters WHERE `key` = 'invoice_number'",
+            ),
+        )
+        assertEquals(0, count(db, "invoice_payments"))
+        assertTrue(indexExists(db, "index_invoice_payments_invoiceId"))
+
+        // دفتر پرداخت: ثبت چک و حذف CASCADE با حذف فاکتور.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO invoice_payments (invoiceId, amount, type, checkNumber, checkDueAt, paidAt, createdAt) " +
+                "VALUES (1, 500000, 'check', '12345', 9000, 5000, 5000)",
+        )
+        assertEquals(1, count(db, "invoice_payments"))
+        db.execSQL("DELETE FROM invoices WHERE id = 1")
+        assertEquals(0, count(db, "invoice_payments"))
+        assertEquals(0, count(db, "invoice_items"))
+        // حذف سند شمارنده را عقب نمی‌برد.
+        assertEquals(
+            1010L,
+            singleLong(
+                db,
+                "SELECT `value` FROM document_counters WHERE `key` = 'invoice_number'",
+            ),
+        )
+    }
+
+    @Test
+    fun migrate3To4_withoutInvoices_counterStartsAtBase() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            insertTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, MIGRATION_3_4)
+
+        assertEquals(1, count(db, "cutting_templates"))
+        assertEquals(
+            1000L,
+            singleLong(
+                db,
+                "SELECT `value` FROM document_counters WHERE `key` = 'invoice_number'",
+            ),
+        )
+    }
+
+    @Test
+    fun migrate1To4_preservesTemplates() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+        )
+
+        assertEquals(2, count(db, "cutting_templates"))
+        assertEquals(0, count(db, "invoices"))
+        assertEquals(0, count(db, "invoice_payments"))
+        assertEquals(
+            1000L,
+            singleLong(
+                db,
+                "SELECT `value` FROM document_counters WHERE `key` = 'invoice_number'",
+            ),
+        )
+        db.query("SELECT name, bladeType, photoPath FROM cutting_templates WHERE id = 1")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("قالب جعبه پستی", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+                assertTrue(cursor.isNull(2))
+            }
     }
 
     private fun insertTemplateV1(db: SupportSQLiteDatabase) {

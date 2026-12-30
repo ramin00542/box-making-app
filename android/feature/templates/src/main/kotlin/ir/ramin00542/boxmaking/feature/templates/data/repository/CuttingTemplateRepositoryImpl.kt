@@ -31,6 +31,9 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
     override suspend fun getTemplate(id: Long): CuttingTemplate? =
         dao.getById(id)?.toDomain()
 
+    override fun observeTemplate(id: Long): Flow<CuttingTemplate?> =
+        dao.observeById(id).map { row -> row?.toDomain() }
+
     override suspend fun findByCode(code: String): CuttingTemplate? =
         dao.getByCode(code)?.toDomain()
 
@@ -65,6 +68,13 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
     override suspend fun deleteTemplate(template: CuttingTemplate) {
         dao.delete(template.toEntity())
     }
+
+    override suspend fun setTemplatePhotoPath(id: Long, photoPath: String?): Boolean =
+        dao.setPhotoPath(
+            id = id,
+            photoPath = photoPath?.trim()?.ifBlank { null },
+            updatedAt = System.currentTimeMillis(),
+        ) > 0
 
     override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
         customerDao.observeOptions().map { customers ->

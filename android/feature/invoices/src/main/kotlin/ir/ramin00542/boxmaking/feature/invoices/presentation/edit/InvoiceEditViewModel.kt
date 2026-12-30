@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.invoices.presentation.edit
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.app.Application
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
@@ -10,12 +11,18 @@ import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.MAX_SURCHARGE_BASIS_POINTS
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.GetInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerOptionsUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceTemplateOptionsUseCase
@@ -65,6 +72,11 @@ data class InvoiceEditUiState(
     val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val rows: List<InvoiceItemRowState> = listOf(InvoiceItemRowState()),
     val discount: String = "",
+    /** درصد اضافه به متن فارسی/اعشاری، مثل «۷٫۵»؛ خالی یعنی صفر. */
+    val surchargePercentText: String = "",
+    val deliveryStatus: DeliveryStatus = DeliveryStatus.NOT_SENT,
+    /** مسیر فایل خصوصی عکس رسید؛ null یعنی عکس ندارد. */
+    val receiptPhotoPath: String? = null,
     val paidAmount: String = "",
     val notes: String = "",
     val fieldErrors: Map<String, String> = emptyMap(),
@@ -93,15 +105,47 @@ data class InvoiceEditUiState(
                 Long.MAX_VALUE
             }
         }
-    val total: Long
-        get() = maxOf(0L, subtotal - safeLong(discount).coerceAtLeast(0))
-    val remaining: Long
-        get() = maxOf(0L, total - safeLong(paidAmount).coerceAtLeast(0))
+    /** درصد اضافه خوانده‌شده؛ متن خالی صفر و متن نامعتبر null است. */
+    val surchargeBasisPoints: Int?
+        get() = if (surchargePercentText.isBlank()) {
+            0
+        } else {
+            parseSurchargePercentText(surchargePercentText)
+        }
+
+    // ترتیب محاسبه همان دامنه است: جمع ردیف‌ها، درصد اضافه روی آن، بعد
+    // تخفیف. ورودی‌های فرم با واحد نمایشی‌اند و درصد روی همان واحد هم
+    // همان مبلغ نمایشی را می‌دهد.
+    private val liveTotals
+        get() = computeTotals(
+            items = if (subtotal > 0) {
+                listOf(
+                    InvoiceItem(
+                        description = "",
+                        quantity = 1,
+                        unitPrice = subtotal,
+                    ),
+                )
+            } else {
+                emptyList()
+            },
+            discount = safeLong(discount).coerceAtLeast(0),
+            paidAmount = safeLong(paidAmount).coerceAtLeast(0),
+            surchargeBasisPoints = surchargeBasisPoints ?: 0,
+        )
+
+    /** مبلغ درصد اضافه با واحد نمایشی فرم، برای نمایش زنده کنار درصد. */
+    val surchargeAmount: Long get() = liveTotals.surchargeAmount
+    /** تخفیف با واحد نمایشی فرم، برای نمایش در ترتیب محاسبه. */
+    val discountAmount: Long get() = safeLong(discount).coerceAtLeast(0)
+    val total: Long get() = liveTotals.total
+    val remaining: Long get() = liveTotals.remaining
 }
 
 @HiltViewModel
 class InvoiceEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
+    private val application: Application,
     private val getInvoice: GetInvoiceUseCase,
     private val saveInvoice: SaveInvoiceUseCase,
     private val suggestNextNumber: SuggestNextInvoiceNumberUseCase,
@@ -114,6 +158,9 @@ class InvoiceEditViewModel @Inject constructor(
     private val presetCustomerId: Long =
         savedStateHandle.get<Long>(ARG_CUSTOMER_ID) ?: 0L
     private var existing: Invoice? = null
+
+    /** مسیر عکس‌هایی که در همین نشست فرم کپی شده‌اند؛ برای پاک‌سازی. */
+    private val sessionPhotoPaths = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(
         InvoiceEditUiState(
@@ -189,6 +236,13 @@ class InvoiceEditViewModel @Inject constructor(
                             paidAmount = invoice.paidAmount.takeIf { it != 0L }
                                 ?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             notes = invoice.notes.orEmpty(),
+                            // ویرایش نباید درصد اضافه، وضعیت ارسال و عکس
+                            // رسید سند موجود را پاک کند.
+                            surchargePercentText = surchargeBasisPointsToText(
+                                invoice.surchargeBasisPoints,
+                            ),
+                            deliveryStatus = invoice.deliveryStatus,
+                            receiptPhotoPath = invoice.receiptPhotoPath,
                         )
                     }
                 }
@@ -328,6 +382,17 @@ class InvoiceEditViewModel @Inject constructor(
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
 
+        val surchargeBasisPoints = state.surchargeBasisPoints
+        when {
+            surchargeBasisPoints == null -> errors["surcharge"] =
+                "درصد اضافه باید عدد باشد؛ مثل ۷٫۵"
+            surchargeBasisPoints < 0 -> errors["surcharge"] =
+                "درصد اضافه نمی‌تواند منفی باشد."
+            surchargeBasisPoints > MAX_SURCHARGE_BASIS_POINTS ->
+                errors["surcharge"] =
+                    "درصد اضافه بیش از حد بزرگ است (حداکثر ۱۰۰۰ درصد)."
+        }
+
         val invoice = Invoice(
             id = state.invoiceId,
             number = normalizeNumberText(state.number),
@@ -339,6 +404,10 @@ class InvoiceEditViewModel @Inject constructor(
             discount = money("discount", "تخفیف", state.discount),
             paidAmount = money("paidAmount", "پرداخت‌شده", state.paidAmount),
             notes = state.notes.ifBlank { null },
+            surchargeBasisPoints = surchargeBasisPoints ?: 0,
+            deliveryStatus = state.deliveryStatus,
+            receiptPhotoPath = state.receiptPhotoPath,
+            issuedConfirmedAt = existing?.issuedConfirmedAt,
             isSample = existing?.isSample ?: false,
             items = items,
             createdAt = existing?.createdAt ?: 0,
@@ -353,14 +422,45 @@ class InvoiceEditViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
             when (val result = saveInvoice(invoice, state.statusChoice)) {
-                is SaveInvoiceResult.Success ->
+                is SaveInvoiceResult.Success -> {
+                    // عکس قبلی فقط بعد از ذخیره موفق پاک می‌شود تا انصراف
+                    // از فرم عکس ذخیره‌شده را از بین نبرد.
+                    val previousPhotoPath = existing?.receiptPhotoPath
+                    if (previousPhotoPath != null &&
+                        previousPhotoPath != state.receiptPhotoPath
+                    ) {
+                        deleteWorkshopPhotoFile(application, previousPhotoPath)
+                    }
+                    // عکس‌های میانی جایگزینی در فرم هم بی‌مصرف نمی‌مانند.
+                    sessionPhotoPaths
+                        .filter { it != state.receiptPhotoPath }
+                        .forEach { deleteWorkshopPhotoFile(application, it) }
+                    sessionPhotoPaths.clear()
                     _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                }
                 is SaveInvoiceResult.Invalid ->
                     _uiState.update {
                         it.copy(isSaving = false, fieldErrors = result.fieldErrors)
                     }
             }
         }
+    }
+
+    /**
+     * انصراف از فرم: عکس تازه کپی‌شده‌ای که ذخیره نشده پاک می‌شود و عکس
+     * قبلی سند سر جایش می‌ماند.
+     */
+    fun onDiscardForm() {
+        sessionPhotoPaths
+            .filter { it != existing?.receiptPhotoPath }
+            .forEach { deleteWorkshopPhotoFile(application, it) }
+        sessionPhotoPaths.clear()
+    }
+
+    /** تغییر عکس رسید در فرم؛ مسیر تازه برای پاک‌سازی نشست نگه داشته می‌شود. */
+    fun onReceiptPhotoPathChange(path: String?) {
+        if (path != null) sessionPhotoPaths += path
+        update { it.copy(receiptPhotoPath = path) }
     }
 
     companion object {
@@ -384,4 +484,23 @@ fun moveInvoiceRow(
     val row = reordered.removeAt(fromIndex)
     reordered.add(toIndex, row)
     return reordered
+}
+
+/**
+ * درصد اضافه ذخیره‌شده (یک‌صدم درصد) به متن فارسی فرم؛ 750 یعنی «۷٫۵» و
+ * صفر یعنی متن خالی تا فیلد تمیز بماند.
+ */
+fun surchargeBasisPointsToText(basisPoints: Int): String {
+    if (basisPoints == 0) return ""
+    val sign = if (basisPoints < 0) "-" else ""
+    val absolute = kotlin.math.abs(basisPoints.toLong())
+    val whole = absolute / 100
+    val fraction = absolute % 100
+    val latin = if (fraction == 0) {
+        "$sign$whole"
+    } else {
+        val fractionText = fraction.toString().padStart(2, '0').trimEnd('0')
+        "$sign$whole.$fractionText"
+    }
+    return latin.toPersianDigits().replace('.', '٫')
 }

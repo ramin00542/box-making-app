@@ -7,8 +7,10 @@ import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.entity.CustomerEntity
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
+import ir.ramin00542.boxmaking.core.database.entity.DocumentCounterEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
+import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 
 /**
  * دیتابیس محلی برنامه. هر ماژول تازه موجودیت خودش را اینجا اضافه می‌کند و
@@ -21,8 +23,10 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
         CustomerEntity::class,
         InvoiceEntity::class,
         InvoiceItemEntity::class,
+        InvoicePaymentEntity::class,
+        DocumentCounterEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {

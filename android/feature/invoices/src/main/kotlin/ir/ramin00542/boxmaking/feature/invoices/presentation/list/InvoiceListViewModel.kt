@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -28,6 +29,7 @@ private data class InvoiceFilter(
     val query: String = "",
     val status: InvoiceStatus? = null,
     val type: InvoiceType? = null,
+    val deliveryStatus: DeliveryStatus? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,15 +50,26 @@ class InvoiceListViewModel @Inject constructor(
     private val _typeFilter = MutableStateFlow<InvoiceType?>(null)
     val typeFilter: StateFlow<InvoiceType?> = _typeFilter.asStateFlow()
 
+    private val _deliveryFilter = MutableStateFlow<DeliveryStatus?>(null)
+    val deliveryFilter: StateFlow<DeliveryStatus?> = _deliveryFilter.asStateFlow()
+
     val uiState: StateFlow<InvoiceListUiState> = combine(
         filter.flatMapLatest { current ->
             observeInvoices(current.query, current.status, current.type)
         },
         observeOpenRemaining(),
-    ) { invoices, openRemaining ->
+        filter,
+    ) { invoices, openRemaining, current ->
         InvoiceListUiState(
             isLoading = false,
-            invoices = invoices,
+            // فیلتر وضعیت ارسال روی همان فهرست خوانده‌شده اعمال می‌شود.
+            invoices = if (current.deliveryStatus == null) {
+                invoices
+            } else {
+                invoices.filter {
+                    it.invoice.deliveryStatus == current.deliveryStatus
+                }
+            },
             openRemaining = openRemaining,
         )
     }.stateIn(
@@ -78,5 +91,10 @@ class InvoiceListViewModel @Inject constructor(
     fun onTypeFilterChange(type: InvoiceType?) {
         _typeFilter.value = type
         filter.value = filter.value.copy(type = type)
+    }
+
+    fun onDeliveryFilterChange(deliveryStatus: DeliveryStatus?) {
+        _deliveryFilter.value = deliveryStatus
+        filter.value = filter.value.copy(deliveryStatus = deliveryStatus)
     }
 }

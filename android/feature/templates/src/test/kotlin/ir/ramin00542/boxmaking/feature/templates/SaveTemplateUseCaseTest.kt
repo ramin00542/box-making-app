@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplatePhotoPathUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,9 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
     override suspend fun getTemplate(id: Long): CuttingTemplate? =
         items.value.firstOrNull { it.id == id }
 
+    override fun observeTemplate(id: Long): Flow<CuttingTemplate?> =
+        items.map { list -> list.firstOrNull { it.id == id } }
+
     override suspend fun findByCode(code: String): CuttingTemplate? =
         items.value.firstOrNull { it.code == code }
 
@@ -42,6 +46,14 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
 
     override suspend fun deleteTemplate(template: CuttingTemplate) {
         items.value = items.value.filterNot { it.id == template.id }
+    }
+
+    override suspend fun setTemplatePhotoPath(id: Long, photoPath: String?): Boolean {
+        val existing = items.value.firstOrNull { it.id == id } ?: return false
+        items.value = items.value.map {
+            if (it.id == id) existing.copy(photoPath = photoPath) else it
+        }
+        return true
     }
 
     override fun observeCustomerOptions(): Flow<List<CustomerOption>> = flowOf(emptyList())
@@ -127,5 +139,17 @@ class SaveTemplateUseCaseTest {
             validTemplate().copy(perSheet = 0, lengthMm = Double.NaN),
         )
         assertEquals(setOf("perSheet", "lengthMm"), errors.keys)
+    }
+
+    @Test
+    fun `photo path is saved trimmed and can be set separately`() = runTest {
+        val repository = FakeTemplateRepository()
+        val saved = (SaveTemplateUseCase(repository)(
+            validTemplate().copy(photoPath = "  /photos/d-1024.jpg  "),
+        ) as SaveTemplateResult.Success).template
+        assertEquals("/photos/d-1024.jpg", saved.photoPath)
+
+        assertTrue(SetTemplatePhotoPathUseCase(repository)(saved.id, null))
+        assertEquals(null, repository.getTemplate(saved.id)?.photoPath)
     }
 }

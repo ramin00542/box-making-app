@@ -2,6 +2,8 @@ package ir.ramin00542.boxmaking.core.database.migration
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_KEY
+import ir.ramin00542.boxmaking.core.common.initialInvoiceCounter
 
 /**
  * مهاجرت نسخه ۱ به ۲: جدول مشتری، فاکتور و ردیف فاکتور اضافه می‌شود.
@@ -93,6 +95,80 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             "ALTER TABLE `cutting_templates` ADD COLUMN `bladeType` TEXT",
+        )
+    }
+}
+
+/**
+ * مهاجرت نسخه ۳ به ۴: درصد اضافه، وضعیت ارسال، عکس رسید، تأیید صدور و
+ * آخرین پرداخت به فاکتور و عکس به قالب اضافه می‌شود؛ دفتر پرداخت
+ * (`invoice_payments`) و شمارنده شماره سند (`document_counters`) ساخته
+ * می‌شوند. شمارنده از بزرگ‌ترین شماره عددی موجود پر می‌شود تا شماره
+ * سند حذف‌شده دوباره استفاده نشود. داده موجود دست نمی‌خورد و ستون‌های
+ * تازه مقدار پیش‌فرض امن دارند؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `surchargeBasisPoints` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `surchargeAmount` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `deliveryStatus` " +
+                "TEXT NOT NULL DEFAULT 'not_sent'",
+        )
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `receiptPhotoPath` TEXT")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `issuedConfirmedAt` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `lastPaymentType` TEXT")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `lastPaymentAmount` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `lastPaymentAt` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `lastPaymentCheckNumber` TEXT")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `lastPaymentCheckDueAt` INTEGER")
+        db.execSQL("ALTER TABLE `cutting_templates` ADD COLUMN `photoPath` TEXT")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `invoice_payments` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `invoiceId` INTEGER NOT NULL,
+                `amount` INTEGER NOT NULL,
+                `type` TEXT NOT NULL,
+                `checkNumber` TEXT,
+                `checkDueAt` INTEGER,
+                `paidAt` INTEGER NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`invoiceId`) REFERENCES `invoices`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_invoice_payments_invoiceId` " +
+                "ON `invoice_payments` (`invoiceId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `document_counters` (
+                `key` TEXT NOT NULL,
+                `value` INTEGER NOT NULL,
+                PRIMARY KEY(`key`)
+            )
+            """.trimIndent(),
+        )
+        // شمارنده از بزرگ‌ترین شماره عددی موجود شروع می‌شود؛ اگر سندی نیست
+        // مقدار پایه ۱۰۰۰ است تا نخستین شماره پیشنهادی ۱۰۰۱ باشد.
+        val existingNumbers = mutableListOf<String>()
+        db.query("SELECT `number` FROM `invoices`").use { cursor ->
+            while (cursor.moveToNext()) {
+                cursor.getString(0)?.let { existingNumbers += it }
+            }
+        }
+        db.execSQL(
+            "INSERT OR IGNORE INTO `document_counters` (`key`, `value`) VALUES (?, ?)",
+            arrayOf(INVOICE_NUMBER_COUNTER_KEY, initialInvoiceCounter(existingNumbers)),
         )
     }
 }

@@ -1,6 +1,8 @@
 package ir.ramin00542.boxmaking.feature.invoices.domain.usecase
 
 import android.database.sqlite.SQLiteConstraintException
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
@@ -8,6 +10,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
@@ -57,7 +60,8 @@ sealed interface SaveInvoiceResult {
 
 /**
  * ذخیره فاکتور با اعتبارسنجی، یکتایی شماره و حساب‌کردن جمع‌ها و وضعیت
- * از ردیف‌ها؛ انتخاب وضعیت کاربر در `statusChoice` می‌آید.
+ * از ردیف‌ها؛ انتخاب وضعیت کاربر در `statusChoice` می‌آید. ترتیب جمع‌ها:
+ * جمع ردیف‌ها، درصد اضافه روی آن، بعد تخفیف.
  */
 class SaveInvoiceUseCase @Inject constructor(
     private val repository: InvoiceRepository,
@@ -67,9 +71,11 @@ class SaveInvoiceUseCase @Inject constructor(
         statusChoice: InvoiceStatus,
     ): SaveInvoiceResult {
         val cleaned = invoice.copy(
-            number = invoice.number.trim().uppercase(),
+            // رقم شماره لاتین ذخیره می‌شود تا شمارنده شماره سند درست کار کند.
+            number = normalizeNumberText(invoice.number.trim()).uppercase(),
             customerName = invoice.customerName?.trim()?.ifBlank { null },
             notes = invoice.notes?.trim()?.ifBlank { null },
+            receiptPhotoPath = invoice.receiptPhotoPath?.trim()?.ifBlank { null },
             items = invoice.items.map {
                 it.copy(description = it.description.trim())
             },
@@ -83,9 +89,15 @@ class SaveInvoiceUseCase @Inject constructor(
         }
         if (errors.isNotEmpty()) return SaveInvoiceResult.Invalid(errors)
 
-        val totals = computeTotals(cleaned.items, cleaned.discount, cleaned.paidAmount)
+        val totals = computeTotals(
+            cleaned.items,
+            cleaned.discount,
+            cleaned.paidAmount,
+            cleaned.surchargeBasisPoints,
+        )
         val ready = cleaned.copy(
             subtotal = totals.subtotal,
+            surchargeAmount = totals.surchargeAmount,
             total = totals.total,
             status = deriveStatus(statusChoice, totals.total, cleaned.paidAmount),
         )
@@ -118,11 +130,28 @@ sealed interface RecordPaymentResult {
     data class Invalid(val message: String) : RecordPaymentResult
 }
 
+/**
+ * ثبت پرداخت با نوع آن؛ برای چک شماره و سررسید لازم است. پرداخت در دفتر
+ * پرداخت سند ثبت و آخرین پرداخت روی سند به‌روز می‌شود.
+ */
 class RecordPaymentUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
-    suspend operator fun invoke(invoice: Invoice, amount: Long?): RecordPaymentResult {
-        val error = InvoiceValidator.validatePayment(amount, invoice.remaining)
+    suspend operator fun invoke(
+        invoice: Invoice,
+        amount: Long?,
+        type: PaymentType = PaymentType.CASH,
+        checkNumber: String? = null,
+        checkDueAt: Long? = null,
+        paidAt: Long = System.currentTimeMillis(),
+    ): RecordPaymentResult {
+        val error = InvoiceValidator.validatePayment(
+            amount,
+            invoice.remaining,
+            type,
+            checkNumber,
+            checkDueAt,
+        )
         if (error != null || amount == null) {
             return RecordPaymentResult.Invalid(error ?: "مبلغ پرداخت معتبر نیست.")
         }
@@ -133,7 +162,16 @@ class RecordPaymentUseCase @Inject constructor(
                 "برای سند پیش‌نویس یا لغوشده پرداخت ثبت نمی‌شود.",
             )
         }
-        return if (repository.recordPayment(invoice.id, amount)) {
+        return if (
+            repository.recordPayment(
+                invoice.id,
+                amount,
+                type,
+                checkNumber?.trim()?.ifBlank { null },
+                checkDueAt,
+                paidAt,
+            )
+        ) {
             RecordPaymentResult.Success
         } else {
             RecordPaymentResult.Invalid("سند پیدا نشد و پرداخت ثبت نشد.")
@@ -141,10 +179,35 @@ class RecordPaymentUseCase @Inject constructor(
     }
 }
 
+/** تسویه کامل سند؛ مانده با نوع انتخابی در دفتر پرداخت ثبت می‌شود. */
 class MarkInvoicePaidUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
-    suspend operator fun invoke(id: Long): Boolean = repository.markPaid(id)
+    suspend operator fun invoke(
+        id: Long,
+        type: PaymentType = PaymentType.CASH,
+        checkNumber: String? = null,
+        checkDueAt: Long? = null,
+        paidAt: Long = System.currentTimeMillis(),
+    ): RecordPaymentResult {
+        val error = InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt)
+        if (error != null) return RecordPaymentResult.Invalid(error)
+        return if (
+            repository.markPaid(
+                id,
+                type,
+                checkNumber?.trim()?.ifBlank { null },
+                checkDueAt,
+                paidAt,
+            )
+        ) {
+            RecordPaymentResult.Success
+        } else {
+            RecordPaymentResult.Invalid(
+                "سند پیدا نشد یا وضعیتش اجازه تسویه نمی‌دهد.",
+            )
+        }
+    }
 }
 
 class SetInvoiceStatusUseCase @Inject constructor(
@@ -152,6 +215,40 @@ class SetInvoiceStatusUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(id: Long, choice: InvoiceStatus): Boolean =
         repository.setStatus(id, choice)
+}
+
+/** صدور پیش‌فاکتور و تبدیلش به فاکتور با همان شماره و مانده. */
+class IssueInvoiceUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(
+        id: Long,
+        issuedAt: Long = System.currentTimeMillis(),
+    ): Boolean = repository.issueInvoice(id, issuedAt)
+}
+
+/** برگرداندن فاکتور صادرشده به پیش‌فاکتور پیش‌نویس. */
+class RevertInvoiceToProformaUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(id: Long): Boolean =
+        repository.revertToProforma(id)
+}
+
+/** تغییر وضعیت ارسال سند. */
+class SetDeliveryStatusUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(id: Long, deliveryStatus: DeliveryStatus): Boolean =
+        repository.setDeliveryStatus(id, deliveryStatus)
+}
+
+/** ثبت یا حذف مسیر عکس رسید سند؛ انتخاب فایل در لایه رابط است. */
+class SetReceiptPhotoPathUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(id: Long, photoPath: String?): Boolean =
+        repository.setReceiptPhotoPath(id, photoPath)
 }
 
 class ObserveInvoiceCustomerOptionsUseCase @Inject constructor(

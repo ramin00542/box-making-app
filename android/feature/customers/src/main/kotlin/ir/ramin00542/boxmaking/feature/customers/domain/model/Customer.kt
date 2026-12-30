@@ -51,7 +51,19 @@ data class CustomerInvoiceSummary(
     val remaining: Long get() = maxOf(0L, total - paidAmount)
 }
 
-/** فاکتورهای مشتری و مانده حسابش (فقط سندهای صادرشده و مانده‌دار). */
+/**
+ * مانده حساب مشتری از خلاصه سندهایش: فقط فاکتور صادرشده یا مانده‌دار
+ * بدهی است؛ پیش‌فاکتور، پیش‌نویس، لغوشده و تسویه‌شده حساب نمی‌شوند.
+ */
+fun customerOpenRemaining(invoices: List<CustomerInvoiceSummary>): Long =
+    invoices
+        .filter {
+            it.typeValue == "invoice" &&
+                (it.statusValue == "issued" || it.statusValue == "partial")
+        }
+        .sumOf { it.remaining }
+
+/** فاکتورهای مشتری و مانده حسابش (فقط فاکتورهای صادرشده و مانده‌دار). */
 data class CustomerInvoices(
     val invoices: List<CustomerInvoiceSummary>,
     val totalRemaining: Long,

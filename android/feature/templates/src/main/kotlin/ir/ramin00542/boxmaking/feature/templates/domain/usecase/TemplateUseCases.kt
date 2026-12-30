@@ -16,6 +16,14 @@ class ObserveTemplatesUseCase @Inject constructor(
         repository.observeTemplates(query.trim())
 }
 
+/** مشاهده زنده یک قالب برای صفحه جزئیات نمایش. */
+class ObserveTemplateUseCase @Inject constructor(
+    private val repository: CuttingTemplateRepository,
+) {
+    operator fun invoke(id: Long): Flow<CuttingTemplate?> =
+        repository.observeTemplate(id)
+}
+
 /** خواندن یک قالب برای فرم ویرایش. */
 class GetTemplateUseCase @Inject constructor(
     private val repository: CuttingTemplateRepository,
@@ -49,6 +57,7 @@ class SaveTemplateUseCase @Inject constructor(
             maker = template.maker?.trim()?.ifBlank { null },
             notes = template.notes?.trim()?.ifBlank { null },
             tags = template.tags?.trim()?.ifBlank { null },
+            photoPath = template.photoPath?.trim()?.ifBlank { null },
         )
         val errors = TemplateValidator.validate(cleaned).toMutableMap()
         if ("code" !in errors) {
@@ -89,4 +98,12 @@ class ObserveCustomerOptionsUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<List<CustomerOption>> =
         repository.observeCustomerOptions()
+}
+
+/** ثبت یا حذف مسیر عکس قالب؛ انتخاب فایل در لایه رابط است. */
+class SetTemplatePhotoPathUseCase @Inject constructor(
+    private val repository: CuttingTemplateRepository,
+) {
+    suspend operator fun invoke(id: Long, photoPath: String?): Boolean =
+        repository.setTemplatePhotoPath(id, photoPath)
 }

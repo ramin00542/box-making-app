@@ -49,8 +49,11 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
@@ -82,6 +85,8 @@ fun InvoiceEditRoute(
         onUpdateRow = viewModel::updateRow,
         onPickTemplate = viewModel::pickTemplate,
         onSave = viewModel::save,
+        onDiscardForm = viewModel::onDiscardForm,
+        onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onBack = onBack,
     )
 }
@@ -98,6 +103,8 @@ fun InvoiceEditScreen(
     onUpdateRow: (Int, (InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
     onPickTemplate: (Int, InvoiceTemplateOption?, String?) -> Unit,
     onSave: () -> Unit,
+    onDiscardForm: () -> Unit = {},
+    onReceiptPhotoPathChange: (String?) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
@@ -119,6 +126,7 @@ fun InvoiceEditScreen(
             confirmText = "خارج شو",
             onConfirm = {
                 showDiscardConfirm = false
+                onDiscardForm()
                 onBack()
             },
             onDismiss = { showDiscardConfirm = false },
@@ -268,6 +276,14 @@ fun InvoiceEditScreen(
                         onUpdate { it.copy(statusChoice = InvoiceStatus.choices[index]) }
                     },
                 )
+                WorkshopSegmentedSelector(
+                    label = "وضعیت ارسال",
+                    options = DeliveryStatus.entries.map { it.label },
+                    selectedIndex = DeliveryStatus.entries.indexOf(uiState.deliveryStatus),
+                    onSelectIndex = { index ->
+                        onUpdate { it.copy(deliveryStatus = DeliveryStatus.entries[index]) }
+                    },
+                )
             }
 
             FormSection(title = "ردیف‌های کالا / خدمت") {
@@ -307,7 +323,25 @@ fun InvoiceEditScreen(
             }
 
             FormSection(title = "مبلغ‌ها (${uiState.currencyUnit.label})") {
+                Text(
+                    text = "ترتیب محاسبه: جمع ردیف‌ها + درصد اضافه − تخفیف = جمع کل",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        WorkshopTextField(
+                            label = "درصد اضافه (٪)",
+                            value = uiState.surchargePercentText,
+                            error = uiState.fieldErrors["surcharge"],
+                            helper = "روی جمع ردیف‌ها حساب می‌شود؛ اعشاری هم می‌شود، مثل ۷٫۵",
+                            placeholder = "۰",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = { value ->
+                                onUpdate { it.copy(surchargePercentText = value) }
+                            },
+                        )
+                    }
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
                             label = "تخفیف",
@@ -321,6 +355,8 @@ fun InvoiceEditScreen(
                             },
                         )
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
                             label = "پرداخت‌شده تا حالا",
@@ -333,10 +369,33 @@ fun InvoiceEditScreen(
                             },
                         )
                     }
+                    Spacer(modifier = Modifier.weight(1f))
                 }
                 DetailRow(label = "جمع ردیف‌ها") {
                     RollingAmountText(
                         displayValue = uiState.subtotal,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                DetailRow(
+                    label = if (uiState.surchargePercentText.isBlank()) {
+                        "درصد اضافه"
+                    } else {
+                        "درصد اضافه (${uiState.surchargePercentText.trim()}٪)"
+                    },
+                ) {
+                    RollingAmountText(
+                        displayValue = uiState.surchargeAmount,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                DetailRow(label = "تخفیف") {
+                    RollingAmountText(
+                        displayValue = uiState.discountAmount,
                         unitLabel = uiState.currencyUnit.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
@@ -365,6 +424,20 @@ fun InvoiceEditScreen(
                     singleLine = false,
                     minLines = 3,
                     onValueChange = { value -> onUpdate { it.copy(notes = value) } },
+                )
+            }
+
+            FormSection(title = "عکس رسید") {
+                WorkshopPhotoField(
+                    label = "عکس رسید",
+                    photoPath = uiState.receiptPhotoPath,
+                    directoryName = "invoice-receipts",
+                    helper = "عکس رسید پرداخت از گالری یا فایل انتخاب می‌شود و " +
+                        "داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    // فایل قبلی بعد از ذخیره موفق پاک می‌شود تا انصراف از
+                    // فرم عکس ذخیره‌شده سند را از بین نبرد.
+                    deleteFileOnRemove = false,
+                    onPhotoPathChange = onReceiptPhotoPathChange,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

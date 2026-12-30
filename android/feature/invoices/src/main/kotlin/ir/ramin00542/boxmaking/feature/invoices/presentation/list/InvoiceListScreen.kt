@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -51,6 +50,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -72,14 +72,17 @@ fun InvoiceListRoute(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val typeFilter by viewModel.typeFilter.collectAsStateWithLifecycle()
+    val deliveryFilter by viewModel.deliveryFilter.collectAsStateWithLifecycle()
     InvoiceListScreen(
         uiState = uiState,
         searchQuery = searchQuery,
         statusFilter = statusFilter,
         typeFilter = typeFilter,
+        deliveryFilter = deliveryFilter,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onStatusFilterChange = viewModel::onStatusFilterChange,
         onTypeFilterChange = viewModel::onTypeFilterChange,
+        onDeliveryFilterChange = viewModel::onDeliveryFilterChange,
         onAddInvoice = onAddInvoice,
         onOpenInvoice = onOpenInvoice,
     )
@@ -97,6 +100,8 @@ fun InvoiceListScreen(
     onTypeFilterChange: (InvoiceType?) -> Unit,
     onAddInvoice: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    deliveryFilter: DeliveryStatus? = null,
+    onDeliveryFilterChange: (DeliveryStatus?) -> Unit = {},
 ) {
     var filtersOpen by remember { mutableStateOf(false) }
 
@@ -128,8 +133,11 @@ fun InvoiceListScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
             // فیلترها پیش‌فرض بسته‌اند تا صفحه اول را پر نکنند.
-            val activeFilter = listOfNotNull(statusFilter?.label, typeFilter?.label)
-                .joinToString("، ")
+            val activeFilter = listOfNotNull(
+                statusFilter?.label,
+                typeFilter?.label,
+                deliveryFilter?.label,
+            ).joinToString("، ")
             GhostPillButton(
                 text = if (activeFilter.isBlank()) {
                     "فیلترها"
@@ -192,6 +200,26 @@ fun InvoiceListScreen(
                             )
                         }
                     }
+                    WorkshopDropdown(
+                        label = "وضعیت ارسال",
+                        selectedText = deliveryFilter?.label ?: "ارسال‌شده و ارسال‌نشده",
+                        selectedIndex = if (deliveryFilter == null) {
+                            0
+                        } else {
+                            DeliveryStatus.entries.indexOf(deliveryFilter) + 1
+                        },
+                        options = listOf("ارسال‌شده و ارسال‌نشده") +
+                            DeliveryStatus.entries.map { it.label },
+                        onSelectIndex = { index ->
+                            onDeliveryFilterChange(
+                                if (index == 0) {
+                                    null
+                                } else {
+                                    DeliveryStatus.entries[index - 1]
+                                },
+                            )
+                        },
+                    )
                 }
             }
         },
@@ -213,14 +241,14 @@ fun InvoiceListScreen(
                 EmptyState(
                     icon = Icons.Filled.ShoppingCart,
                     title = if (searchQuery.isNotBlank() ||
-                        statusFilter != null || typeFilter != null
+                        statusFilter != null || typeFilter != null || deliveryFilter != null
                     ) {
                         "چیزی پیدا نشد"
                     } else {
                         "هنوز فاکتوری صادر نشده"
                     },
                     message = if (searchQuery.isNotBlank() ||
-                        statusFilter != null || typeFilter != null
+                        statusFilter != null || typeFilter != null || deliveryFilter != null
                     ) {
                         "شماره، مشتری یا شرح دیگری را امتحان کن، یا فیلترها را بردار."
                     } else {
@@ -244,16 +272,20 @@ fun InvoiceListScreen(
     }
 }
 
-/** کارت فاکتور نسخه وب با چیپ وضعیت و مانده رنگی. */
+/** کارت فاکتور نسخه وب با چیپ وضعیت و مانده رنگی؛ زدن کارت جزئیات را باز می‌کند. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
     val invoice = item.invoice
     val overdue = invoice.isOverdue(System.currentTimeMillis())
     WorkshopCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             CodePill(text = invoice.number.toPersianDigits())
-            Spacer(modifier = Modifier.width(10.dp))
             InvoiceStatusChip(status = invoice.status)
+            InvoiceDeliveryChip(status = invoice.deliveryStatus)
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
@@ -339,6 +371,16 @@ fun InvoiceStatusChip(status: InvoiceStatus) {
         InvoiceStatus.PARTIAL -> WorkshopColors.WarnSoft to WorkshopColors.Warn
         InvoiceStatus.PAID -> WorkshopColors.OkSoft to WorkshopColors.Ok
         InvoiceStatus.CANCELLED -> WorkshopColors.DangerSoft to WorkshopColors.Danger
+    }
+    StatusChip(text = status.label, containerColor = container, contentColor = content)
+}
+
+/** چیپ وضعیت ارسال سند؛ ارسال‌شده سبز و ارسال‌نشده خنثی است. */
+@Composable
+fun InvoiceDeliveryChip(status: DeliveryStatus) {
+    val (container, content) = when (status) {
+        DeliveryStatus.SENT -> WorkshopColors.OkSoft to WorkshopColors.Ok
+        DeliveryStatus.NOT_SENT -> WorkshopColors.NeutralSoft to WorkshopColors.Muted
     }
     StatusChip(text = status.label, containerColor = container, contentColor = content)
 }

@@ -60,6 +60,8 @@ data class CuttingTemplate(
     val lastUsedAt: Long? = null,
     val notes: String? = null,
     val tags: String? = null,
+    /** مسیر عکس قالب؛ null یعنی عکس ندارد. */
+    val photoPath: String? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {

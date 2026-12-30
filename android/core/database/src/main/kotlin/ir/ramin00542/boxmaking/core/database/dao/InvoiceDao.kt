@@ -9,9 +9,14 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
+import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_KEY
+import ir.ramin00542.boxmaking.core.common.initialInvoiceCounter
+import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
 import ir.ramin00542.boxmaking.core.database.entity.CustomerEntity
+import ir.ramin00542.boxmaking.core.database.entity.DocumentCounterEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
+import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 import kotlinx.coroutines.flow.Flow
 
 /** فاکتور با مشتری وصل‌شده و شمار ردیف‌ها برای کارت فهرست. */
@@ -22,13 +27,15 @@ data class InvoiceListRow(
     val itemCount: Int,
 )
 
-/** فاکتور کامل با ردیف‌ها و مشتری برای صفحه جزئیات و فرم ویرایش. */
+/** فاکتور کامل با ردیف‌ها، پرداخت‌ها و مشتری برای صفحه جزئیات و فرم ویرایش. */
 data class InvoiceWithItems(
     @Embedded val invoice: InvoiceEntity,
     @Relation(parentColumn = "customerId", entityColumn = "id")
     val customer: CustomerEntity?,
     @Relation(parentColumn = "id", entityColumn = "invoiceId")
     val items: List<InvoiceItemEntity>,
+    @Relation(parentColumn = "id", entityColumn = "invoiceId")
+    val payments: List<InvoicePaymentEntity>,
 )
 
 @Dao
@@ -97,18 +104,60 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE number = :number COLLATE NOCASE LIMIT 1")
     suspend fun getByNumber(number: String): InvoiceEntity?
 
-    /** همه شماره‌ها برای پیشنهاد شماره بعدی (از ۱۰۰۱). */
-    @Query("SELECT number FROM invoices WHERE isSample = 0")
+    /** همه شماره‌های موجود برای ساخت شمارنده گمشده؛ نمونه‌ها هم شمرده می‌شوند. */
+    @Query("SELECT number FROM invoices")
     suspend fun allNumbers(): List<String>
 
-    /** خلاصه مانده کل سندهای صادرشده و مانده‌دار برای چیپ بالای فهرست. */
+    /**
+     * خلاصه مانده کل فاکتورهای صادرشده و مانده‌دار برای چیپ بالای فهرست.
+     * پیش‌فاکتور بدهی نیست و در مانده حساب نمی‌شود.
+     */
     @Query(
         """
         SELECT IFNULL(SUM(total - paidAmount), 0) FROM invoices
-        WHERE status IN ('issued', 'partial')
+        WHERE type = 'invoice' AND status IN ('issued', 'partial')
         """,
     )
     fun observeOpenRemaining(): Flow<Long>
+
+    /** دفتر پرداخت یک سند، از قدیمی‌ترین پرداخت. */
+    @Query(
+        "SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId " +
+            "ORDER BY paidAt ASC, id ASC",
+    )
+    fun observePayments(invoiceId: Long): Flow<List<InvoicePaymentEntity>>
+
+    @Query(
+        "SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId " +
+            "ORDER BY paidAt ASC, id ASC",
+    )
+    suspend fun getPayments(invoiceId: Long): List<InvoicePaymentEntity>
+
+    @Insert
+    suspend fun insertPayment(entity: InvoicePaymentEntity): Long
+
+    @Query("SELECT `value` FROM document_counters WHERE `key` = :key")
+    suspend fun counterValue(key: String): Long?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCounterIgnore(entity: DocumentCounterEntity): Long
+
+    /** شمارنده فقط جلو می‌رود و هرگز عقب نمی‌رود. */
+    @Query("UPDATE document_counters SET `value` = MAX(`value`, :value) WHERE `key` = :key")
+    suspend fun raiseCounter(key: String, value: Long)
+
+    /**
+     * شمارنده شماره سند را برمی‌گرداند و اگر ردیفش نیست (دیتابیس ساخته‌شده
+     * بدون callback نصب تازه) از بزرگ‌ترین شماره موجود می‌سازدش تا شماره
+     * استفاده‌شده دوباره پیشنهاد نشود.
+     */
+    @Transaction
+    suspend fun ensureInvoiceCounter(): Long {
+        counterValue(INVOICE_NUMBER_COUNTER_KEY)?.let { return it }
+        val initial = initialInvoiceCounter(allNumbers())
+        insertCounterIgnore(DocumentCounterEntity(INVOICE_NUMBER_COUNTER_KEY, initial))
+        return counterValue(INVOICE_NUMBER_COUNTER_KEY) ?: initial
+    }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: InvoiceEntity): Long
@@ -125,7 +174,11 @@ interface InvoiceDao {
     @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
     suspend fun deleteItems(invoiceId: Long)
 
-    /** ذخیره فاکتور و ردیف‌هایش در یک تراکنش، مثل نسخه وب. */
+    /**
+     * ذخیره فاکتور و ردیف‌هایش در یک تراکنش، مثل نسخه وب. شمارنده شماره
+     * سند هم در همان تراکنش دست‌کم تا شماره ذخیره‌شده جلو می‌رود تا حذف
+     * سند شماره‌اش را آزاد نکند.
+     */
     @Transaction
     suspend fun saveWithItems(
         invoice: InvoiceEntity,
@@ -140,6 +193,11 @@ interface InvoiceDao {
             invoice.id
         }
         insertItems(items.map { it.copy(id = 0, invoiceId = id) })
+        val counter = ensureInvoiceCounter()
+        raiseCounter(
+            INVOICE_NUMBER_COUNTER_KEY,
+            invoiceCounterAfterSave(counter, invoice.number),
+        )
         return id
     }
 }

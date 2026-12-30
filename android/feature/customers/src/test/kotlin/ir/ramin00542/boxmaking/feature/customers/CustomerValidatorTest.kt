@@ -1,7 +1,9 @@
 package ir.ramin00542.boxmaking.feature.customers
 
 import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
+import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoices
+import ir.ramin00542.boxmaking.feature.customers.domain.model.customerOpenRemaining
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerValidator
@@ -61,5 +63,32 @@ class CustomerValidatorTest {
         )
         assertEquals("02112345678", cleaned.phone)
         assertTrue(CustomerValidator.validate(cleaned).isEmpty())
+    }
+
+    @Test
+    fun `customer balance counts only issued invoices not proformas`() {
+        fun summary(type: String, status: String, total: Long, paid: Long) =
+            CustomerInvoiceSummary(
+                id = 1,
+                number = "1001",
+                typeValue = type,
+                statusValue = status,
+                issuedAt = 1,
+                total = total,
+                paidAmount = paid,
+                itemCount = 1,
+            )
+        val invoices = listOf(
+            summary("invoice", "issued", 1_000_000, 0),
+            summary("invoice", "partial", 500_000, 200_000),
+            // پیش‌فاکتور بدهی نیست، حتی اگر وضعیتش صادرشده باشد.
+            summary("proforma", "issued", 800_000, 0),
+            summary("proforma", "partial", 300_000, 100_000),
+            summary("invoice", "draft", 400_000, 0),
+            summary("invoice", "paid", 600_000, 600_000),
+            summary("invoice", "cancelled", 700_000, 0),
+        )
+        assertEquals(1_300_000L, customerOpenRemaining(invoices))
+        assertEquals(0L, customerOpenRemaining(emptyList()))
     }
 }

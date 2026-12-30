@@ -31,5 +31,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
+    // انتخاب‌گر عکس مشترک با ActivityResultContracts کار می‌کند و کپی فایل
+    // روی Dispatchers.IO انجام می‌شود؛ هر دو از کاتالوگ موجود برنامه‌اند.
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }

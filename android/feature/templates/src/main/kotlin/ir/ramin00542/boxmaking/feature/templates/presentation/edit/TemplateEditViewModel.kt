@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.edit
 
+import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,7 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
@@ -59,6 +61,8 @@ data class TemplateEditUiState(
     val usageCount: String = "0",
     val notes: String = "",
     val tags: String = "",
+    /** مسیر عکس یا نقشه قالب؛ null یعنی عکس ندارد. */
+    val photoPath: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
     val notFound: Boolean = false,
     val isDirty: Boolean = false,
@@ -73,12 +77,16 @@ class TemplateEditViewModel @Inject constructor(
     private val saveTemplate: SaveTemplateUseCase,
     observeCustomerOptions: ObserveCustomerOptionsUseCase,
     private val settingsRepository: SettingsRepository,
+    private val application: Application,
 ) : ViewModel() {
 
     private val templateId: Long = savedStateHandle.get<Long>(ARG_TEMPLATE_ID) ?: 0L
 
     /** قالب موجود نگه داشته می‌شود تا فیلدهایی که فرم ندارد (تاریخ‌ها، مشتری) گم نشوند. */
     private var existing: CuttingTemplate? = null
+
+    /** مسیر عکس‌هایی که در همین نشست فرم کپی شده‌اند؛ برای پاک‌سازی. */
+    private val sessionPhotoPaths = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(
         TemplateEditUiState(
@@ -149,6 +157,7 @@ class TemplateEditViewModel @Inject constructor(
                             usageCount = template.usageCount.toString(),
                             notes = template.notes.orEmpty(),
                             tags = template.tags.orEmpty(),
+                            photoPath = template.photoPath,
                         )
                     }
                 }
@@ -237,6 +246,8 @@ class TemplateEditViewModel @Inject constructor(
             lastUsedAt = existing?.lastUsedAt,
             notes = state.notes.ifBlank { null },
             tags = state.tags.ifBlank { null },
+            // عکس قالب با ویرایش پاک نمی‌شود؛ مسیر فعلی فرم ذخیره می‌شود.
+            photoPath = state.photoPath,
             createdAt = existing?.createdAt ?: 0,
             updatedAt = existing?.updatedAt ?: 0,
         )
@@ -249,14 +260,45 @@ class TemplateEditViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
             when (val result = saveTemplate(template)) {
-                is SaveTemplateResult.Success ->
+                is SaveTemplateResult.Success -> {
+                    // عکس قبلی فقط بعد از ذخیره موفق پاک می‌شود تا انصراف
+                    // از فرم عکس ذخیره‌شده قالب را از بین نبرد.
+                    val previousPhotoPath = existing?.photoPath
+                    if (previousPhotoPath != null &&
+                        previousPhotoPath != state.photoPath
+                    ) {
+                        deleteWorkshopPhotoFile(application, previousPhotoPath)
+                    }
+                    // عکس‌های میانی جایگزینی در فرم هم بی‌مصرف نمی‌مانند.
+                    sessionPhotoPaths
+                        .filter { it != state.photoPath }
+                        .forEach { deleteWorkshopPhotoFile(application, it) }
+                    sessionPhotoPaths.clear()
                     _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                }
                 is SaveTemplateResult.Invalid ->
                     _uiState.update {
                         it.copy(isSaving = false, fieldErrors = result.fieldErrors)
                     }
             }
         }
+    }
+
+    /**
+     * انصراف از فرم: عکس تازه کپی‌شده‌ای که ذخیره نشده پاک می‌شود و عکس
+     * قبلی قالب سر جایش می‌ماند.
+     */
+    fun onDiscardForm() {
+        sessionPhotoPaths
+            .filter { it != existing?.photoPath }
+            .forEach { deleteWorkshopPhotoFile(application, it) }
+        sessionPhotoPaths.clear()
+    }
+
+    /** تغییر عکس قالب در فرم؛ مسیر تازه برای پاک‌سازی نشست نگه داشته می‌شود. */
+    fun onPhotoPathChange(path: String?) {
+        if (path != null) sessionPhotoPaths += path
+        update { it.copy(photoPath = path) }
     }
 
     companion object {

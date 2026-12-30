@@ -22,6 +22,7 @@ class TemplateListScreenTest {
     @Test
     fun listShowsTemplatesAndAddButtonWorks() {
         var addClicked = false
+        var openedTemplateId: Long? = null
         composeRule.setContent {
             BoxMakingTheme {
                 TemplateListScreen(
@@ -43,6 +44,7 @@ class TemplateListScreenTest {
                     searchQuery = "",
                     onSearchQueryChange = {},
                     onAddTemplate = { addClicked = true },
+                    onOpenTemplate = { openedTemplateId = it },
                     onEditTemplate = {},
                     onDeleteTemplate = {},
                 )
@@ -56,6 +58,10 @@ class TemplateListScreenTest {
 
         composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
+
+        // زدن خود کارت جزئیات نمایش را باز می‌کند، نه ویرایش را.
+        composeRule.onNodeWithText("جعبه درب‌دار نمونه").performClick()
+        assertTrue(openedTemplateId == 1L)
     }
 
     @Test
@@ -67,6 +73,7 @@ class TemplateListScreenTest {
                     searchQuery = "",
                     onSearchQueryChange = {},
                     onAddTemplate = {},
+                    onOpenTemplate = {},
                     onEditTemplate = {},
                     onDeleteTemplate = {},
                 )

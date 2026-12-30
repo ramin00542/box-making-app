@@ -1,5 +1,9 @@
 package ir.ramin00542.boxmaking.feature.invoices
 
+import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_BASE
+import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
+import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
@@ -8,41 +12,110 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.MAX_SURCHARGE_BASIS_POINTS
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.nextInvoiceNumber
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceEditUiState
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceItemRowState
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.surchargeBasisPointsToText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.moveInvoiceRow
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentResult
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RevertInvoiceToProformaUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceResult
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetDeliveryStatusUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SuggestNextInvoiceNumberUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Repository جعلی با همان قرارداد شمارنده ماندگار: شماره بعدی از شمارنده
+ * می‌آید، ذخیره سند شمارنده را جلو می‌برد و حذف سند آن را آزاد نمی‌کند.
+ */
 private class FakeInvoiceRepository : InvoiceRepository {
     var saved: Invoice? = null
+    var counter: Long = INVOICE_NUMBER_COUNTER_BASE
+    val documents = mutableMapOf<Long, Invoice>()
+    private var nextId = 9L
+    var lastPaymentCall: List<Any?>? = null
+    var lastMarkPaidCall: List<Any?>? = null
+    var issuedId: Long? = null
+    var revertedId: Long? = null
+    var deliveryCall: Pair<Long, DeliveryStatus>? = null
+
     override fun observeInvoices(
         query: String,
         status: InvoiceStatus?,
         type: InvoiceType?,
     ): Flow<List<InvoiceListItem>> = flowOf(emptyList())
     override fun observeOpenRemaining(): Flow<Long> = flowOf(0)
-    override fun observeInvoice(id: Long): Flow<Invoice?> = flowOf(null)
-    override suspend fun getInvoice(id: Long): Invoice? = null
-    override suspend fun findByNumber(number: String): Invoice? = null
-    override suspend fun suggestNextNumber(): String = "1001"
+    override fun observeInvoice(id: Long): Flow<Invoice?> = flowOf(documents[id])
+    override suspend fun getInvoice(id: Long): Invoice? = documents[id]
+    override suspend fun findByNumber(number: String): Invoice? =
+        documents.values.firstOrNull { it.number == number }
+    override suspend fun suggestNextNumber(): String =
+        nextInvoiceNumberFromCounter(counter)
     override suspend fun saveInvoice(invoice: Invoice): Invoice? {
-        saved = invoice.copy(id = 9)
-        return saved!!
+        val toSave = if (invoice.id == 0L) invoice.copy(id = nextId++) else invoice
+        documents[toSave.id] = toSave
+        counter = invoiceCounterAfterSave(counter, toSave.number)
+        saved = toSave
+        return toSave
     }
-    override suspend fun deleteInvoice(invoice: Invoice) = Unit
-    override suspend fun recordPayment(id: Long, amount: Long) = true
-    override suspend fun markPaid(id: Long) = true
+    override suspend fun deleteInvoice(invoice: Invoice) {
+        documents.remove(invoice.id)
+    }
+    override suspend fun recordPayment(
+        id: Long,
+        amount: Long,
+        type: PaymentType,
+        checkNumber: String?,
+        checkDueAt: Long?,
+        paidAt: Long,
+    ): Boolean {
+        lastPaymentCall = listOf(id, amount, type, checkNumber, checkDueAt, paidAt)
+        return true
+    }
+    override suspend fun markPaid(
+        id: Long,
+        type: PaymentType,
+        checkNumber: String?,
+        checkDueAt: Long?,
+        paidAt: Long,
+    ): Boolean {
+        lastMarkPaidCall = listOf(id, type, checkNumber, checkDueAt, paidAt)
+        return true
+    }
     override suspend fun setStatus(id: Long, choice: InvoiceStatus) = true
+    override suspend fun issueInvoice(id: Long, issuedAt: Long): Boolean {
+        issuedId = id
+        return true
+    }
+    override suspend fun revertToProforma(id: Long): Boolean {
+        revertedId = id
+        return true
+    }
+    override suspend fun setDeliveryStatus(
+        id: Long,
+        deliveryStatus: DeliveryStatus,
+    ): Boolean {
+        deliveryCall = id to deliveryStatus
+        return true
+    }
+    override suspend fun setReceiptPhotoPath(id: Long, photoPath: String?) = true
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =
         flowOf(emptyList())
     override fun observeTemplateOptions(): Flow<List<InvoiceTemplateOption>> =
@@ -56,12 +129,132 @@ class InvoiceLogicTest {
         InvoiceItem(description = "چاپ", quantity = 2, unitPrice = 500_000),
     )
 
+    private fun invoiceWith(
+        surchargeBasisPoints: Int = 0,
+        discount: Long = 0,
+        paidAmount: Long = 0,
+        invoiceItems: List<InvoiceItem> = items,
+    ) = Invoice(
+        number = "1001",
+        issuedAt = 1,
+        discount = discount,
+        paidAmount = paidAmount,
+        surchargeBasisPoints = surchargeBasisPoints,
+        items = invoiceItems,
+    )
+
     @Test
     fun `totals come from items minus discount and payment`() {
         val totals = computeTotals(items, discount = 500_000, paidAmount = 3_000_000)
         assertEquals(9_500_000L, totals.subtotal)
+        assertEquals(0L, totals.surchargeAmount)
         assertEquals(9_000_000L, totals.total)
         assertEquals(6_000_000L, totals.remaining)
+    }
+
+    @Test
+    fun `surcharge percent applies on subtotal before discount`() {
+        // ۷٫۵ درصد روی ۹٬۵۰۰٬۰۰۰ می‌شود ۷۱۲٬۵۰۰ و بعد تخفیف کم می‌شود.
+        val totals = computeTotals(
+            items,
+            discount = 500_000,
+            paidAmount = 0,
+            surchargeBasisPoints = 750,
+        )
+        assertEquals(9_500_000L, totals.subtotal)
+        assertEquals(712_500L, totals.surchargeAmount)
+        assertEquals(9_712_500L, totals.total)
+        assertEquals(9_712_500L, totals.remaining)
+    }
+
+    @Test
+    fun `surcharge amount rounds to whole toman half up`() {
+        val odd = listOf(InvoiceItem(description = "جعبه", quantity = 1, unitPrice = 999))
+        // ۷٫۵ درصدِ ۹۹۹ می‌شود ۷۴٫۹۲۵ و به ۷۵ گرد می‌شود.
+        assertEquals(
+            75L,
+            computeTotals(odd, 0, 0, surchargeBasisPoints = 750).surchargeAmount,
+        )
+        val hundred = listOf(InvoiceItem(description = "جعبه", quantity = 1, unitPrice = 100))
+        // نیم درصدِ ۱۰۰ می‌شود ۰٫۵ و نیم به بالا گرد می‌شود.
+        assertEquals(
+            1L,
+            computeTotals(hundred, 0, 0, surchargeBasisPoints = 50).surchargeAmount,
+        )
+        // صفر درصد هیچ مبلغی اضافه نمی‌کند.
+        assertEquals(0L, computeTotals(items, 0, 0, surchargeBasisPoints = 0).surchargeAmount)
+    }
+
+    @Test
+    fun `negative and huge surcharge percent are validation errors`() {
+        val negative = InvoiceValidator.validate(invoiceWith(surchargeBasisPoints = -750))
+        assertTrue("surcharge" in negative)
+        // محاسبه با درصد منفی سرریز یا مبلغ منفی نمی‌سازد.
+        assertEquals(
+            0L,
+            computeTotals(items, 0, 0, surchargeBasisPoints = -750).surchargeAmount,
+        )
+
+        val huge = InvoiceValidator.validate(
+            invoiceWith(surchargeBasisPoints = MAX_SURCHARGE_BASIS_POINTS + 1),
+        )
+        assertTrue("surcharge" in huge)
+        val atLimit = InvoiceValidator.validate(
+            invoiceWith(surchargeBasisPoints = MAX_SURCHARGE_BASIS_POINTS),
+        )
+        assertTrue("surcharge" !in atLimit)
+    }
+
+    @Test
+    fun `surcharge computation never overflows`() {
+        val big = listOf(
+            InvoiceItem(
+                description = "جعبه",
+                quantity = Int.MAX_VALUE,
+                unitPrice = Long.MAX_VALUE / 2,
+            ),
+        )
+        val totals = computeTotals(big, 0, 0, surchargeBasisPoints = Int.MAX_VALUE)
+        assertTrue(totals.overflow)
+        assertEquals(Long.MAX_VALUE, totals.subtotal)
+        assertEquals(Long.MAX_VALUE, totals.total)
+        assertTrue(totals.surchargeAmount >= 0)
+        assertTrue(totals.remaining >= 0)
+
+        val errors = InvoiceValidator.validate(
+            invoiceWith(surchargeBasisPoints = 750, invoiceItems = big),
+        )
+        assertTrue("form" in errors)
+    }
+
+    @Test
+    fun `discount may cover subtotal plus surcharge but not more`() {
+        // جمع ردیف‌ها ۹٬۵۰۰٬۰۰۰ و درصد اضافه ۷۱۲٬۵۰۰ است؛ تخفیف تا
+        // ۱۰٬۲۱۲٬۵۰۰ مجاز است و بیشتر از آن خطاست.
+        val covered = InvoiceValidator.validate(
+            invoiceWith(surchargeBasisPoints = 750, discount = 10_212_500),
+        )
+        assertTrue("discount" !in covered)
+        val tooMuch = InvoiceValidator.validate(
+            invoiceWith(surchargeBasisPoints = 750, discount = 10_212_501),
+        )
+        assertTrue("discount" in tooMuch)
+        // بدون درصد اضافه همان قاعده قبلی برقرار است.
+        val plainTooMuch = InvoiceValidator.validate(
+            invoiceWith(discount = 9_500_001),
+        )
+        assertTrue("discount" in plainTooMuch)
+    }
+
+    @Test
+    fun `surcharge percent text parses persian and latin decimals`() {
+        assertEquals(750, parseSurchargePercentText("۷٫۵"))
+        assertEquals(750, parseSurchargePercentText("7.5"))
+        assertEquals(1000, parseSurchargePercentText("10"))
+        assertEquals(0, parseSurchargePercentText("0"))
+        assertEquals(-500, parseSurchargePercentText("-5"))
+        assertNull(parseSurchargePercentText(""))
+        assertNull(parseSurchargePercentText("درصد"))
     }
 
     @Test
@@ -96,6 +289,29 @@ class InvoiceLogicTest {
     }
 
     @Test
+    fun `deleted document number is not reused`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val suggest = SuggestNextInvoiceNumberUseCase(repository)
+        val save = SaveInvoiceUseCase(repository)
+
+        assertEquals("1001", suggest())
+        val saved = save(
+            invoiceWith().copy(number = suggest()),
+            InvoiceStatus.ISSUED,
+        )
+        assertTrue(saved is SaveInvoiceResult.Success)
+        assertEquals("1002", suggest())
+
+        // حذف سند شماره ۱۰۰۱ را آزاد نمی‌کند.
+        DeleteInvoiceUseCase(repository)((saved as SaveInvoiceResult.Success).invoice)
+        assertEquals("1002", suggest())
+
+        // شماره دستی بزرگ شمارنده را جلو می‌اندازد.
+        save(invoiceWith().copy(number = "5000"), InvoiceStatus.ISSUED)
+        assertEquals("5001", suggest())
+    }
+
+    @Test
     fun `validator rejects overpayment and empty items`() {
         val errors = InvoiceValidator.validate(
             Invoice(
@@ -124,6 +340,128 @@ class InvoiceLogicTest {
     }
 
     @Test
+    fun `check payment needs number and due date`() {
+        assertTrue(
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.CHECK, checkNumber = null, checkDueAt = 9,
+            ) != null,
+        )
+        assertTrue(
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.CHECK, checkNumber = "  ", checkDueAt = 9,
+            ) != null,
+        )
+        assertTrue(
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.CHECK, checkNumber = "12345", checkDueAt = null,
+            ) != null,
+        )
+        assertEquals(
+            null,
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.CHECK, checkNumber = "12345", checkDueAt = 9,
+            ),
+        )
+        // نقدی و کارت‌به‌کارت شماره و سررسید چک نمی‌خواهند.
+        assertEquals(
+            null,
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.CASH, checkNumber = null, checkDueAt = null,
+            ),
+        )
+        assertEquals(
+            null,
+            InvoiceValidator.validatePayment(
+                100, 100, PaymentType.TRANSFER, checkNumber = null, checkDueAt = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `record payment passes type and check details to repository`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val invoice = invoiceWith().copy(
+            id = 5,
+            status = InvoiceStatus.ISSUED,
+            total = 1_000_000,
+            paidAmount = 400_000,
+        )
+        val missingCheck = RecordPaymentUseCase(repository)(
+            invoice,
+            amount = 100_000,
+            type = PaymentType.CHECK,
+            checkNumber = null,
+            checkDueAt = 9_000,
+            paidAt = 5_000,
+        )
+        assertTrue(missingCheck is RecordPaymentResult.Invalid)
+        assertNull(repository.lastPaymentCall)
+
+        val ok = RecordPaymentUseCase(repository)(
+            invoice,
+            amount = 100_000,
+            type = PaymentType.CHECK,
+            checkNumber = " 12345 ",
+            checkDueAt = 9_000,
+            paidAt = 5_000,
+        )
+        assertTrue(ok is RecordPaymentResult.Success)
+        assertEquals(
+            listOf(5L, 100_000L, PaymentType.CHECK, "12345", 9_000L, 5_000L),
+            repository.lastPaymentCall,
+        )
+    }
+
+    @Test
+    fun `mark paid validates check details and passes type`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val invalid = MarkInvoicePaidUseCase(repository)(
+            id = 5,
+            type = PaymentType.CHECK,
+            checkNumber = "12345",
+            checkDueAt = null,
+            paidAt = 5_000,
+        )
+        assertTrue(invalid is RecordPaymentResult.Invalid)
+        assertNull(repository.lastMarkPaidCall)
+
+        val ok = MarkInvoicePaidUseCase(repository)(
+            id = 5,
+            type = PaymentType.TRANSFER,
+            paidAt = 5_000,
+        )
+        assertTrue(ok is RecordPaymentResult.Success)
+        assertEquals(
+            listOf(5L, PaymentType.TRANSFER, null, null, 5_000L),
+            repository.lastMarkPaidCall,
+        )
+    }
+
+    @Test
+    fun `issue revert and delivery status delegate to repository`() = runTest {
+        val repository = FakeInvoiceRepository()
+        assertTrue(IssueInvoiceUseCase(repository)(5, issuedAt = 7_000))
+        assertEquals(5L, repository.issuedId)
+        assertTrue(RevertInvoiceToProformaUseCase(repository)(5))
+        assertEquals(5L, repository.revertedId)
+        assertTrue(SetDeliveryStatusUseCase(repository)(5, DeliveryStatus.SENT))
+        assertEquals(5L to DeliveryStatus.SENT, repository.deliveryCall)
+    }
+
+    @Test
+    fun `payment and delivery enums round trip values`() {
+        assertEquals(PaymentType.CASH, PaymentType.fromValue("cash"))
+        assertEquals(PaymentType.TRANSFER, PaymentType.fromValue("transfer"))
+        assertEquals(PaymentType.CHECK, PaymentType.fromValue("check"))
+        assertNull(PaymentType.fromValue(null))
+        assertNull(PaymentType.fromValue("unknown"))
+        assertEquals(DeliveryStatus.NOT_SENT, DeliveryStatus.fromValue("not_sent"))
+        assertEquals(DeliveryStatus.SENT, DeliveryStatus.fromValue("sent"))
+        assertEquals(DeliveryStatus.NOT_SENT, DeliveryStatus.fromValue(null))
+        assertEquals(DeliveryStatus.NOT_SENT, DeliveryStatus.fromValue("unknown"))
+    }
+
+    @Test
     fun `save computes totals and partial status`() = runTest {
         val repository = FakeInvoiceRepository()
         val result = SaveInvoiceUseCase(repository)(
@@ -139,6 +477,23 @@ class InvoiceLogicTest {
         assertTrue(result is SaveInvoiceResult.Success)
         assertEquals(9_500_000L, repository.saved?.subtotal)
         assertEquals(9_000_000L, repository.saved?.total)
+        assertEquals(InvoiceStatus.PARTIAL, repository.saved?.status)
+    }
+
+    @Test
+    fun `save stores surcharge amount from percent`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val result = SaveInvoiceUseCase(repository)(
+            invoiceWith(
+                surchargeBasisPoints = 750,
+                discount = 500_000,
+                paidAmount = 3_000_000,
+            ),
+            InvoiceStatus.ISSUED,
+        )
+        assertTrue(result is SaveInvoiceResult.Success)
+        assertEquals(712_500L, repository.saved?.surchargeAmount)
+        assertEquals(9_712_500L, repository.saved?.total)
         assertEquals(InvoiceStatus.PARTIAL, repository.saved?.status)
     }
 
@@ -173,5 +528,35 @@ class InvoiceLogicTest {
         assertEquals(rows, moveInvoiceRow(rows, fromIndex = 0, toIndex = 0))
         assertEquals(rows, moveInvoiceRow(rows, fromIndex = -1, toIndex = 1))
         assertEquals(rows, moveInvoiceRow(rows, fromIndex = 0, toIndex = 9))
+    }
+
+    @Test
+    fun `surcharge basis points format as persian decimal text and parse back`() {
+        assertEquals("", surchargeBasisPointsToText(0))
+        assertEquals("۷٫۵", surchargeBasisPointsToText(750))
+        assertEquals("۱۰", surchargeBasisPointsToText(1_000))
+        assertEquals("۰٫۲۵", surchargeBasisPointsToText(25))
+        assertEquals(750, parseSurchargePercentText(surchargeBasisPointsToText(750)))
+    }
+
+    @Test
+    fun `edit form live totals apply surcharge before discount`() {
+        val state = InvoiceEditUiState(
+            rows = listOf(
+                InvoiceItemRowState(
+                    description = "جعبه",
+                    quantity = "10",
+                    unitPrice = "100000",
+                ),
+            ),
+            surchargePercentText = "۷٫۵",
+            discount = "50000",
+            paidAmount = "200000",
+        )
+        assertEquals(1_000_000L, state.subtotal)
+        assertEquals(75_000L, state.surchargeAmount)
+        assertEquals(50_000L, state.discountAmount)
+        assertEquals(1_025_000L, state.total)
+        assertEquals(825_000L, state.remaining)
     }
 }

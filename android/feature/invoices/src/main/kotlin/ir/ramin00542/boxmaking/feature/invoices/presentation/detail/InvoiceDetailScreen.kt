@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -51,12 +54,21 @@ import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceDeliveryChip
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
 
 @Composable
@@ -74,13 +86,21 @@ fun InvoiceDetailRoute(
         onBack = onBack,
         onEdit = { onEditInvoice(viewModel.invoiceId) },
         onPaymentTextChange = viewModel::onPaymentTextChange,
+        onPaymentTypeChange = viewModel::onPaymentTypeChange,
+        onCheckNumberChange = viewModel::onCheckNumberChange,
+        onCheckDueAtChange = viewModel::onCheckDueAtChange,
         onRecordPayment = viewModel::onRecordPayment,
         onMarkPaid = viewModel::onMarkPaid,
         onSetStatus = viewModel::onSetStatus,
+        onIssueInvoice = viewModel::onIssueInvoice,
+        onRevertToProforma = viewModel::onRevertToProforma,
+        onSetDeliveryStatus = viewModel::onSetDeliveryStatus,
+        onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onDelete = viewModel::onDelete,
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InvoiceDetailScreen(
     uiState: InvoiceDetailUiState,
@@ -91,9 +111,19 @@ fun InvoiceDetailScreen(
     onMarkPaid: () -> Unit,
     onSetStatus: (InvoiceStatus) -> Unit,
     onDelete: () -> Unit,
+    onPaymentTypeChange: (PaymentType) -> Unit = {},
+    onCheckNumberChange: (String) -> Unit = {},
+    onCheckDueAtChange: (Long?) -> Unit = {},
+    onIssueInvoice: () -> Unit = {},
+    onRevertToProforma: () -> Unit = {},
+    onSetDeliveryStatus: (DeliveryStatus) -> Unit = {},
+    onReceiptPhotoPathChange: (String?) -> Unit = {},
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
+    var showIssueConfirm by remember { mutableStateOf(false) }
+    var showRevertConfirm by remember { mutableStateOf(false) }
+    var showMarkPaidConfirm by remember { mutableStateOf(false) }
     val invoice = uiState.invoice
     // حین پرداخت/حذف/تغییر وضعیت برگشت عملیات را نیمه‌کاره نمی‌کند.
     BackHandler(enabled = uiState.isBusy) { }
@@ -142,6 +172,32 @@ fun InvoiceDetailScreen(
                     label = "تاریخ سررسید",
                     value = invoice.dueAt?.let { formatPersianDate(it) } ?: "ندارد",
                 )
+                invoice.issuedConfirmedAt?.let { confirmedAt ->
+                    DetailRow(
+                        label = "تاریخ تأیید صدور",
+                        value = formatPersianDate(confirmedAt),
+                    )
+                }
+                DetailRow(label = "وضعیت ارسال") {
+                    InvoiceDeliveryChip(status = invoice.deliveryStatus)
+                }
+                GhostPillButton(
+                    text = if (invoice.deliveryStatus == DeliveryStatus.SENT) {
+                        "ثبت ارسال نشده"
+                    } else {
+                        "ثبت ارسال شده"
+                    },
+                    onClick = {
+                        onSetDeliveryStatus(
+                            if (invoice.deliveryStatus == DeliveryStatus.SENT) {
+                                DeliveryStatus.NOT_SENT
+                            } else {
+                                DeliveryStatus.SENT
+                            },
+                        )
+                    },
+                    enabled = !uiState.isBusy,
+                )
                 if (!invoice.notes.isNullOrBlank()) {
                     DetailRow(label = "توضیحات", value = invoice.notes)
                 }
@@ -185,6 +241,19 @@ fun InvoiceDetailScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+                if (invoice.surchargeBasisPoints > 0 || invoice.surchargeAmount > 0) {
+                    DetailRow(
+                        label = "درصد اضافه " +
+                            "(${invoice.surchargePercent.toPersianMeasureText()}٪)",
+                    ) {
+                        RollingMoneyText(
+                            amountToman = invoice.surchargeAmount,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
                 if (invoice.discount > 0) {
                     DetailRow(label = "تخفیف") {
@@ -242,6 +311,22 @@ fun InvoiceDetailScreen(
                 }
             }
 
+            PaymentLedgerSection(invoice = invoice)
+
+            FormSection(title = "عکس رسید") {
+                WorkshopPhotoField(
+                    label = "عکس رسید",
+                    photoPath = invoice.receiptPhotoPath,
+                    directoryName = "invoice-receipts",
+                    helper = "عکس رسید پرداخت از گالری یا فایل انتخاب می‌شود و " +
+                        "داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    enabled = !uiState.isBusy,
+                    // فایل قبلی بعد از ذخیره موفق مسیر تازه پاک می‌شود.
+                    deleteFileOnRemove = false,
+                    onPhotoPathChange = onReceiptPhotoPathChange,
+                )
+            }
+
             if (uiState.paymentDone) {
                 Text(
                     text = "پرداخت ثبت شد.",
@@ -255,6 +340,32 @@ fun InvoiceDetailScreen(
                 invoice.remaining > 0
             ) {
                 FormSection(title = "ثبت پرداخت") {
+                    WorkshopDropdown(
+                        label = "نوع پرداخت",
+                        selectedText = uiState.paymentType.label,
+                        selectedIndex = PaymentType.entries.indexOf(uiState.paymentType),
+                        options = PaymentType.entries.map { it.label },
+                        onSelectIndex = { index ->
+                            onPaymentTypeChange(PaymentType.entries[index])
+                        },
+                    )
+                    if (uiState.paymentType == PaymentType.CHECK) {
+                        WorkshopTextField(
+                            label = "شماره چک *",
+                            value = uiState.checkNumber,
+                            error = uiState.checkNumberError,
+                            helper = "برای پرداخت چکی شماره چک لازم است",
+                            placeholder = "شماره چک…",
+                            onValueChange = onCheckNumberChange,
+                        )
+                        WorkshopDateField(
+                            label = "سررسید چک *",
+                            millis = uiState.checkDueAtMillis,
+                            error = uiState.checkDueError,
+                            helper = "از تقویم شمسی انتخاب کن",
+                            onSelect = onCheckDueAtChange,
+                        )
+                    }
                     WorkshopTextField(
                         label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
                         value = uiState.paymentText,
@@ -276,7 +387,18 @@ fun InvoiceDetailScreen(
                         )
                         GhostPillButton(
                             text = "تسویه کامل",
-                            onClick = onMarkPaid,
+                            onClick = {
+                                // چک ناقص اول خطای همان فیلد را نشان می‌دهد،
+                                // نه پنجره تأیید تسویه را.
+                                if (uiState.paymentType == PaymentType.CHECK &&
+                                    (uiState.checkNumber.isBlank() ||
+                                        uiState.checkDueAtMillis == null)
+                                ) {
+                                    onMarkPaid()
+                                } else {
+                                    showMarkPaidConfirm = true
+                                }
+                            },
                             enabled = !uiState.isBusy,
                         )
                     }
@@ -299,18 +421,47 @@ fun InvoiceDetailScreen(
                     icon = Icons.Filled.Delete,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (invoice.status) {
-                    InvoiceStatus.DRAFT -> GhostPillButton(
-                        text = "صدور سند",
-                        onClick = { onSetStatus(InvoiceStatus.ISSUED) },
+            uiState.actionError?.let { actionError ->
+                Text(
+                    text = actionError,
+                    color = WorkshopColors.Danger,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
+                    (invoice.type == InvoiceType.PROFORMA ||
+                        invoice.status == InvoiceStatus.DRAFT)
+                val canRevert = invoice.type == InvoiceType.INVOICE &&
+                    invoice.status != InvoiceStatus.CANCELLED &&
+                    (invoice.issuedConfirmedAt != null ||
+                        invoice.status != InvoiceStatus.DRAFT)
+                if (canIssue) {
+                    PrimaryPillButton(
+                        text = "صدور فاکتور",
+                        onClick = { showIssueConfirm = true },
+                        enabled = !uiState.isBusy,
+                        icon = Icons.Filled.Check,
+                    )
+                }
+                if (canRevert) {
+                    GhostPillButton(
+                        text = "برگرداندن به پیش‌فاکتور",
+                        onClick = { showRevertConfirm = true },
                         enabled = !uiState.isBusy,
                     )
+                }
+                when (invoice.status) {
                     InvoiceStatus.CANCELLED -> GhostPillButton(
                         text = "برگرداندن از لغو",
                         onClick = { onSetStatus(InvoiceStatus.ISSUED) },
                         enabled = !uiState.isBusy,
                     )
+                    InvoiceStatus.DRAFT -> Unit
                     else -> GhostPillButton(
                         text = "لغو سند",
                         onClick = { showCancelConfirm = true },
@@ -322,6 +473,48 @@ fun InvoiceDetailScreen(
         }
     }
 
+    if (showIssueConfirm) {
+        ConfirmDialog(
+            title = "صدور فاکتور",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} به فاکتور " +
+                "صادرشده تبدیل شود؟ تاریخ صدور امروز ثبت می‌شود و مانده‌اش " +
+                "در حساب مشتری شمرده می‌شود.",
+            confirmText = "صادر کن",
+            onConfirm = {
+                showIssueConfirm = false
+                onIssueInvoice()
+            },
+            onDismiss = { showIssueConfirm = false },
+        )
+    }
+    if (showRevertConfirm) {
+        ConfirmDialog(
+            title = "برگرداندن به پیش‌فاکتور",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} به " +
+                "پیش‌فاکتور پیش‌نویس برگردد؟ تاریخ تأیید صدور پاک می‌شود و " +
+                "مانده‌اش دیگر در حساب مشتری شمرده نمی‌شود؛ پرداخت‌های " +
+                "ثبت‌شده سر جایشان می‌مانند.",
+            confirmText = "برگردان",
+            onConfirm = {
+                showRevertConfirm = false
+                onRevertToProforma()
+            },
+            onDismiss = { showRevertConfirm = false },
+        )
+    }
+    if (showMarkPaidConfirm && invoice != null) {
+        ConfirmDialog(
+            title = "تسویه کامل",
+            message = "مانده سند (${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}) " +
+                "به صورت ${uiState.paymentType.label} تسویه و در دفتر پرداخت ثبت شود؟",
+            confirmText = "تسویه کن",
+            onConfirm = {
+                showMarkPaidConfirm = false
+                onMarkPaid()
+            },
+            onDismiss = { showMarkPaidConfirm = false },
+        )
+    }
     if (showCancelConfirm) {
         ConfirmDialog(
             title = "لغو سند",
@@ -346,5 +539,114 @@ fun InvoiceDetailScreen(
             },
             onDismiss = { showDeleteConfirm = false },
         )
+    }
+}
+
+/**
+ * دفتر پرداخت سند: آخرین پرداخت جدا و همه پرداخت‌ها با نوع، تاریخ و برای
+ * چک شماره و سررسید. سند قدیمیِ بدون دفتر، آخرین پرداخت ذخیره‌شده روی
+ * خودش را نشان می‌دهد.
+ */
+@Composable
+private fun PaymentLedgerSection(invoice: Invoice) {
+    val payments = invoice.payments.sortedWith(
+        compareByDescending<InvoicePayment> { it.paidAt }.thenByDescending { it.id },
+    )
+    val lastPayment = invoice.lastPayment
+    FormSection(title = "دفتر پرداخت‌ها") {
+        when {
+            lastPayment != null -> {
+                Text(
+                    text = "آخرین پرداخت",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                PaymentRow(payment = lastPayment)
+            }
+            invoice.lastPaymentType != null && invoice.lastPaymentAmount != null -> {
+                Text(
+                    text = "آخرین پرداخت",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                PaymentRow(
+                    payment = InvoicePayment(
+                        amount = invoice.lastPaymentAmount,
+                        type = invoice.lastPaymentType,
+                        checkNumber = invoice.lastPaymentCheckNumber,
+                        checkDueAt = invoice.lastPaymentCheckDueAt,
+                        paidAt = invoice.lastPaymentAt ?: 0,
+                    ),
+                )
+            }
+            payments.isEmpty() -> Text(
+                text = "هنوز پرداختی برای این سند ثبت نشده است.",
+                color = WorkshopColors.Muted,
+            )
+        }
+        if (payments.size > 1) {
+            Text(
+                text = "همه پرداخت‌ها",
+                style = MaterialTheme.typography.labelLarge,
+                color = WorkshopColors.KraftDeep,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            payments.forEach { payment ->
+                PaymentRow(payment = payment)
+            }
+        }
+    }
+}
+
+/** یک ردیف دفتر پرداخت با مبلغ غلتان، نوع و جزئیات چک. */
+@Composable
+private fun PaymentRow(payment: InvoicePayment) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(WorkshopColors.Surface2)
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = payment.type.label,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            RollingMoneyText(
+                amountToman = payment.amount,
+                unit = LocalCurrencyUnit.current,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        if (payment.paidAt > 0) {
+            Text(
+                text = "تاریخ پرداخت: ${formatPersianDate(payment.paidAt)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+            )
+        }
+        if (payment.type == PaymentType.CHECK) {
+            Text(
+                text = "شماره چک: ${payment.checkNumber?.toPersianDigits() ?: "—"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+            )
+            Text(
+                text = "سررسید چک: " +
+                    (payment.checkDueAt?.let { formatPersianDate(it) } ?: "—"),
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+            )
+        }
     }
 }

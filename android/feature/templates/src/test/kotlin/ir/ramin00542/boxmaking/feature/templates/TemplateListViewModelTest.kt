@@ -54,11 +54,14 @@ class TemplateListViewModelTest {
                 }
 
             override suspend fun getTemplate(id: Long): CuttingTemplate? = null
+            override fun observeTemplate(id: Long): Flow<CuttingTemplate?> =
+                flowOf(null)
             override suspend fun findByCode(code: String): CuttingTemplate? = null
             override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? =
                 template
 
             override suspend fun deleteTemplate(template: CuttingTemplate) = Unit
+            override suspend fun setTemplatePhotoPath(id: Long, photoPath: String?) = true
             override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
                 flowOf(emptyList())
         }
