@@ -152,7 +152,7 @@ object WorkshopSizes {
     val ScreenPadding = 12.dp
     val HeaderHeight = 68.dp
     val HeaderVerticalPadding = 4.dp
-    val HeaderActionWidth = 108.dp
+    val HeaderActionWidth = 136.dp
     val HeaderActionHeight = 42.dp
     val SearchHeight = 50.dp
     val SectionGap = 8.dp

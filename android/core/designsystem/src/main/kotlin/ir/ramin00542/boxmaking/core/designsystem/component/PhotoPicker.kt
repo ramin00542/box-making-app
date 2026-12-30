@@ -128,40 +128,35 @@ suspend fun copyWorkshopPhotoToPrivateStorage(
             "حجم عکس بیشتر از $WORKSHOP_PHOTO_MAX_SIZE_TEXT است؛ عکس کوچک‌تری انتخاب کن.",
         )
     }
-    // ابعاد واقعی خوانده می‌شود تا فایل غیرعکس یا خراب همین‌جا رد شود،
-    // نه بعداً در پیش‌نمایش.
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    try {
-        resolver.openInputStream(uri)?.use { input ->
-            BitmapFactory.decodeStream(input, null, bounds)
-        } ?: throw WorkshopPhotoException("خواندن عکس انجام نشد؛ دوباره انتخاب کن.")
-    } catch (e: WorkshopPhotoException) {
-        throw e
-    } catch (e: IOException) {
-        throw WorkshopPhotoException("خواندن عکس انجام نشد؛ دوباره انتخاب کن.")
-    } catch (e: SecurityException) {
-        throw WorkshopPhotoException("دسترسی خواندن این عکس داده نشد؛ دوباره انتخاب کن.")
-    }
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-        throw WorkshopPhotoException(
-            "این فایل عکس قابل نمایش نیست؛ یک عکس سالم انتخاب کن.",
-        )
-    }
-
     val safeDirectory = directoryName.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
         .ifBlank { "photos" }
     val directory = File(context.filesDir, safeDirectory)
     if (!directory.exists() && !directory.mkdirs()) {
         throw WorkshopPhotoException("ذخیره عکس در برنامه انجام نشد؛ دوباره تلاش کن.")
     }
-    val extension = photoExtension(bounds.outMimeType ?: mimeType)
+    // جریان عکس فقط یک بار باز و همان‌جا کپی می‌شود؛ بعضی گالری‌ها و
+    // مدیر فایل‌ها اجازه بازکردن دوم همان URI را نمی‌دهند و خواندن
+    // ابعاد قبل از کپی باعث خطای «خواندن عکس انجام نشد» می‌شد.
+    // بررسی ابعاد بعد از کپی روی فایل خصوصی انجام می‌شود.
+    val extension = photoExtension(mimeType)
     val target = File(
         directory,
         "photo_${System.currentTimeMillis()}_${UUID.randomUUID()}.$extension",
     )
     try {
-        val input = resolver.openInputStream(uri)
-            ?: throw WorkshopPhotoException("خواندن عکس انجام نشد؛ دوباره انتخاب کن.")
+        val input = try {
+            resolver.openInputStream(uri)
+        } catch (e: SecurityException) {
+            throw WorkshopPhotoException(
+                "دسترسی خواندن این عکس داده نشد؛ عکس را از گالری دوباره انتخاب کن.",
+            )
+        } catch (e: java.io.FileNotFoundException) {
+            throw WorkshopPhotoException(
+                "فایل عکس پیدا نشد؛ ممکن است جابه‌جا یا حذف شده باشد، دوباره انتخاب کن.",
+            )
+        } ?: throw WorkshopPhotoException(
+            "خواندن عکس انجام نشد؛ عکس دیگری انتخاب کن یا از «انتخاب از فایل» استفاده کن.",
+        )
         input.use { stream ->
             target.outputStream().use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -190,10 +185,26 @@ suspend fun copyWorkshopPhotoToPrivateStorage(
         throw e
     } catch (e: IOException) {
         target.delete()
-        throw WorkshopPhotoException("کپی عکس به برنامه انجام نشد؛ دوباره تلاش کن.")
+        throw WorkshopPhotoException(
+            "کپی عکس به برنامه انجام نشد؛ فضای خالی گوشی را بررسی و دوباره تلاش کن.",
+        )
     } catch (e: SecurityException) {
         target.delete()
-        throw WorkshopPhotoException("دسترسی خواندن این عکس داده نشد؛ دوباره انتخاب کن.")
+        throw WorkshopPhotoException(
+            "دسترسی خواندن این عکس داده نشد؛ عکس را از گالری دوباره انتخاب کن.",
+        )
+    }
+    // ابعاد واقعی فایل کپی‌شده خوانده می‌شود تا فایل غیرعکس یا خراب
+    // همین‌جا رد شود، نه بعداً در پیش‌نمایش. اگر قالب عکس روی این گوشی
+    // قابل رمزگشایی نیست ولی نوعش تصویری است، فایل نگه داشته می‌شود و
+    // پیش‌نمایش پیام خودش را نشان می‌دهد.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(target.absolutePath, bounds)
+    if ((bounds.outWidth <= 0 || bounds.outHeight <= 0) && mimeType == null) {
+        target.delete()
+        throw WorkshopPhotoException(
+            "این فایل عکس قابل نمایش نیست؛ یک عکس سالم انتخاب کن.",
+        )
     }
     target.absolutePath
 }
@@ -219,7 +230,7 @@ private fun queryDeclaredSize(context: Context, uri: Uri): Long? = try {
     null
 }
 
-private fun photoExtension(mimeType: String?): String = when (mimeType?.lowercase()) {
+internal fun photoExtension(mimeType: String?): String = when (mimeType?.lowercase()) {
     "image/jpeg", "image/jpg" -> "jpg"
     "image/png" -> "png"
     "image/webp" -> "webp"

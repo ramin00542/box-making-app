@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -307,7 +309,7 @@ fun PrimaryPillButton(
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -455,7 +457,8 @@ fun WorkshopCard(
     }
 }
 
-/** نوار جستجوی قرصی شیشه‌ای نسخه وب. */
+/** نوار جستجوی قرصی؛ متن با BasicTextField وسط‌چین عمودی است تا در
+ * ارتفاع جمع‌وجور از بالا و پایین بریده نشود. */
 @Composable
 fun PillSearchField(
     value: String,
@@ -464,72 +467,63 @@ fun PillSearchField(
     modifier: Modifier = Modifier,
     testTag: String? = null,
 ) {
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.SearchHeight)
             .clip(RoundedCornerShape(24.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
-            .padding(2.dp),
+            .padding(horizontal = 14.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(WorkshopSizes.SearchHeight - 4.dp)
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-            placeholder = {
+        Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = WorkshopColors.KraftDeep,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
                 Text(
                     text = placeholder,
                     color = WorkshopColors.Muted,
+                    style = fieldTextStyle(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            },
-            leadingIcon = {
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
+                cursorBrush = SolidColor(WorkshopColors.KraftDeep),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { }),
+            )
+        }
+        if (value.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .semantics { role = Role.Button }
+                    .clickable { onValueChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = WorkshopColors.KraftDeep,
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "پاک‌کردن جستجو",
+                    tint = WorkshopColors.Muted,
                 )
-            },
-            trailingIcon = if (value.isNotEmpty()) {
-                {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .semantics { role = Role.Button }
-                            .clickable { onValueChange("") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "پاک‌کردن جستجو",
-                            tint = WorkshopColors.Muted,
-                        )
-                    }
-                }
-            } else {
-                null
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { }),
-            singleLine = true,
-            textStyle = fieldTextStyle(),
-            shape = RoundedCornerShape(50),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = WorkshopColors.Surface,
-                unfocusedContainerColor = WorkshopColors.Surface,
-                focusedTextColor = WorkshopColors.Ink,
-                unfocusedTextColor = WorkshopColors.Ink,
-                cursorColor = WorkshopColors.KraftDeep,
-                focusedBorderColor = WorkshopColors.Kraft,
-                unfocusedBorderColor = WorkshopColors.Line,
-            ),
-        )
+            }
+        }
     }
 }
 
