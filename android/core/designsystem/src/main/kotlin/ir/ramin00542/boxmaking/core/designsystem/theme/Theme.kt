@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -213,19 +214,19 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
  */
 object WorkshopSpacing {
     /** حاشیه کناری همه صفحه‌ها و فهرست‌ها و فرم‌ها. */
-    val ScreenHorizontal = 20.dp
+    val ScreenHorizontal: Dp = 20.dp
 
     /** فاصله بین کارت‌های یک فهرست یا بخش‌های یک فرم و جزئیات. */
-    val CardGap = WorkshopSpacing.CardGap
+    val CardGap: Dp = 16.dp
 
     /** پدینگ داخلی کارت‌ها. */
-    val CardPadding = WorkshopSpacing.CardPadding
+    val CardPadding: Dp = 22.dp
 
     /** فاصله محتوای داخل کارت و ردیف‌های هم‌خانواده. */
-    val ContentGap = 12.dp
+    val ContentGap: Dp = 12.dp
 
     /** فاصله ریز برچسب و چیپ و نقطه وضعیت. */
-    val SmallGap = 8.dp
+    val SmallGap: Dp = 8.dp
 }
 
 /**
@@ -236,7 +237,7 @@ object WorkshopSpacing {
 object WorkshopSizes {
     // زبان نمونه مرجع: حاشیه صفحه سخاوتمند و فاصله کارت‌ها باز است تا
     // کارت‌های ذغالی روی مشکی خالص نفس بکشند.
-    val ScreenPadding = WorkshopSpacing.ScreenHorizontal
+    val ScreenPadding: Dp = WorkshopSpacing.ScreenHorizontal
     val HeaderHeight = 56.dp
     val HeaderVerticalPadding = 4.dp
     val HeaderActionWidth = 136.dp
@@ -248,13 +249,13 @@ object WorkshopSizes {
     val PrimaryButtonHeight = 58.dp
     val SearchHeight = 50.dp
     val SectionGap = 14.dp
-    val CardGap = WorkshopSpacing.CardGap
+    val CardGap: Dp = WorkshopSpacing.CardGap
 
     /** شعاع کارت‌های تخت ذغالی نمونه؛ خیلی گرد و بدون سایه سنگین. */
     val CardRadius = 28.dp
 
     /** پدینگ داخلی کارت‌ها؛ فاصله سخاوتمند نمونه. */
-    val CardPadding = WorkshopSpacing.CardPadding
+    val CardPadding: Dp = WorkshopSpacing.CardPadding
     val EmptyStateHeight = 224.dp
     val BottomNavHeight = 58.dp
     val BottomNavHorizontalPadding = 16.dp
