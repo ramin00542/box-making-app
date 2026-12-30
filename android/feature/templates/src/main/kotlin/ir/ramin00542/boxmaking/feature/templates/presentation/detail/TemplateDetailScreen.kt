@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -378,7 +377,7 @@ private fun StarredTogglePill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (isStarred) Icons.Filled.Star else Icons.Filled.StarBorder,
+            imageVector = if (isStarred) Icons.Filled.Star else Icons.Filled.Star,
             contentDescription = null,
             tint = if (isStarred) WorkshopColors.KraftDeep else WorkshopColors.Muted,
             modifier = Modifier.size(18.dp),

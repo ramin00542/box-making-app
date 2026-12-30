@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -242,7 +241,7 @@ private fun TemplateCard(
                 icon = if (template.isStarred) {
                     Icons.Filled.Star
                 } else {
-                    Icons.Filled.StarBorder
+                    Icons.Filled.Star
                 },
                 description = if (template.isStarred) {
                     "برداشتن ستاره قالب"
@@ -432,7 +431,7 @@ private fun StarredFilterChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (selected) Icons.Filled.Star else Icons.Filled.StarBorder,
+            imageVector = if (selected) Icons.Filled.Star else Icons.Filled.Star,
             contentDescription = null,
             tint = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Muted,
             modifier = Modifier.size(18.dp),
