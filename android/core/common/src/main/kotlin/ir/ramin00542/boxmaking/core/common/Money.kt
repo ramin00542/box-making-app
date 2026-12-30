@@ -66,3 +66,80 @@ fun moneyDigitCells(displayValue: Long): List<MoneyDigitCell> {
     }
     return cells
 }
+
+/**
+ * نتیجه خواندن مبلغ تایپ‌شده کاربر؛ [amountToman] فقط وقتی معتبر است
+ * پر می‌شود و [error] پیام فارسی روشن همان فیلد است. خالی بودن با
+ * [allowEmpty] جدا می‌شود تا فرم هنگام تایپ خطای زودهنگام ندهد ولی
+ * هنگام ثبت، مبلغ خالی هم خطا بگیرد.
+ */
+data class MoneyInputCheck(
+    val amountToman: Long?,
+    val error: String?,
+) {
+    val isValid: Boolean get() = error == null && amountToman != null
+}
+
+/**
+ * بررسی یکدست مبلغ تایپ‌شده برای ثبت پرداخت، هدف و خرج: رقم فارسی و
+ * جداکننده قبول است، مبلغ ریالی باید مضرب ۱۰ باشد، صفر و منفی و
+ * سرریز و حروف خطای روشن می‌گیرند و اگر [maxToman] داده شود مبلغ
+ * بیشتر از سقف (مثل مانده فاکتور) هم همان لحظه خطا می‌دهد و ثبت
+ * نمی‌شود؛ مبلغ بی‌صدا به سقف برنمی‌گردد تا عدد تایپ‌شده با اسلایدر
+ * و درصد و مانده بعد از پرداخت گمراه‌کننده نشود.
+ */
+fun checkMoneyInput(
+    raw: String,
+    unit: CurrencyUnit,
+    maxToman: Long? = null,
+    allowEmpty: Boolean = false,
+    emptyMessage: String = "مبلغ را وارد کن.",
+    maxMessage: String? = null,
+): MoneyInputCheck {
+    val normalized = normalizeNumberText(raw)
+    if (normalized.isEmpty()) {
+        return if (allowEmpty) {
+            MoneyInputCheck(amountToman = null, error = null)
+        } else {
+            MoneyInputCheck(amountToman = null, error = emptyMessage)
+        }
+    }
+    val digitsOnly = normalized.removePrefix("-")
+    if (digitsOnly.isEmpty() || !digitsOnly.all { it.isDigit() }) {
+        return MoneyInputCheck(
+            amountToman = null,
+            error = "مبلغ باید فقط عدد صحیح ${unit.label} باشد.",
+        )
+    }
+    // سرریز: رقم‌های معنادار بیشتر از ظرفیت Long یعنی مبلغ خیلی بزرگ.
+    val significant = digitsOnly.trimStart('0')
+    val value = normalized.toLongOrNull()
+    if (value == null || significant.length > 18) {
+        return MoneyInputCheck(
+            amountToman = null,
+            error = "مبلغ واردشده خیلی بزرگ است؛ مبلغ درست را وارد کن.",
+        )
+    }
+    if (value <= 0L) {
+        return MoneyInputCheck(
+            amountToman = null,
+            error = "مبلغ باید بیشتر از صفر باشد.",
+        )
+    }
+    if (unit == CurrencyUnit.RIAL && value % 10L != 0L) {
+        return MoneyInputCheck(
+            amountToman = null,
+            error = "مبلغ ریالی باید مضرب ۱۰ باشد تا تومان صحیح بماند.",
+        )
+    }
+    val amountToman = if (unit == CurrencyUnit.RIAL) value / 10 else value
+    if (maxToman != null && amountToman > maxToman) {
+        return MoneyInputCheck(
+            amountToman = null,
+            error = maxMessage
+                ?: "مبلغ از سقف مجاز ${maxToman.toMoneyText(unit)} بیشتر " +
+                    "است و ثبت نمی‌شود.",
+        )
+    }
+    return MoneyInputCheck(amountToman = amountToman, error = null)
+}

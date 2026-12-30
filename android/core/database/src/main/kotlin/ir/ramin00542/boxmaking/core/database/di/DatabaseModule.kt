@@ -22,6 +22,7 @@ import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_3_4
 import ir.ramin00542.boxmaking.core.database.entity.DEFAULT_EXPENSE_CATEGORIES
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_4_5
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_5_6
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_6_7
 import javax.inject.Singleton
 
 @Module
@@ -43,6 +44,7 @@ object DatabaseModule {
                 MIGRATION_3_4,
                 MIGRATION_4_5,
                 MIGRATION_5_6,
+                MIGRATION_6_7,
             )
             .addCallback(
                 object : RoomDatabase.Callback() {

@@ -73,9 +73,11 @@ object WorkshopColors {
     // عنوان پشت جستجو خوانده نشود. حس شیشه از گرادیان عمودی ملایم
     // GlassHighlight در لبه بالا به GlassSurface و مرز روشن و سایه نرم
     // کم می‌آید؛ تاری (blur) ندارد تا لگ و سنگینی نیاورد.
-    var GlassSurface by mutableStateOf(Color(0xF2F7F8FA))
+    var GlassSurface by mutableStateOf(Color(0xFFF7F8FA))
+    /** سطح کاملاً مات برگه‌های انتخاب و منوهای کشویی؛ محتوای پشت برگه هرگز دیده نمی‌شود. */
+    var SheetSurface by mutableStateOf(Color(0xFFFFFFFF))
     var GlassBorder by mutableStateOf(Color(0xE6C9D2DE))
-    var GlassHighlight by mutableStateOf(Color(0xFAFFFFFF))
+    var GlassHighlight by mutableStateOf(Color(0xFFFFFFFF))
     val HeaderText = Color(0xFFF5F5F0)
     val HeaderSub = Color(0xFFC9D6B8)
     val HeaderButtonText = Color(0xFF0A0F02)
@@ -134,9 +136,10 @@ object WorkshopColors {
             // شیشه روی مشکی خالص: ذغالی کمی روشن‌تر از کارت با هایلایت
             // لبه بالا و مرز سفید کم‌آلفا؛ آلفای بالا خوانایی متن روشن
             // و خاکستری را روی آن حفظ می‌کند.
-            GlassSurface = Color(0xF21D1D1D)
+            GlassSurface = Color(0xFF1D1D1D)
+            SheetSurface = Color(0xFF1A1A1A)
             GlassBorder = Color(0x59FFFFFF)
-            GlassHighlight = Color(0xF52B2B2B)
+            GlassHighlight = Color(0xFF2B2B2B)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
             )
@@ -170,9 +173,10 @@ object WorkshopColors {
             // شیشه روی سفید: سفید تقریباً مات با ته‌رنگ خاکستری خیلی
             // روشن و مرز خاکستری روشن؛ سبز در سطح شیشه نمی‌آید و متن
             // مشکی و خاکستری روی آن خوانا می‌ماند.
-            GlassSurface = Color(0xF2F7F8FA)
+            GlassSurface = Color(0xFFF7F8FA)
+            SheetSurface = Color(0xFFFFFFFF)
             GlassBorder = Color(0xE6C9D2DE)
-            GlassHighlight = Color(0xFAFFFFFF)
+            GlassHighlight = Color(0xFFFFFFFF)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
             )

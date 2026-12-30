@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,10 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
-import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -77,11 +80,16 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
+import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_OPTIONS
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_OTHER
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 
@@ -113,6 +121,7 @@ fun ExpenseEditScreen(
     onBack: () -> Unit,
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showBladeSheet by remember { mutableStateOf(false) }
     val requestBack: () -> Unit = {
         when {
             uiState.isSaving -> Unit
@@ -166,11 +175,15 @@ fun ExpenseEditScreen(
         // مبلغ معتبر جاری برای کارت مبلغ بالای فرم و متن دکمه ذخیره؛
         // مبلغ خالی یا نامعتبر پیش‌نمایش و مبلغ روی دکمه ندارد و خطایش
         // کنار فیلد مبلغ می‌آید.
-        val previewAmountToman = try {
-            parseMoneyInput(uiState.amountText, uiState.currencyUnit)
-        } catch (e: NumberFormatException) {
-            null
-        }
+        // بررسی زنده مبلغ خرج: صفر و منفی و سرریز و ریالی غیرمضرب ۱۰
+        // همان لحظه کنار فیلد خطا می‌گیرد و پیش‌نمایش و مبلغ روی دکمه
+        // ذخیره فقط از مبلغ معتبر می‌آید.
+        val amountCheck = checkMoneyInput(
+            raw = uiState.amountText,
+            unit = uiState.currencyUnit,
+            allowEmpty = true,
+        )
+        val previewAmountToman = amountCheck.amountToman
         val categoryNames = uiState.data.categories.map { it.name }
             .ifEmpty { listOf(uiState.categoryName) }
         // دسته‌های پرتکرار و اخیر برای چیپ‌های سریع زیر مبلغ؛ فهرست
@@ -221,7 +234,21 @@ fun ExpenseEditScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = effectiveCategoryName,
+                            text = if (effectiveCategoryName ==
+                                BLADE_CATEGORY_NAME
+                            ) {
+                                val detail = buildBladeCategoryDetail(
+                                    selected = uiState.bladeSelected,
+                                    otherText = uiState.bladeOtherText,
+                                )
+                                if (detail == null) {
+                                    effectiveCategoryName
+                                } else {
+                                    "$effectiveCategoryName · $detail"
+                                }
+                            } else {
+                                effectiveCategoryName
+                            },
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
@@ -262,7 +289,8 @@ fun ExpenseEditScreen(
                 WorkshopTextField(
                     label = "مبلغ (${uiState.currencyUnit.label}) *",
                     value = uiState.amountText,
-                    error = uiState.fieldErrors["amount"],
+                    error = amountCheck.error
+                        ?: uiState.fieldErrors["amount"],
                     helper = "مبلغ را به ${uiState.currencyUnit.label} " +
                         "وارد کن؛ ذخیره همیشه تومان صحیح است" +
                         (if (uiState.currencyUnit == CurrencyUnit.RIAL) {
@@ -327,6 +355,11 @@ fun ExpenseEditScreen(
                                             newCategoryText = "",
                                         )
                                     }
+                                    if (categoryName ==
+                                        BLADE_CATEGORY_NAME
+                                    ) {
+                                        showBladeSheet = true
+                                    }
                                 },
                             )
                         }
@@ -355,8 +388,92 @@ fun ExpenseEditScreen(
                                 newCategoryText = "",
                             )
                         }
+                        if (categoryNames[index] == BLADE_CATEGORY_NAME) {
+                            showBladeSheet = true
+                        }
                     },
                 )
+                if (effectiveCategoryName == BLADE_CATEGORY_NAME) {
+                    // ردیف جزئیات دسته تیک‌دار؛ زدن آن پاپ‌آپ تیک‌های
+                    // تیغ و قالب و زینک و سایر را باز می‌کند.
+                    val bladeDetailText = buildBladeCategoryDetail(
+                        selected = uiState.bladeSelected,
+                        otherText = uiState.bladeOtherText,
+                    )
+                    Column {
+                        Text(
+                            text = "جزئیات تیغ و قالب و زینک *",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = WorkshopColors.Ink,
+                            modifier = Modifier.padding(
+                                start = 8.dp,
+                                bottom = 5.dp,
+                            ),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = WorkshopSizes.FieldHeight)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(WorkshopColors.Surface2)
+                                .border(
+                                    1.dp,
+                                    if (uiState.fieldErrors
+                                            .containsKey("categoryDetail")
+                                    ) {
+                                        WorkshopColors.Danger
+                                    } else {
+                                        WorkshopColors.Line
+                                    },
+                                    RoundedCornerShape(20.dp),
+                                )
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription =
+                                        "جزئیات تیغ و قالب و زینک: " +
+                                            (bladeDetailText
+                                                ?: "انتخاب نشده")
+                                }
+                                .clickable { showBladeSheet = true }
+                                .padding(
+                                    horizontal = 16.dp,
+                                    vertical = 12.dp,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = bladeDetailText
+                                    ?: "تیغ، قالب، زینک یا سایر را تیک بزن…",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (bladeDetailText == null) {
+                                    WorkshopColors.Muted
+                                } else {
+                                    WorkshopColors.Ink
+                                },
+                            )
+                            Icon(
+                                imageVector =
+                                    Icons.Filled.KeyboardArrowDown,
+                                contentDescription =
+                                    "انتخاب جزئیات تیغ و قالب و زینک",
+                                tint = WorkshopColors.Muted,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        uiState.fieldErrors["categoryDetail"]?.let { error ->
+                            Text(
+                                text = error,
+                                color = WorkshopColors.Danger,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(
+                                    start = 8.dp,
+                                    top = 4.dp,
+                                ),
+                            )
+                        }
+                    }
+                }
                 WorkshopTextField(
                     label = "افزودن دسته تازه",
                     value = uiState.newCategoryText,
@@ -562,6 +679,177 @@ fun ExpenseEditScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         )
     }
+    if (showBladeSheet) {
+        BladeCategorySheet(
+            selected = uiState.bladeSelected,
+            otherText = uiState.bladeOtherText,
+            onDismiss = { showBladeSheet = false },
+            onConfirm = { selected, otherText ->
+                onUpdate {
+                    it.copy(
+                        categoryName = BLADE_CATEGORY_NAME,
+                        newCategoryText = "",
+                        bladeSelected = selected,
+                        bladeOtherText = otherText,
+                    )
+                }
+                showBladeSheet = false
+            },
+        )
+    }
+}
+
+/**
+ * پاپ‌آپ تیک‌های دسته «تیغ و قالب و زینک»: هر کدام از تیغ و قالب و
+ * زینک جدا تیک می‌خورد و گزینه «سایر» متن خودش را از کاربر می‌گیرد.
+ * برگه مات است و با لمس بیرون و برگشت و دکمه انصراف بدون تغییر بسته
+ * می‌شود؛ تأیید فقط وقتی فعال است که دست‌کم یک تیک خورده باشد و متن
+ * سایر، اگر تیک خورده، خالی نباشد.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BladeCategorySheet(
+    selected: Set<String>,
+    otherText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>, String) -> Unit,
+) {
+    var picked by remember(selected) { mutableStateOf(selected) }
+    var other by remember(otherText) { mutableStateOf(otherText) }
+    val otherMissing = BLADE_CATEGORY_OTHER in picked && other.isBlank()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+        ),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = WorkshopColors.SheetSurface,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { WorkshopSheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = BLADE_CATEGORY_NAME,
+                style = MaterialTheme.typography.titleMedium,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = "هر کدام را که این خرج برایش است تیک بزن؛ " +
+                    "می‌تواند چند تا با هم باشد.",
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            (BLADE_CATEGORY_OPTIONS + BLADE_CATEGORY_OTHER)
+                .forEach { option ->
+                    val checked = option in picked
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (checked) {
+                                    WorkshopColors.KraftSoft
+                                } else {
+                                    WorkshopColors.Surface2
+                                },
+                            )
+                            .border(
+                                1.dp,
+                                if (checked) {
+                                    WorkshopColors.Kraft
+                                } else {
+                                    WorkshopColors.Line
+                                },
+                                RoundedCornerShape(20.dp),
+                            )
+                            .semantics {
+                                role = Role.Checkbox
+                                this.selected = checked
+                                contentDescription = option
+                            }
+                            .clickable {
+                                picked = if (checked) {
+                                    picked - option
+                                } else {
+                                    picked + option
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { isChecked ->
+                                picked = if (isChecked) {
+                                    picked + option
+                                } else {
+                                    picked - option
+                                }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = WorkshopColors.Kraft,
+                                checkmarkColor = WorkshopColors.OnKraft,
+                                uncheckedColor = WorkshopColors.Muted,
+                            ),
+                        )
+                        Text(
+                            text = option,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = WorkshopColors.Ink,
+                            fontWeight = if (checked) {
+                                FontWeight.ExtraBold
+                            } else {
+                                FontWeight.Medium
+                            },
+                        )
+                    }
+                }
+            if (BLADE_CATEGORY_OTHER in picked) {
+                WorkshopTextField(
+                    label = "متن سایر *",
+                    value = other,
+                    error = if (otherMissing) {
+                        "متن گزینه «سایر» را بنویس."
+                    } else {
+                        null
+                    },
+                    placeholder = "مثلاً برش لیزری…",
+                    onValueChange = { other = it },
+                )
+            }
+            if (picked.isEmpty()) {
+                Text(
+                    text = "دست‌کم یکی از تیغ، قالب، زینک یا سایر " +
+                        "را تیک بزن.",
+                    color = WorkshopColors.Danger,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            PrimaryPillButton(
+                text = "تأیید جزئیات",
+                onClick = { onConfirm(picked, other.trim()) },
+                enabled = picked.isNotEmpty() && !otherMissing,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GhostPillButton(
+                text = "انصراف",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /**
@@ -692,8 +980,9 @@ private fun SearchableLinkSelector(
                 skipPartiallyExpanded = true,
             ),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            containerColor = WorkshopColors.GlassSurface,
+            containerColor = WorkshopColors.SheetSurface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
+            dragHandle = { WorkshopSheetDragHandle() },
         ) {
             Column(
                 modifier = Modifier

@@ -893,6 +893,19 @@ private fun fieldTextStyle(): TextStyle =
         ),
     )
 
+
+/** دسته کشیدن یکدست همه برگه‌های انتخاب؛ روی سطح مات برگه خوانا است. */
+@Composable
+fun WorkshopSheetDragHandle() {
+    Box(
+        modifier = Modifier
+            .padding(top = 12.dp, bottom = 4.dp)
+            .size(width = 44.dp, height = 5.dp)
+            .clip(RoundedCornerShape(50))
+            .background(WorkshopColors.Muted.copy(alpha = 0.55f)),
+    )
+}
+
 /**
  * انتخاب از فهرست با برگه پایینی گرد و نرم هم‌سبک برنامه؛ منوی پیش‌فرض
  * متریال دیگر استفاده نمی‌شود. گزینه انتخاب‌شده نشان و تیک دارد و برگه
@@ -997,26 +1010,17 @@ fun WorkshopDropdown(
     }
 
     if (sheetOpen) {
-        // ظرف برگه شیشه‌ای برجسته است: گرادیان هایلایت لبه بالا و مرز
-        // روشن روی خود برگه می‌نشیند و رنگ ظرف شفاف می‌ماند تا همان
-        // سطح دیده شود؛ آلفای بالای شیشه خوانایی گزینه‌ها را حفظ می‌کند.
+        // ظرف برگه کاملاً مات است تا محتوای صفحه پشت آن دیده نشود و
+        // عنوان و گزینه‌ها با صفحه پشت قاطی نشوند؛ شیشه ملایم روی
+        // کارت‌ها می‌ماند، نه روی ظرف برگه انتخاب.
         val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
-            modifier = Modifier.workshopGlass(sheetShape, prominent = true),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = sheetShape,
-            containerColor = Color.Transparent,
+            containerColor = WorkshopColors.SheetSurface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 4.dp)
-                        .size(width = 44.dp, height = 5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(WorkshopColors.Line),
-                )
-            },
+            dragHandle = { WorkshopSheetDragHandle() },
         ) {
             Column(
                 modifier = Modifier

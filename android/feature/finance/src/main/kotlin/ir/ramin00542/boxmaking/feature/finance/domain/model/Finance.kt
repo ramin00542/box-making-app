@@ -13,6 +13,83 @@ enum class ExpensePaymentType(val value: String, val label: String) {
     }
 }
 
+/** نام تازه دسته تیک‌دار خرج؛ هر کدام از تیغ و قالب و زینک جدا تیک می‌خورد. */
+const val BLADE_CATEGORY_NAME = "تیغ و قالب و زینک"
+
+/** نام قدیمی همان دسته؛ خرج قبلی با این نام به نام تازه برمی‌گردد. */
+const val LEGACY_BLADE_CATEGORY_NAME = "تیغ و قالب‌سازی"
+
+/** گزینه‌های تیک‌خورده دسته تیغ و قالب و زینک، به ترتیب نمایش. */
+val BLADE_CATEGORY_OPTIONS: List<String> = listOf("تیغ", "قالب", "زینک")
+
+/** گزینه «سایر» دسته تیغ و قالب و زینک که کاربر متنش را خودش می‌نویسد. */
+const val BLADE_CATEGORY_OTHER = "سایر"
+
+/** نام قدیمی دسته به نام تازه؛ بقیه نام‌ها همان‌طور که هستند. */
+fun normalizeExpenseCategoryName(name: String): String =
+    if (name.trim() == LEGACY_BLADE_CATEGORY_NAME) {
+        BLADE_CATEGORY_NAME
+    } else {
+        name.trim()
+    }
+
+/**
+ * ساخت متن جزئیات دسته از تیک‌ها: گزینه‌های آماده به ترتیب ثابت و
+ * «سایر» با متن کاربر، مثل «تیغ، زینک» یا «قالب، سایر: برش لیزری».
+ * هیچ تیکی یعنی null تا خرج بدون جزئیات ذخیره شود.
+ */
+fun buildBladeCategoryDetail(
+    selected: Set<String>,
+    otherText: String,
+): String? {
+    val parts = BLADE_CATEGORY_OPTIONS.filter { it in selected }
+        .toMutableList()
+    if (BLADE_CATEGORY_OTHER in selected) {
+        val cleanOther = otherText.trim()
+        parts += if (cleanOther.isBlank()) {
+            BLADE_CATEGORY_OTHER
+        } else {
+            "$BLADE_CATEGORY_OTHER: $cleanOther"
+        }
+    }
+    return parts.joinToString("، ").ifBlank { null }
+}
+
+/**
+ * خواندن جزئیات ذخیره‌شده دسته برای تیک‌های فرم ویرایش؛ متن ناشناخته
+ * به‌عنوان «سایر» با همان متن برمی‌گردد تا داده قبلی گم نشود.
+ */
+fun parseBladeCategoryDetail(
+    detail: String?,
+): Pair<Set<String>, String> {
+    if (detail.isNullOrBlank()) return emptySet<String>() to ""
+    val selected = mutableSetOf<String>()
+    var otherText = ""
+    detail.split("،", ",").map { it.trim() }
+        .filter { it.isNotBlank() }
+        .forEach { part ->
+            when {
+                part in BLADE_CATEGORY_OPTIONS -> selected += part
+                part == BLADE_CATEGORY_OTHER ->
+                    selected += BLADE_CATEGORY_OTHER
+                part.startsWith("$BLADE_CATEGORY_OTHER:") -> {
+                    selected += BLADE_CATEGORY_OTHER
+                    otherText = part.removePrefix("$BLADE_CATEGORY_OTHER:")
+                        .trim()
+                }
+                else -> {
+                    selected += BLADE_CATEGORY_OTHER
+                    otherText = if (otherText.isBlank()) {
+                        part
+                    } else {
+                        "$otherText، $part"
+                    }
+                }
+            }
+        }
+    return selected to otherText
+}
+
 /**
  * یک خرج کارگاه؛ مبلغ تومان صحیح و تاریخ‌ها میلی‌ثانیه epoch.
  * اتصال‌ها اختیاری‌اند و نام snapshot می‌ماند تا با حذف مشتری، قالب یا
@@ -23,6 +100,8 @@ data class Expense(
     val title: String,
     val amount: Long,
     val categoryName: String,
+    /** جزئیات تیک‌خورده دسته تیغ و قالب و زینک؛ بقیه دسته‌ها null. */
+    val categoryDetail: String? = null,
     val expenseAt: Long,
     val paymentType: ExpensePaymentType = ExpensePaymentType.CASH,
     val checkNumber: String? = null,
@@ -47,6 +126,18 @@ data class Expense(
         get() = customerId == null && templateId == null && invoiceId == null &&
             customerName.isNullOrBlank() && templateName.isNullOrBlank() &&
             invoiceNumber.isNullOrBlank()
+
+    /**
+     * برچسب دسته برای کارت و جزئیات و فیلتر: نام دسته با جزئیات
+     * تیک‌خورده‌اش، مثل «تیغ و قالب و زینک · تیغ، زینک». گروه‌بندی
+     * سهم دسته‌ها با خود [categoryName] است، نه این برچسب.
+     */
+    val categoryLabel: String
+        get() = if (categoryDetail.isNullOrBlank()) {
+            categoryName
+        } else {
+            "$categoryName · $categoryDetail"
+        }
 
     /** برچسب اتصال‌ها برای کارت و جزئیات، با نام هر اتصال. */
     val linkLabel: String?

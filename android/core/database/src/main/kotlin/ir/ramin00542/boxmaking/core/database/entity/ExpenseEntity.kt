@@ -72,6 +72,12 @@ data class ExpenseEntity(
     val title: String,
     val amount: Long,
     val categoryName: String,
+    /**
+     * جزئیات تیک‌خورده دسته «تیغ و قالب و زینک» مثل «تیغ، زینک» یا
+     * «قالب، سایر: برش لیزری»؛ برای بقیه دسته‌ها null است. نام دسته
+     * جدا می‌ماند تا فیلتر و سهم دسته‌ها گروهی درست بماند.
+     */
+    val categoryDetail: String? = null,
     val expenseAt: Long,
     /** روش پرداخت: cash، transfer یا check. */
     val paymentType: String = "cash",
@@ -98,7 +104,7 @@ data class ExpenseEntity(
 val DEFAULT_EXPENSE_CATEGORIES: List<String> = listOf(
     "مقوا و ورق",
     "چاپ",
-    "تیغ و قالب‌سازی",
+    "تیغ و قالب و زینک",
     "چسب و ملزومات",
     "دستمزد",
     "اجاره",

@@ -98,7 +98,7 @@ fun ExpenseDetailScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = expense?.title ?: "خرج",
-            subtitle = expense?.categoryName,
+            subtitle = expense?.categoryLabel,
             onBack = { if (!uiState.isBusy) onBack() },
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
@@ -149,7 +149,7 @@ fun ExpenseDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = expense.categoryName + " · " +
+                            text = expense.categoryLabel + " · " +
                                 formatPersianDate(expense.expenseAt),
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodyMedium,
@@ -181,7 +181,7 @@ fun ExpenseDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 DetailRow(label = "عنوان", value = expense.title)
-                DetailRow(label = "دسته خرج", value = expense.categoryName)
+                DetailRow(label = "دسته خرج", value = expense.categoryLabel)
                 DetailRow(
                     label = "تاریخ خرج",
                     value = formatPersianDate(expense.expenseAt),

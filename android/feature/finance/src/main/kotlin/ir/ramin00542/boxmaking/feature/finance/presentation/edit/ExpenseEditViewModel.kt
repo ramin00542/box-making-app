@@ -7,11 +7,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
-import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_OTHER
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
+import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
+import ir.ramin00542.boxmaking.feature.finance.domain.model.parseBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
 import ir.ramin00542.boxmaking.feature.finance.domain.usecase.GetExpenseUseCase
@@ -36,6 +41,9 @@ data class ExpenseEditUiState(
     val amountText: String = "",
     val categoryName: String = "مقوا و ورق",
     val newCategoryText: String = "",
+    /** تیک‌های دسته تیغ و قالب و زینک و متن گزینه سایر آن. */
+    val bladeSelected: Set<String> = emptySet(),
+    val bladeOtherText: String = "",
     val expenseAtMillis: Long? = null,
     val paymentType: ExpensePaymentType = ExpensePaymentType.CASH,
     val checkNumber: String = "",
@@ -118,6 +126,14 @@ class ExpenseEditViewModel @Inject constructor(
                                 state.currencyUnit,
                             ),
                             categoryName = expense.categoryName,
+                            bladeSelected =
+                                parseBladeCategoryDetail(
+                                    expense.categoryDetail,
+                                ).first,
+                            bladeOtherText =
+                                parseBladeCategoryDetail(
+                                    expense.categoryDetail,
+                                ).second,
                             expenseAtMillis = expense.expenseAt,
                             paymentType = expense.paymentType,
                             checkNumber = expense.checkNumber.orEmpty(),
@@ -166,29 +182,48 @@ class ExpenseEditViewModel @Inject constructor(
     fun save() {
         val state = local.value
         if (state.isSaving || state.notFound || state.isLoading) return
-        val amount = try {
-            parseMoneyInput(state.amountText, state.currencyUnit)
-        } catch (e: NumberFormatException) {
-            null
-        }
+        val amountCheck = checkMoneyInput(
+            raw = state.amountText,
+            unit = state.currencyUnit,
+            emptyMessage = "مبلغ خرج را وارد کن.",
+        )
+        val amount = amountCheck.amountToman
         if (amount == null) {
             local.update {
                 it.copy(
                     fieldErrors = mapOf(
-                        "amount" to "مبلغ خرج باید عدد صحیح " +
-                            "${state.currencyUnit.label} و بیشتر از صفر باشد" +
-                            if (state.currencyUnit == CurrencyUnit.RIAL) {
-                                " و مضرب ۱۰ باشد."
-                            } else {
-                                "."
-                            },
+                        "amount" to (amountCheck.error
+                            ?: "مبلغ خرج معتبر نیست."),
                     ),
                 )
             }
             return
         }
-        val category = state.newCategoryText.trim()
-            .ifBlank { state.categoryName }
+        val category = normalizeExpenseCategoryName(
+            state.newCategoryText.trim().ifBlank { state.categoryName },
+        )
+        val categoryDetail = if (category == BLADE_CATEGORY_NAME) {
+            buildBladeCategoryDetail(
+                selected = state.bladeSelected,
+                otherText = state.bladeOtherText,
+            )
+        } else {
+            null
+        }
+        if (category == BLADE_CATEGORY_NAME &&
+            BLADE_CATEGORY_OTHER in state.bladeSelected &&
+            state.bladeOtherText.isBlank()
+        ) {
+            local.update {
+                it.copy(
+                    fieldErrors = mapOf(
+                        "categoryDetail" to
+                            "متن گزینه «سایر» دسته تیغ و قالب و زینک را بنویس.",
+                    ),
+                )
+            }
+            return
+        }
         val recurringDay = state.recurringDayText.trim()
             .let { text ->
                 ir.ramin00542.boxmaking.core.common.normalizeNumberText(text)
@@ -199,6 +234,7 @@ class ExpenseEditViewModel @Inject constructor(
             title = state.title,
             amount = amount,
             categoryName = category,
+            categoryDetail = categoryDetail,
             expenseAt = state.expenseAtMillis ?: 0L,
             paymentType = state.paymentType,
             checkNumber = state.checkNumber.ifBlank { null }

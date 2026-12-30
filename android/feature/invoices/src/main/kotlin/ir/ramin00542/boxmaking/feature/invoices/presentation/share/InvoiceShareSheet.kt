@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +22,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -41,6 +46,7 @@ import androidx.core.content.FileProvider
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.ThemeMode
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.invoiceShareText
@@ -64,6 +70,7 @@ fun InvoiceShareSheet(
     settings: AppSettings,
     currencyUnit: CurrencyUnit,
     onDismiss: () -> Unit,
+    onShareTextWithFileChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -75,6 +82,11 @@ fun InvoiceShareSheet(
     }
     var busyFormat by remember { mutableStateOf<InvoiceShareFormat?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    // کلید ارسال متن همراه فایل؛ انتخاب کاربر ماندگار ذخیره می‌شود و
+    // خاموش یعنی عکس و PDF و فایل اکسل تنها ارسال می‌شوند.
+    var shareTextWithFile by remember(settings.shareInvoiceTextWithFile) {
+        mutableStateOf(settings.shareInvoiceTextWithFile)
+    }
 
     fun share(format: InvoiceShareFormat) {
         if (busyFormat != null) return
@@ -140,10 +152,20 @@ fun InvoiceShareSheet(
                         Intent.EXTRA_SUBJECT,
                         "${invoiceDocumentTitle(invoice)} ${invoice.number}",
                     )
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        invoiceShareText(invoice, settings, currencyUnit),
-                    )
+                    if (invoiceShareIncludesText(
+                            format,
+                            shareTextWithFile,
+                        )
+                    ) {
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            invoiceShareText(
+                                invoice,
+                                settings,
+                                currencyUnit,
+                            ),
+                        )
+                    }
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(
@@ -164,21 +186,15 @@ fun InvoiceShareSheet(
         onDismissRequest = { if (busyFormat == null) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = WorkshopColors.GlassSurface,
+        containerColor = WorkshopColors.SheetSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 4.dp)
-                    .size(width = 44.dp, height = 5.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(WorkshopColors.Line),
-            )
-        },
+        dragHandle = { WorkshopSheetDragHandle() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 640.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -195,6 +211,48 @@ fun InvoiceShareSheet(
                 color = WorkshopColors.Muted,
             )
             Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(WorkshopColors.Surface2)
+                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "ارسال متن همراه فایل",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = WorkshopColors.Ink,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = if (shareTextWithFile) {
+                            "متن سند همراه عکس و PDF و فایل اکسل " +
+                                "ارسال می‌شود."
+                        } else {
+                            "عکس و PDF و فایل اکسل بدون متن " +
+                                "ارسال می‌شود؛ مدل متن همیشه متن است."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = WorkshopColors.Muted,
+                    )
+                }
+                Switch(
+                    checked = shareTextWithFile,
+                    onCheckedChange = { checked ->
+                        shareTextWithFile = checked
+                        onShareTextWithFileChange(checked)
+                    },
+                    enabled = busyFormat == null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = WorkshopColors.OnKraft,
+                        checkedTrackColor = WorkshopColors.Kraft,
+                    ),
+                )
+            }
             InvoiceShareFormat.entries.forEach { format ->
                 ShareFormatRow(
                     format = format,

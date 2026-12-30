@@ -31,7 +31,7 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
         ExpenseEntity::class,
         ExpenseCategoryEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {

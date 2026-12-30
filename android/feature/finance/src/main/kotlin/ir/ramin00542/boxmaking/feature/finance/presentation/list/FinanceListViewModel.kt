@@ -189,7 +189,7 @@ class FinanceListViewModel @Inject constructor(
                 (toExclusive == null || expense.expenseAt < toExclusive) &&
                 (query.isBlank() ||
                     expense.title.contains(query, ignoreCase = true) ||
-                    expense.categoryName.contains(query, ignoreCase = true) ||
+                    expense.categoryLabel.contains(query, ignoreCase = true) ||
                     expense.customerName?.contains(query, ignoreCase = true) == true ||
                     expense.templateName?.contains(query, ignoreCase = true) == true ||
                     expense.notes?.contains(query, ignoreCase = true) == true ||

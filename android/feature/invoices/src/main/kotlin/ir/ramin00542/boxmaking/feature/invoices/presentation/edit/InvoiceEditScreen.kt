@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.DragHandleDots
@@ -117,6 +119,8 @@ fun InvoiceEditRoute(
         onPickGeneralCustomer = viewModel::pickGeneralCustomer,
         onAddQuickCustomer = viewModel::addQuickCustomerAndPick,
         onClearNewForm = viewModel::clearNewForm,
+        onShareTextWithFileChange =
+            viewModel::onShareTextWithFileChange,
         onBack = onBack,
     )
 }
@@ -142,6 +146,7 @@ fun InvoiceEditScreen(
     onPickGeneralCustomer: (Boolean) -> Unit = {},
     onAddQuickCustomer: (String) -> Unit = {},
     onClearNewForm: () -> Unit = {},
+    onShareTextWithFileChange: (Boolean) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
@@ -155,6 +160,7 @@ fun InvoiceEditScreen(
             settings = settings,
             currencyUnit = uiState.currencyUnit,
             onDismiss = { showPreview = false },
+            onShareTextWithFileChange = onShareTextWithFileChange,
         )
     }
     if (showCustomerPicker) {
@@ -1064,7 +1070,9 @@ private fun CustomerPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.GlassSurface,
+        containerColor = WorkshopColors.SheetSurface,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { WorkshopSheetDragHandle() },
     ) {
         Column(
             modifier = Modifier
@@ -1190,7 +1198,9 @@ private fun TemplateMultiPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.GlassSurface,
+        containerColor = WorkshopColors.SheetSurface,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { WorkshopSheetDragHandle() },
     ) {
         Column(
             modifier = Modifier

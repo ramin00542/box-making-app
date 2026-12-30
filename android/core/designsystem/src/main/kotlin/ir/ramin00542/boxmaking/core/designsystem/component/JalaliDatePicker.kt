@@ -170,26 +170,15 @@ fun WorkshopDateField(
     }
 
     if (sheetOpen) {
-        // ظرف برگه تقویم شیشه‌ای برجسته است و رنگ ظرف شفاف می‌ماند تا
-        // گرادیان هایلایت لبه بالا و مرز روشن آن دیده شود؛ آلفای بالای
-        // شیشه خوانایی روزها را در هر دو تم حفظ می‌کند.
+        // ظرف برگه تقویم کاملاً مات است تا صفحه پشت آن دیده نشود.
         val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
-            modifier = Modifier.workshopGlass(sheetShape, prominent = true),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = sheetShape,
-            containerColor = Color.Transparent,
+            containerColor = WorkshopColors.SheetSurface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 4.dp)
-                        .size(width = 44.dp, height = 5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(WorkshopColors.Line),
-                )
-            },
+            dragHandle = { WorkshopSheetDragHandle() },
         ) {
             JalaliCalendarSheet(
                 title = label,

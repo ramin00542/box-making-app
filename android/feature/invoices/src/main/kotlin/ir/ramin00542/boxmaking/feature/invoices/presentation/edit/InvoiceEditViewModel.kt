@@ -211,6 +211,13 @@ class InvoiceEditViewModel @Inject constructor(
 
     /** تنظیمات کارگاه برای سربرگ پیش‌نمایش فاکتور. */
     val settings: StateFlow<AppSettings> = settingsRepository.settings
+
+    /** کلید ارسال متن همراه فایل؛ انتخاب کاربر ماندگار ذخیره می‌شود. */
+    fun onShareTextWithFileChange(shareText: Boolean) {
+        settingsRepository.update {
+            it.copy(shareInvoiceTextWithFile = shareText)
+        }
+    }
     val uiState: StateFlow<InvoiceEditUiState> = _uiState.asStateFlow()
 
     private var initialState: InvoiceEditUiState? =

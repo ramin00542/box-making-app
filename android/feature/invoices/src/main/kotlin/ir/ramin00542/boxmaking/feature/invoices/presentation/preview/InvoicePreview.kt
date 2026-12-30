@@ -58,6 +58,7 @@ fun InvoicePreviewDialog(
     settings: AppSettings,
     currencyUnit: CurrencyUnit,
     onDismiss: () -> Unit,
+    onShareTextWithFileChange: (Boolean) -> Unit = {},
 ) {
     var showShareSheet by remember { mutableStateOf(false) }
     if (showShareSheet) {
@@ -66,6 +67,7 @@ fun InvoicePreviewDialog(
             settings = settings,
             currencyUnit = currencyUnit,
             onDismiss = { showShareSheet = false },
+            onShareTextWithFileChange = onShareTextWithFileChange,
         )
     }
     Dialog(

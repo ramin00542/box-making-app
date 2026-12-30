@@ -98,7 +98,9 @@ class FinanceRepositoryImpl @Inject constructor(
                 }
                 .thenBy { it.name },
         )
-        return orderedStored + defaults
+        // نام قدیمی دسته تیغ و قالب‌سازی به نام تازه برگشته و اگر هر دو
+        // ردیف در دیتابیس قدیمی بوده، فقط یکی در فهرست می‌ماند.
+        return (orderedStored + defaults).distinctBy { it.name }
     }
 
     override fun observeExpense(id: Long): Flow<Expense?> =

@@ -7,7 +7,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
-import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
+import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
@@ -89,6 +90,13 @@ class InvoiceDetailViewModel @Inject constructor(
         initialValue = InvoiceDetailUiState(),
     )
 
+    /** کلید ارسال متن همراه فایل؛ انتخاب کاربر ماندگار ذخیره می‌شود. */
+    fun onShareTextWithFileChange(shareText: Boolean) {
+        settingsRepository.update {
+            it.copy(shareInvoiceTextWithFile = shareText)
+        }
+    }
+
     fun onPaymentTextChange(text: String) {
         local.update {
             it.copy(paymentText = text, paymentError = null, paymentDone = false)
@@ -163,13 +171,23 @@ class InvoiceDetailViewModel @Inject constructor(
         if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
         if (!validateCheckFields()) return
-        val amount = try {
-            parseMoneyInput(
-                local.value.paymentText,
-                settingsRepository.settings.value.currencyUnit,
-            )
-        } catch (e: NumberFormatException) {
-            null
+        val unit = settingsRepository.settings.value.currencyUnit
+        val check = checkMoneyInput(
+            raw = local.value.paymentText,
+            unit = unit,
+            maxToman = invoice.remaining,
+            emptyMessage = "مبلغ پرداخت را وارد کن.",
+            maxMessage = "مبلغ پرداخت از مانده فاکتور " +
+                "(${invoice.remaining.toMoneyText(unit)}) بیشتر است و " +
+                "ثبت نمی‌شود؛ برای تسویه کامل چیپ «مانده کامل» یا " +
+                "دکمه تسویه کامل را بزن.",
+        )
+        val amount = check.amountToman
+        if (check.error != null) {
+            local.update {
+                it.copy(paymentError = check.error, paymentDone = false)
+            }
+            return
         }
         local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {

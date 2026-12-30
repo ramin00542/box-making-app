@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.core.common
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MoneyTest {
@@ -79,6 +80,68 @@ class MoneyTest {
         assertEquals(
             Long.MAX_VALUE,
             Long.MAX_VALUE.toDisplayMoneyValue(CurrencyUnit.RIAL),
+        )
+    }
+
+    @Test
+    fun `payment amount check rejects over remaining and overflow`() {
+        // مانده ۷۱٬۳۴۵٬۰۰۰ ریال و مبلغ تایپ‌شده ۸۰٬۰۰۰٬۰۰۰ ریال:
+        // خطای روشن می‌گیرد و مبلغ معتبر برنمی‌گردد تا ثبت نشود.
+        val over = checkMoneyInput(
+            raw = "80000000",
+            unit = CurrencyUnit.RIAL,
+            maxToman = 7_134_500L,
+        )
+        assertNull(over.amountToman)
+        assertTrue(over.error!!.contains("بیشتر"))
+        // مبلغ خیلی بزرگ سرریز هم خطا می‌گیرد، نه صفر بی‌صدا.
+        val huge = checkMoneyInput(
+            raw = "11111111111111111111",
+            unit = CurrencyUnit.RIAL,
+            maxToman = 7_134_500L,
+        )
+        assertNull(huge.amountToman)
+        assertTrue(huge.error!!.contains("خیلی بزرگ"))
+        // دقیقاً مانده کامل معتبر است.
+        val exact = checkMoneyInput(
+            raw = "71345000",
+            unit = CurrencyUnit.RIAL,
+            maxToman = 7_134_500L,
+        )
+        assertEquals(7_134_500L, exact.amountToman)
+        assertNull(exact.error)
+    }
+
+    @Test
+    fun `money amount check boundaries zero negative rial and empty`() {
+        assertTrue(
+            checkMoneyInput("0", CurrencyUnit.TOMAN).error!!
+                .contains("بیشتر از صفر"),
+        )
+        assertTrue(
+            checkMoneyInput("-5000", CurrencyUnit.TOMAN).error!!
+                .contains("بیشتر از صفر"),
+        )
+        assertTrue(
+            checkMoneyInput("850005", CurrencyUnit.RIAL).error!!
+                .contains("مضرب ۱۰"),
+        )
+        assertTrue(
+            checkMoneyInput("abc", CurrencyUnit.TOMAN).error != null,
+        )
+        // خالی هنگام تایپ خطا ندارد ولی هنگام ثبت خطا می‌گیرد.
+        assertNull(
+            checkMoneyInput(
+                "",
+                CurrencyUnit.TOMAN,
+                allowEmpty = true,
+            ).error,
+        )
+        assertTrue(checkMoneyInput("", CurrencyUnit.TOMAN).error != null)
+        // رقم فارسی و جداکننده همان مبلغ تومان است.
+        assertEquals(
+            85_000L,
+            checkMoneyInput("۸۵٬۰۰۰", CurrencyUnit.TOMAN).amountToman,
         )
     }
 }

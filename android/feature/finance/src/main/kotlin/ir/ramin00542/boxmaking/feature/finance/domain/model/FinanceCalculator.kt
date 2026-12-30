@@ -1325,6 +1325,13 @@ object ExpenseValidator {
         if (expense.categoryName.isBlank()) {
             errors["category"] = "دسته خرج را انتخاب کن."
         }
+        if (normalizeExpenseCategoryName(expense.categoryName) ==
+            BLADE_CATEGORY_NAME && expense.categoryDetail.isNullOrBlank()
+        ) {
+            errors["categoryDetail"] =
+                "در دسته تیغ و قالب و زینک دست‌کم یکی از تیغ، قالب، " +
+                    "زینک یا سایر را تیک بزن."
+        }
         if (expense.expenseAt <= 0L) {
             errors["expenseAt"] = "تاریخ خرج را از تقویم شمسی انتخاب کن."
         }

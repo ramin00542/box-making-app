@@ -10,6 +10,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareF
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceCsvText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceDocumentTitle
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceShareFileName
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceShareIncludesText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -128,6 +129,37 @@ class InvoiceExportTest {
                     status = InvoiceStatus.DRAFT,
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun `share text toggle controls file formats only`() {
+        // مدل متن همیشه متن است.
+        assertTrue(
+            invoiceShareIncludesText(InvoiceShareFormat.TEXT, false),
+        )
+        assertTrue(
+            invoiceShareIncludesText(InvoiceShareFormat.TEXT, true),
+        )
+        // کلید خاموش: عکس و PDF و فایل اکسل بدون متن.
+        assertFalse(
+            invoiceShareIncludesText(InvoiceShareFormat.IMAGE, false),
+        )
+        assertFalse(
+            invoiceShareIncludesText(InvoiceShareFormat.PDF, false),
+        )
+        assertFalse(
+            invoiceShareIncludesText(InvoiceShareFormat.CSV, false),
+        )
+        // کلید روشن: متن همراه هر سه فایل می‌آید.
+        assertTrue(
+            invoiceShareIncludesText(InvoiceShareFormat.IMAGE, true),
+        )
+        assertTrue(
+            invoiceShareIncludesText(InvoiceShareFormat.PDF, true),
+        )
+        assertTrue(
+            invoiceShareIncludesText(InvoiceShareFormat.CSV, true),
         )
     }
 }

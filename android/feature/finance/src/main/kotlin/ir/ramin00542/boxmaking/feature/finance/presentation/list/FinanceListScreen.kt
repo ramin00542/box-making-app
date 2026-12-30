@@ -84,11 +84,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.JALALI_WEEKDAY_NAMES
 import ir.ramin00542.boxmaking.core.common.JalaliCalendar
-import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
@@ -712,12 +714,15 @@ private fun PeriodPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.GlassSurface,
+        containerColor = WorkshopColors.SheetSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { WorkshopSheetDragHandle() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 640.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1124,10 +1129,20 @@ private fun MonthlyGoalDialog(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(16.dp))
+            // بررسی زنده مبلغ هدف: خالی یا صفر یعنی هدف تنظیم نشده؛
+            // مبلغ منفی و سرریز و ریالی غیرمضرب ۱۰ همان لحظه خطا
+            // می‌گیرد و اسلایدر و درصد روی عدد نامعتبر نمی‌نشینند.
+            val goalIsUnset = normalizeNumberText(goalText)
+                .trimStart('0').isEmpty()
+            val goalCheck = if (goalIsUnset) {
+                null
+            } else {
+                checkMoneyInput(raw = goalText, unit = unit)
+            }
             WorkshopTextField(
                 label = "مبلغ هدف (${unit.label})",
                 value = goalText,
-                error = error,
+                error = goalCheck?.error ?: error,
                 helper = "مثلاً هدف سود خالص همین ماه شمسی را بنویس.",
                 placeholder = "۰",
                 keyboardType = KeyboardType.Number,
@@ -1144,11 +1159,7 @@ private fun MonthlyGoalDialog(
                     error = null
                 },
             )
-            val sliderGoalToman = try {
-                parseMoneyInput(goalText, unit)?.coerceAtLeast(0L) ?: 0L
-            } catch (e: NumberFormatException) {
-                0L
-            }
+            val sliderGoalToman = goalCheck?.amountToman ?: 0L
             val sliderMaxToman = maxOf(
                 if (currentGoalToman > Long.MAX_VALUE / 2) currentGoalToman else currentGoalToman * 2,
                 sliderGoalToman,
@@ -1222,25 +1233,13 @@ private fun MonthlyGoalDialog(
             Spacer(modifier = Modifier.height(16.dp))
             PrimaryPillButton(
                 text = "ذخیره هدف",
+                enabled = goalCheck?.error == null,
                 onClick = {
-                    val parsed = try {
-                        parseMoneyInput(goalText, unit)
-                    } catch (e: NumberFormatException) {
-                        error = "مبلغ هدف را درست وارد کن" +
-                            if (unit == CurrencyUnit.RIAL) {
-                                "؛ مبلغ ریالی باید مضرب ۱۰ باشد."
-                            } else {
-                                "."
-                            }
-                        null
-                    }
                     when {
-                        error != null -> Unit
-                        parsed == null -> onSave(0L)
-                        parsed < 0L ->
-                            error = "هدف نمی‌تواند منفی باشد؛ صفر یعنی " +
-                                "هدف تنظیم نشده است."
-                        else -> onSave(parsed)
+                        goalIsUnset -> onSave(0L)
+                        goalCheck?.error != null ->
+                            error = goalCheck.error
+                        else -> onSave(goalCheck?.amountToman ?: 0L)
                     }
                 },
                 modifier = Modifier
@@ -1882,7 +1881,7 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = expense.categoryName + " · " +
+                    text = expense.categoryLabel + " · " +
                         formatPersianDate(expense.expenseAt),
                     color = WorkshopColors.Muted,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1913,7 +1912,7 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        DetailRow(label = "دسته خرج", value = expense.categoryName)
+        DetailRow(label = "دسته خرج", value = expense.categoryLabel)
         DetailRow(
             label = "تاریخ خرج",
             value = formatPersianDate(expense.expenseAt),

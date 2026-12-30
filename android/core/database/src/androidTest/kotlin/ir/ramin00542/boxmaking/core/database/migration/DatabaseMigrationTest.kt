@@ -15,14 +15,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۶.
+ * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۷.
  *
  * اسکیمای نسخه ۱ از موجودیت کامیت 23d4c83 و نسخه ۲ از موجودیت‌های کامیت
  * 50be7f3 بازسازی شده‌اند، نسخه ۳ اسکیمای تحویل‌شده قبلی است و نسخه ۴
  * درصد اضافه و دفتر پرداخت و شمارنده شماره سند را اضافه می‌کند و نسخه ۵
  * واحد و تخفیف واحد ردیف، هزینه اضافی، مالیات، توضیحات چاپی و ستاره
  * قالب را می‌آورد و نسخه ۶ جدول خرج و دسته خرج حساب کارگاه را اضافه
- * می‌کند. داده‌ها
+ * می‌کند و نسخه ۷ جزئیات تیک‌خورده دسته تیغ و قالب و زینک را می‌آورد
+ * و نام قدیمی آن دسته را روی خرج قبلی عوض می‌کند. داده‌ها
  * واقعی‌نما هستند: متن فارسی، ابعاد اعشاری، مقدارهای null و مانده فاکتور.
  * حذف مخرب ممنوع است؛ این تست‌ها ثابت می‌کنند داده کاربر در هر مسیر
  * مهاجرت می‌ماند و جدول‌ها و ایندکس‌ها و کلیدهای خارجی درست ساخته می‌شوند.
@@ -560,6 +561,94 @@ class DatabaseMigrationTest {
                 assertEquals("قالب جعبه پستی", cursor.getString(0))
                 assertEquals(0, cursor.getInt(1))
             }
+    }
+
+    @Test
+    fun migrate6To7_renamesBladeCategoryAndKeepsExpenses() {
+        helper.createDatabase(TEST_DB, 6).apply {
+            execSQL(
+                "INSERT INTO expense_categories (id, name, isCustom, sortOrder, createdAt) " +
+                    "VALUES (1, 'تیغ و قالب‌سازی', 0, 2, 0), " +
+                    "(2, 'مقوا و ورق', 0, 0, 0)",
+            )
+            execSQL(
+                "INSERT INTO expenses (id, title, amount, categoryName, expenseAt, paymentType, " +
+                    "isRecurring, createdAt, updatedAt) VALUES " +
+                    "(1, 'تیغ تازه', 400000, 'تیغ و قالب‌سازی', 5000, 'cash', 0, 5000, 5000), " +
+                    "(2, 'خرید مقوا', 300000, 'مقوا و ورق', 6000, 'cash', 0, 6000, 6000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, MIGRATION_6_7)
+
+        // خرج قبلی مانده، نام دسته‌اش تازه شده و جزئیاتش خالی است.
+        assertEquals(2, count(db, "expenses"))
+        assertEquals(
+            "تیغ و قالب و زینک",
+            singleString(db, "SELECT categoryName FROM expenses WHERE id = 1"),
+        )
+        db.query("SELECT categoryDetail FROM expenses WHERE id = 1")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertTrue(cursor.isNull(0))
+            }
+        assertEquals(
+            1L,
+            singleLong(
+                db,
+                "SELECT COUNT(*) FROM expense_categories " +
+                    "WHERE name = 'تیغ و قالب و زینک'",
+            ),
+        )
+        assertEquals(
+            0L,
+            singleLong(
+                db,
+                "SELECT COUNT(*) FROM expense_categories " +
+                    "WHERE name = 'تیغ و قالب‌سازی'",
+            ),
+        )
+        // جزئیات تیک‌خورده روی خرج تازه ذخیره می‌شود.
+        db.execSQL(
+            "UPDATE expenses SET categoryDetail = 'تیغ، زینک' WHERE id = 1",
+        )
+        assertEquals(
+            "تیغ، زینک",
+            singleString(db, "SELECT categoryDetail FROM expenses WHERE id = 1"),
+        )
+    }
+
+    @Test
+    fun migrate1To7_preservesTemplatesAndSeedsNewCategoryName() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            7,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+        )
+
+        assertEquals(2, count(db, "cutting_templates"))
+        assertEquals(11, count(db, "expense_categories"))
+        assertEquals(
+            1L,
+            singleLong(
+                db,
+                "SELECT COUNT(*) FROM expense_categories " +
+                    "WHERE name = 'تیغ و قالب و زینک'",
+            ),
+        )
     }
 
     private fun insertTemplateV1(db: SupportSQLiteDatabase) {

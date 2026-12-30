@@ -52,6 +52,8 @@ class SettingsRepositoryImpl @Inject constructor(
         // هدف منفی معنا ندارد؛ مقدار خراب یا قدیمی صفر (تنظیم‌نشده) می‌شود.
         monthlyGoalToman =
             preferences.getLong(KEY_MONTHLY_GOAL, 0L).coerceAtLeast(0L),
+        shareInvoiceTextWithFile =
+            preferences.getBoolean(KEY_SHARE_TEXT_WITH_FILE, false),
     )
 
     override fun update(transform: (AppSettings) -> AppSettings) {
@@ -70,6 +72,10 @@ class SettingsRepositoryImpl @Inject constructor(
                     next.showWorkshopContactOnInvoice,
                 )
                 .putLong(KEY_MONTHLY_GOAL, next.monthlyGoalToman.coerceAtLeast(0L))
+                .putBoolean(
+                    KEY_SHARE_TEXT_WITH_FILE,
+                    next.shareInvoiceTextWithFile,
+                )
                 .apply()
             next
         }
@@ -86,6 +92,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_WORKSHOP_ADDRESS = "workshop_address"
         const val KEY_SHOW_WORKSHOP_CONTACT = "show_workshop_contact_on_invoice"
         const val KEY_MONTHLY_GOAL = "monthly_goal_toman"
+        const val KEY_SHARE_TEXT_WITH_FILE = "share_invoice_text_with_file"
     }
 }
 

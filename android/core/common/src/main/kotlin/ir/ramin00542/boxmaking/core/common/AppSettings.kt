@@ -62,6 +62,11 @@ data class AppSettings(
      * با واحد جاری است. صفر یعنی هدف تنظیم نشده است.
      */
     val monthlyGoalToman: Long = 0,
+    /**
+     * ارسال متن سند همراه عکس و PDF و فایل اکسل؛ خاموش یعنی فایل تنها
+     * ارسال می‌شود و مدل «متن» همیشه متن است. انتخاب کاربر ماندگار است.
+     */
+    val shareInvoiceTextWithFile: Boolean = false,
 )
 
 /**

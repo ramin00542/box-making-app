@@ -325,3 +325,32 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         }
     }
 }
+
+
+/**
+ * نسخه ۷: جزئیات تیک‌خورده دسته «تیغ و قالب و زینک» روی خرج.
+ * ستون تازه nullable است و دسته قدیمی «تیغ و قالب‌سازی» در جدول
+ * دسته‌ها و روی خرج‌های قبلی به نام تازه برمی‌گردد تا خرج قبلی از
+ * بین نرود و در فیلتر و سهم دسته‌ها با خرج تازه یک گروه شود.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `expenses` ADD COLUMN `categoryDetail` TEXT",
+        )
+        db.execSQL(
+            "UPDATE OR IGNORE `expense_categories` " +
+                "SET `name` = 'تیغ و قالب و زینک' " +
+                "WHERE `name` = 'تیغ و قالب‌سازی'",
+        )
+        // اگر نام تازه از قبل بوده، ردیف قدیمی تکراری حذف می‌شود.
+        db.execSQL(
+            "DELETE FROM `expense_categories` " +
+                "WHERE `name` = 'تیغ و قالب‌سازی'",
+        )
+        db.execSQL(
+            "UPDATE `expenses` SET `categoryName` = 'تیغ و قالب و زینک' " +
+                "WHERE `categoryName` = 'تیغ و قالب‌سازی'",
+        )
+    }
+}

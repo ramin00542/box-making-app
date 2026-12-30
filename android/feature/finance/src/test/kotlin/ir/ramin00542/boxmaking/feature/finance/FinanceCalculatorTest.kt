@@ -2,6 +2,11 @@ package ir.ramin00542.boxmaking.feature.finance
 
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.JalaliDate
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
+import ir.ramin00542.boxmaking.feature.finance.domain.model.LEGACY_BLADE_CATEGORY_NAME
+import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
+import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
+import ir.ramin00542.boxmaking.feature.finance.domain.model.parseBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpenseValidator
@@ -1140,5 +1145,50 @@ class FinanceCalculatorTest {
         val single = FinanceCalculator.monthWheelOptions(1405, 7, radius = 0)
         assertEquals(1, single.size)
         assertEquals("مهر ۱۴۰۵", single[0].label)
+    }
+
+    @Test
+    fun `blade category detail builds parses and validates`() {
+        assertEquals(
+            "تیغ، زینک",
+            buildBladeCategoryDetail(setOf("زینک", "تیغ"), ""),
+        )
+        assertEquals(
+            "قالب، سایر: برش لیزری",
+            buildBladeCategoryDetail(
+                setOf("سایر", "قالب"),
+                "برش لیزری",
+            ),
+        )
+        assertNull(buildBladeCategoryDetail(emptySet(), ""))
+        val (selected, other) =
+            parseBladeCategoryDetail("تیغ، سایر: برش لیزری")
+        assertEquals(setOf("تیغ", "سایر"), selected)
+        assertEquals("برش لیزری", other)
+        // نام قدیمی دسته به نام تازه برمی‌گردد و برچسب جزئیات دارد.
+        assertEquals(
+            BLADE_CATEGORY_NAME,
+            normalizeExpenseCategoryName(LEGACY_BLADE_CATEGORY_NAME),
+        )
+        val expense = Expense(
+            title = "تیغ تازه",
+            amount = 400_000,
+            categoryName = BLADE_CATEGORY_NAME,
+            categoryDetail = "تیغ، زینک",
+            expenseAt = 1_000,
+        )
+        assertEquals(
+            "تیغ و قالب و زینک · تیغ، زینک",
+            expense.categoryLabel,
+        )
+        // بدون تیک، خرج این دسته ذخیره نمی‌شود.
+        val errors = ExpenseValidator.validate(
+            expense.copy(categoryDetail = null),
+        )
+        assertTrue(errors.containsKey("categoryDetail"))
+        assertFalse(
+            ExpenseValidator.validate(expense)
+                .containsKey("categoryDetail"),
+        )
     }
 }

@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.parseMoneyInput
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
@@ -113,6 +113,8 @@ fun InvoiceDetailRoute(
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onDelete = viewModel::onDelete,
         settings = settings,
+        onShareTextWithFileChange =
+            viewModel::onShareTextWithFileChange,
     )
 }
 
@@ -135,6 +137,7 @@ fun InvoiceDetailScreen(
     onSetDeliveryStatus: (DeliveryStatus) -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
     settings: AppSettings,
+    onShareTextWithFileChange: (Boolean) -> Unit = {},
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
@@ -149,6 +152,7 @@ fun InvoiceDetailScreen(
             settings = settings,
             currencyUnit = LocalCurrencyUnit.current,
             onDismiss = { showPreview = false },
+            onShareTextWithFileChange = onShareTextWithFileChange,
         )
     }
     if (showShareSheet && uiState.invoice != null) {
@@ -157,6 +161,7 @@ fun InvoiceDetailScreen(
             settings = settings,
             currencyUnit = LocalCurrencyUnit.current,
             onDismiss = { showShareSheet = false },
+            onShareTextWithFileChange = onShareTextWithFileChange,
         )
     }
     val invoice = uiState.invoice
@@ -646,10 +651,26 @@ fun InvoiceDetailScreen(
                             onSelect = onCheckDueAtChange,
                         )
                     }
+                    // بررسی زنده مبلغ: تایپ و چیپ و اسلایدر و درصد و
+                    // مانده بعد از پرداخت همیشه یک عددند؛ مبلغ بیشتر از
+                    // مانده یا سرریز یا ریالی غیرمضرب ۱۰ همان لحظه خطای
+                    // روشن می‌گیرد و دکمه ثبت بسته می‌شود، مبلغ بی‌صدا
+                    // به سقف برنمی‌گردد.
+                    val paymentUnitForCheck = LocalCurrencyUnit.current
+                    val paymentCheck = checkMoneyInput(
+                        raw = uiState.paymentText,
+                        unit = paymentUnitForCheck,
+                        maxToman = invoice.remaining,
+                        allowEmpty = true,
+                        maxMessage = "مبلغ پرداخت از مانده فاکتور " +
+                            "(${invoice.remaining.toMoneyText(paymentUnitForCheck)}) " +
+                            "بیشتر است و ثبت نمی‌شود؛ برای تسویه کامل " +
+                            "چیپ «مانده کامل» یا دکمه تسویه کامل را بزن.",
+                    )
                     WorkshopTextField(
                         label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
                         value = uiState.paymentText,
-                        error = uiState.paymentError,
+                        error = paymentCheck.error ?: uiState.paymentError,
                         helper = "مانده فعلی ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}؛ " +
                             "رقم فارسی هم قبول است",
                         placeholder = invoice.remaining.toMoneyInputText(LocalCurrencyUnit.current)
@@ -672,12 +693,10 @@ fun InvoiceDetailScreen(
                             )
                         },
                     )
-                    val sliderPaymentToman = try {
-                        parseMoneyInput(uiState.paymentText, paymentCurrencyUnit)
-                            ?.coerceIn(0L, invoice.remaining) ?: 0L
-                    } catch (e: NumberFormatException) {
-                        0L
-                    }
+                    // پیش‌نمایش فقط از مبلغ معتبر می‌آید؛ مبلغ نامعتبر
+                    // اسلایدر و درصد و مانده بعد از پرداخت را روی صفر
+                    // نگه می‌دارد و خطایش کنار فیلد دیده می‌شود.
+                    val sliderPaymentToman = paymentCheck.amountToman ?: 0L
                     AmountSlider(
                         label = "اسلایدر مبلغ پرداخت",
                         amountToman = sliderPaymentToman,
@@ -757,7 +776,8 @@ fun InvoiceDetailScreen(
                         PrimaryPillButton(
                             text = "ثبت پرداخت",
                             onClick = onRecordPayment,
-                            enabled = !uiState.isBusy,
+                            enabled = !uiState.isBusy &&
+                                paymentCheck.isValid,
                             icon = Icons.Filled.Check,
                             modifier = Modifier.fillMaxWidth(),
                         )

@@ -49,6 +49,16 @@ enum class InvoiceShareFormat(
 }
 
 /**
+ * متن سند در اشتراک‌گذاری می‌آید یا نه: مدل «متن» همیشه متن است و
+ * عکس و PDF و فایل اکسل فقط وقتی کلید «ارسال متن همراه فایل» روشن
+ * باشد متن همراهشان می‌رود؛ خاموش یعنی فایل تنها.
+ */
+fun invoiceShareIncludesText(
+    format: InvoiceShareFormat,
+    shareTextWithFile: Boolean,
+): Boolean = format == InvoiceShareFormat.TEXT || shareTextWithFile
+
+/**
  * عنوان درست سند در خروجی‌ها: نوع سند و اگر پیش‌نویس است همان هم کنارش
  * می‌آید تا گیرنده آن را سند نهایی نداند.
  */

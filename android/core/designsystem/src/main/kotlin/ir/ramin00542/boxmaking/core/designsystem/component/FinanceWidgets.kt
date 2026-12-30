@@ -4,8 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -114,10 +114,13 @@ fun paidFraction(paidToman: Long, totalToman: Long): Float {
 }
 
 /**
- * ردیف چیپ مبلغ آماده زیر فیلد مبلغ؛ با زدن چیپ همان مبلغ تومان به
+ * چیپ‌های مبلغ آماده زیر فیلد مبلغ؛ با زدن چیپ همان مبلغ تومان به
  * فرم برمی‌گردد و فرم آن را با واحد جاری در فیلد می‌نویسد، پس در
- * حالت ریال هم مبلغ دقیق و مضرب ۱۰ می‌ماند.
+ * حالت ریال هم مبلغ دقیق و مضرب ۱۰ می‌ماند. چیپ‌ها در چند ردیف
+ * می‌نشینند و هیچ‌کدام لبه صفحه بریده نمی‌شود؛ با فونت بزرگ گوشی هم
+ * ردیف تازه می‌گیرند و متن کامل خوانده می‌شود.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AmountChipsRow(
     options: List<AmountChipOption>,
@@ -126,12 +129,10 @@ fun AmountChipsRow(
     modifier: Modifier = Modifier,
 ) {
     if (options.isEmpty()) return
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { option ->
             val moneyText = option.amountToman.toMoneyText(unit)
@@ -277,7 +278,7 @@ fun ExpenseCategoryIcon(
                     rect(0.12f, 0.36f, 0.76f, 0.34f)
                     rect(0.30f, 0.62f, 0.40f, 0.30f)
                 }
-                "تیغ و قالب‌سازی" -> {
+                "تیغ و قالب و زینک", "تیغ و قالب‌سازی" -> {
                     // قیچی برش
                     line(0.24f, 0.14f, 0.72f, 0.70f)
                     line(0.76f, 0.14f, 0.28f, 0.70f)

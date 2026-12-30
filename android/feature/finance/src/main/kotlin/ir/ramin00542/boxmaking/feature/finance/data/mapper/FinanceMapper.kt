@@ -14,12 +14,14 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoice
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoiceItem
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
+import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
 
 fun ExpenseEntity.toDomain(): Expense = Expense(
     id = id,
     title = title,
     amount = amount,
-    categoryName = categoryName,
+    categoryName = normalizeExpenseCategoryName(categoryName),
+    categoryDetail = categoryDetail?.trim()?.ifBlank { null },
     expenseAt = expenseAt,
     paymentType = ExpensePaymentType.fromValue(paymentType),
     checkNumber = checkNumber,
@@ -44,7 +46,8 @@ fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
     id = id,
     title = title.trim(),
     amount = amount,
-    categoryName = categoryName.trim(),
+    categoryName = normalizeExpenseCategoryName(categoryName),
+    categoryDetail = categoryDetail?.trim()?.ifBlank { null },
     expenseAt = expenseAt,
     paymentType = paymentType.value,
     checkNumber = checkNumber?.trim()?.ifBlank { null },
@@ -67,7 +70,7 @@ fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
 
 fun ExpenseCategoryEntity.toDomain(): ExpenseCategory = ExpenseCategory(
     id = id,
-    name = name,
+    name = normalizeExpenseCategoryName(name),
     isCustom = isCustom,
 )
 

@@ -159,6 +159,20 @@ class GlassAndAmountSliderTest {
                 "آلفای هایلایت شیشه در تم $themeName کم است",
                 WorkshopColors.GlassHighlight.alpha >= 0.9f,
             )
+            // سطح برگه انتخاب کاملاً مات است تا صفحه پشت آن دیده نشود
+            // و متن اصلی و فرعی روی آن کنتراست AA دارد.
+            assertTrue(
+                "سطح برگه در تم $themeName مات نیست",
+                WorkshopColors.SheetSurface.alpha == 1f,
+            )
+            assertTrue(
+                "متن اصلی روی برگه در تم $themeName خوانا نیست",
+                contrast(WorkshopColors.Ink, WorkshopColors.SheetSurface) >= 4.5,
+            )
+            assertTrue(
+                "متن فرعی روی برگه در تم $themeName خوانا نیست",
+                contrast(WorkshopColors.Muted, WorkshopColors.SheetSurface) >= 4.5,
+            )
             val glassOnBg = compositeOver(WorkshopColors.GlassSurface, WorkshopColors.Bg)
             val highlightOnBg =
                 compositeOver(WorkshopColors.GlassHighlight, WorkshopColors.Bg)
