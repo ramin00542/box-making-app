@@ -130,6 +130,8 @@ class DatabaseMigrationTest {
         assertEquals(1_500_000L, singleLong(db, "SELECT SUM(lineTotal) FROM invoice_items WHERE invoiceId = 1"))
 
         // رفتار کلید خارجی: حذف مشتری سند را نمی‌برد و فقط اتصال جدا می‌شود.
+        // Room در برنامه کلید خارجی را فعال می‌کند؛ در تست هم همان را روشن کن.
+        db.execSQL("PRAGMA foreign_keys = ON")
         db.execSQL("DELETE FROM customers WHERE id = 1")
         assertNull(singleLongOrNull(db, "SELECT customerId FROM invoices WHERE id = 1"))
         assertEquals(1, count(db, "invoices"))
