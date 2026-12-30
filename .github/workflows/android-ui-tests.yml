@@ -28,7 +28,7 @@ jobs:
         working-directory: android
     steps:
       - name: گرفتن کد
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: فعال‌کردن KVM
         run: |

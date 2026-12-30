@@ -41,7 +41,7 @@ jobs:
       BOXMAKING_REQUIRE_FIXED_SIGNING: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: گرفتن کد
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
