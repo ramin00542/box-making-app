@@ -142,7 +142,8 @@ fun AmountChipsRow(
             }
             Box(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    // هدف لمسی چیپ حداقل ۴۸ است تا با انگشت راحت زده شود.
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
                     .background(WorkshopColors.Surface2)
                     .semantics {
@@ -512,7 +513,7 @@ data class KpiMetric(
 
 /**
  * کارت جدول شاخص‌های مالی نمونه مرجع: ردیف‌های شاخص و مقدار و تغییر
- * و وضعیت روی کارت تخت ذغالی خیلی گرد، با خط مویی بین ردیف‌ها. مبلغ
+ * و وضعیت روی کارت شیشه‌ای برجسته خیلی گرد، با خط مویی بین ردیف‌ها. مبلغ
  * با رقم غلتان و واحد جاری کاربر می‌آید، تغییر درصدی فارسی با علامت
  * و رنگ سبز و قرمز است و وقتی مبنای مقایسه نیست خط تیره دارد.
  * مثبت یا منفی بودن وضعیت را بخش مالی تعیین می‌کند، چون برای خرج
@@ -528,7 +529,8 @@ fun KpiTableCard(
     insightPositive: Boolean? = null,
 ) {
     val unit = LocalCurrencyUnit.current
-    WorkshopCard(modifier = modifier) {
+    // کارت برجسته شاخص‌ها سطح شیشه‌ای دارد.
+    WorkshopCard(modifier = modifier, glass = true) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -688,7 +690,7 @@ private fun KpiHeaderCell(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * کارت پیشرفت هدف نمونه مرجع: درصد بزرگ، نوار بخش‌بخش ریز حدود
+ * کارت پیشرفت هدف شیشه‌ای برجسته نمونه مرجع: درصد بزرگ، نوار بخش‌بخش ریز حدود
  * چهل خانه سبز و خاکستری با حرکت Carbon، مانده و پیام و دکمه کوچک
  * ویرایش هدف. [percent] کسر صفر تا یک است (مقدار بزرگ‌تر از یک
  * درصد صفر تا صد حساب می‌شود) و برچسب آماده‌اش جدا می‌آید تا
@@ -705,7 +707,8 @@ fun GoalProgressCard(
     modifier: Modifier = Modifier,
 ) {
     val fraction = goalFraction(percent)
-    WorkshopCard(modifier = modifier) {
+    // کارت برجسته هدف سطح شیشه‌ای دارد.
+    WorkshopCard(modifier = modifier, glass = true) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

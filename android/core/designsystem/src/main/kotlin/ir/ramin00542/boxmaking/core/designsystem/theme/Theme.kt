@@ -66,6 +66,16 @@ object WorkshopColors {
     var DangerSoft by mutableStateOf(Color(0xFFFEE4E2))
     var NeutralSoft by mutableStateOf(Color(0xFFF3F4F6))
     var OnKraft by mutableStateOf(Color.White)
+
+    // سطح شیشه‌ای ملایم نسخه 0.10.3 برای سربرگ و ناوبری و برگه انتخاب
+    // و کارت برجسته: تقریباً مات است (آلفای بالا) تا متن اصلی و فرعی
+    // روی رنگ مرکب آن با پس‌زمینه در هر دو تم کنتراست AA داشته باشند و
+    // عنوان پشت جستجو خوانده نشود. حس شیشه از گرادیان عمودی ملایم
+    // GlassHighlight در لبه بالا به GlassSurface و مرز روشن و سایه نرم
+    // کم می‌آید؛ تاری (blur) ندارد تا لگ و سنگینی نیاورد.
+    var GlassSurface by mutableStateOf(Color(0xF2F7F8FA))
+    var GlassBorder by mutableStateOf(Color(0xE6C9D2DE))
+    var GlassHighlight by mutableStateOf(Color(0xFAFFFFFF))
     val HeaderText = Color(0xFFF5F5F0)
     val HeaderSub = Color(0xFFC9D6B8)
     val HeaderButtonText = Color(0xFF0A0F02)
@@ -121,6 +131,12 @@ object WorkshopColors {
             DangerSoft = Color(0xFF3D1D16)
             NeutralSoft = Color(0xFF262626)
             OnKraft = Color(0xFF0A0F02)
+            // شیشه روی مشکی خالص: ذغالی کمی روشن‌تر از کارت با هایلایت
+            // لبه بالا و مرز سفید کم‌آلفا؛ آلفای بالا خوانایی متن روشن
+            // و خاکستری را روی آن حفظ می‌کند.
+            GlassSurface = Color(0xF21D1D1D)
+            GlassBorder = Color(0x59FFFFFF)
+            GlassHighlight = Color(0xF52B2B2B)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
             )
@@ -151,6 +167,12 @@ object WorkshopColors {
             DangerSoft = Color(0xFFFEE4E2)
             NeutralSoft = Color(0xFFF3F4F6)
             OnKraft = Color.White
+            // شیشه روی سفید: سفید تقریباً مات با ته‌رنگ خاکستری خیلی
+            // روشن و مرز خاکستری روشن؛ سبز در سطح شیشه نمی‌آید و متن
+            // مشکی و خاکستری روی آن خوانا می‌ماند.
+            GlassSurface = Color(0xF2F7F8FA)
+            GlassBorder = Color(0xE6C9D2DE)
+            GlassHighlight = Color(0xFAFFFFFF)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
             )

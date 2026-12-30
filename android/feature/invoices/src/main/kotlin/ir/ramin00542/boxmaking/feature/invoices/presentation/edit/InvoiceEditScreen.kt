@@ -1064,7 +1064,7 @@ private fun CustomerPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.Surface,
+        containerColor = WorkshopColors.GlassSurface,
     ) {
         Column(
             modifier = Modifier
@@ -1190,7 +1190,7 @@ private fun TemplateMultiPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.Surface,
+        containerColor = WorkshopColors.GlassSurface,
     ) {
         Column(
             modifier = Modifier

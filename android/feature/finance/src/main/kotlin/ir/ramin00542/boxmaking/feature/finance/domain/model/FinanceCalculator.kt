@@ -9,6 +9,7 @@ import java.math.BigInteger
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** بازه گزارش: از [startMillis] شامل تا [endMillis] ناشامل. */
 data class FinancePeriodRange(
@@ -169,6 +170,78 @@ data class RecurringExpenseDue(
     val nextDueAt: Long,
     val createdThisMonth: Boolean,
     val overdueThisMonth: Boolean,
+)
+
+/** نوع ردیف تقویم مالی یک روز. */
+enum class FinanceCalendarEntryKind {
+    EXPENSE,
+    RECEIVED,
+    CHECK_INCOMING,
+    CHECK_OUTGOING,
+}
+
+/**
+ * یک ردیف تقویم مالی؛ مبلغ تومان و زمان همان رویداد است: خرج با تاریخ
+ * خرج، دریافتی با تاریخ پرداخت دفتر و چک‌ها با سررسیدشان می‌آیند.
+ */
+data class FinanceCalendarEntry(
+    val kind: FinanceCalendarEntryKind,
+    val title: String,
+    val amountToman: Long,
+    val atMillis: Long,
+    val expenseId: Long? = null,
+    val invoiceId: Long? = null,
+    val checkNumber: String? = null,
+)
+
+/** یک روز ماه شمسی در تقویم مالی با جمع هر نوع و ردیف‌های همان روز. */
+data class FinanceCalendarDay(
+    val date: JalaliDate,
+    val startMillis: Long,
+    val expenseTotalToman: Long,
+    val receivedTotalToman: Long,
+    val checkIncomingTotalToman: Long,
+    val checkOutgoingTotalToman: Long,
+    val entries: List<FinanceCalendarEntry>,
+) {
+    val hasActivity: Boolean
+        get() = entries.isNotEmpty() || expenseTotalToman != 0L ||
+            receivedTotalToman != 0L || checkIncomingTotalToman != 0L ||
+            checkOutgoingTotalToman != 0L
+}
+
+/** نوع پرداخت پیش‌رو؛ چک دریافتی، چک پرداختی یا خرج تکرارشونده. */
+enum class UpcomingPaymentKind {
+    CHECK_INCOMING,
+    CHECK_OUTGOING,
+    RECURRING_EXPENSE,
+}
+
+/**
+ * یک پرداخت یا دریافت پیش‌رو؛ [daysRemaining] روز تقویمی تا سررسید است
+ * (امروز صفر و دیروز منفی) و برای خرج تکرارشونده،
+ * [recurringCreatedThisMonth] می‌گوید نمونه این ماهش ثبت شده و سررسید
+ * نشان‌داده‌شده مال ماه بعد است.
+ */
+data class UpcomingPayment(
+    val kind: UpcomingPaymentKind,
+    val title: String,
+    val amountToman: Long,
+    val dueAtMillis: Long,
+    val daysRemaining: Int,
+    val isOutgoing: Boolean,
+    val checkNumber: String? = null,
+    val recurringDefinitionId: Long? = null,
+    val recurringCreatedThisMonth: Boolean = false,
+) {
+    val isOverdue: Boolean get() = daysRemaining < 0
+}
+
+/** یک گزینه چرخ انتخاب ماه شمسی، مثل «مهر ۱۴۰۵». */
+data class JalaliMonthOption(
+    val year: Int,
+    val month: Int,
+    val label: String,
 )
 
 /**
@@ -859,6 +932,287 @@ object FinanceCalculator {
             createdAt = now,
             updatedAt = now,
         )
+    }
+
+    // ---------- تقویم مالی، پرداخت پیش‌رو و چرخ ماه ----------
+
+    /**
+     * روز تقویمی مانده تا سررسید نسبت به امروزِ [now] در همان منطقه
+     * زمانی؛ سررسید امروز صفر، فردا یک و دیروز منفی یک است و ساعت
+     * سررسید و لحظه اکنون در آن اثر ندارد.
+     */
+    fun daysRemaining(
+        dueAtMillis: Long,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Int {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val dueDay = Instant.ofEpochMilli(dueAtMillis).atZone(zone).toLocalDate()
+        return ChronoUnit.DAYS.between(today, dueDay)
+            .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+            .toInt()
+    }
+
+    /**
+     * تقویم مالی یک ماه شمسی کامل، روزبه‌روز از یکم تا آخرین روز ماه
+     * (اسفند سال کبیسه ۳۰ روزه است). خرج با تاریخ خرج و دریافتی دفتر
+     * پرداخت فقط فاکتور صادرشده با تاریخ پرداخت می‌آید؛ سررسید چک
+     * دریافتی همان پرداخت‌ها و چک پرداختی خرج‌ها ردیف جدا دارد، پس یک
+     * خرج چکی هم روز خرج و هم روز سررسیدش دیده می‌شود و جمع هر نوع
+     * جدا و اشباع است. پیش‌فاکتور، پیش‌نویس و لغوشده هیچ ردیفی ندارند.
+     */
+    fun calendarMonth(
+        data: FinanceData,
+        year: Int,
+        month: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<FinanceCalendarDay> {
+        val daysInMonth = JalaliCalendar.daysInMonth(year, month)
+        val range = monthRange(year, month, zone)
+        val issuedById = data.invoices.filter { it.isIssuedSale }
+            .associateBy { it.id }
+        val entries = mutableListOf<FinanceCalendarEntry>()
+        for (expense in data.expenses) {
+            val title = expense.title.trim().ifBlank { "بدون عنوان" }
+            if (expense.expenseAt in range) {
+                entries += FinanceCalendarEntry(
+                    kind = FinanceCalendarEntryKind.EXPENSE,
+                    title = "خرج «$title»",
+                    amountToman = expense.amount,
+                    atMillis = expense.expenseAt,
+                    expenseId = expense.id.takeIf { it > 0L },
+                )
+            }
+            val checkDueAt = expense.checkDueAt
+            if (expense.paymentType == ExpensePaymentType.CHECK &&
+                checkDueAt != null && checkDueAt in range
+            ) {
+                val checkNumber = expense.checkNumber
+                    ?.trim()?.takeIf { it.isNotEmpty() }
+                entries += FinanceCalendarEntry(
+                    kind = FinanceCalendarEntryKind.CHECK_OUTGOING,
+                    title = "چک پرداختی خرج «$title»" +
+                        (checkNumber?.let {
+                            " شماره ${it.toPersianDigits()}"
+                        } ?: ""),
+                    amountToman = expense.amount,
+                    atMillis = checkDueAt,
+                    expenseId = expense.id.takeIf { it > 0L },
+                    checkNumber = checkNumber,
+                )
+            }
+        }
+        for (payment in data.payments) {
+            val invoice = issuedById[payment.invoiceId] ?: continue
+            val checkNumber = payment.checkNumber
+                ?.trim()?.takeIf { it.isNotEmpty() }
+            if (payment.paidAt in range) {
+                val customer = invoice.customerName
+                    ?.trim()?.takeIf { it.isNotEmpty() }
+                entries += FinanceCalendarEntry(
+                    kind = FinanceCalendarEntryKind.RECEIVED,
+                    title = "دریافتی فاکتور " +
+                        invoice.number.toPersianDigits() +
+                        (customer?.let { " — $it" } ?: ""),
+                    amountToman = payment.amount,
+                    atMillis = payment.paidAt,
+                    invoiceId = invoice.id,
+                    checkNumber = if (payment.type == "check") {
+                        checkNumber
+                    } else {
+                        null
+                    },
+                )
+            }
+            val checkDueAt = payment.checkDueAt
+            if (payment.type == "check" && checkDueAt != null &&
+                checkDueAt in range
+            ) {
+                entries += FinanceCalendarEntry(
+                    kind = FinanceCalendarEntryKind.CHECK_INCOMING,
+                    title = "چک دریافتی فاکتور " +
+                        invoice.number.toPersianDigits() +
+                        (checkNumber?.let {
+                            " شماره ${it.toPersianDigits()}"
+                        } ?: ""),
+                    amountToman = payment.amount,
+                    atMillis = checkDueAt,
+                    invoiceId = invoice.id,
+                    checkNumber = checkNumber,
+                )
+            }
+        }
+        val entriesByDay = entries.groupBy {
+            millisToJalali(it.atMillis, zone).day
+        }
+        return (1..daysInMonth).map { day ->
+            val date = JalaliDate(year, month, day)
+            val dayEntries = entriesByDay[day].orEmpty().sortedWith(
+                compareBy<FinanceCalendarEntry> { it.atMillis }
+                    .thenBy { it.kind.ordinal }
+                    .thenBy { it.title },
+            )
+            fun totalOf(kind: FinanceCalendarEntryKind): Long =
+                saturatingSum(
+                    dayEntries.filter { it.kind == kind }
+                        .map { it.amountToman },
+                )
+            FinanceCalendarDay(
+                date = date,
+                startMillis = jalaliToMillis(date, zone),
+                expenseTotalToman = totalOf(FinanceCalendarEntryKind.EXPENSE),
+                receivedTotalToman = totalOf(FinanceCalendarEntryKind.RECEIVED),
+                checkIncomingTotalToman =
+                    totalOf(FinanceCalendarEntryKind.CHECK_INCOMING),
+                checkOutgoingTotalToman =
+                    totalOf(FinanceCalendarEntryKind.CHECK_OUTGOING),
+                entries = dayEntries,
+            )
+        }
+    }
+
+    /**
+     * چک‌ها و خرج‌های تکرارشونده پیش‌رو در یک فهرست مرتب بر اساس
+     * سررسید. عقب‌افتاده‌ها همیشه می‌آیند و بقیه فقط تا [withinDays]
+     * روز آینده، تا کارت شلوغ نشود؛ خرج تکرارشونده ثبت‌شده این ماه
+     * هم اگر سررسید ماه بعدش در همین افق باشد با پرچم
+     * [UpcomingPayment.recurringCreatedThisMonth] می‌آید.
+     */
+    fun upcomingPayments(
+        data: FinanceData,
+        now: Long,
+        withinDays: Int = 30,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<UpcomingPayment> {
+        val horizonDays = withinDays.coerceAtLeast(0)
+        val checks = upcomingChecks(data, now, horizonDays, zone)
+            .map { check ->
+                UpcomingPayment(
+                    kind = if (check.isOutgoing) {
+                        UpcomingPaymentKind.CHECK_OUTGOING
+                    } else {
+                        UpcomingPaymentKind.CHECK_INCOMING
+                    },
+                    title = check.title,
+                    amountToman = check.amount,
+                    dueAtMillis = check.dueAt,
+                    daysRemaining = daysRemaining(check.dueAt, now, zone),
+                    isOutgoing = check.isOutgoing,
+                    checkNumber = check.checkNumber
+                        ?.trim()?.takeIf { it.isNotEmpty() },
+                )
+            }
+        val recurring = recurringDues(data, now, zone)
+            .map { due ->
+                UpcomingPayment(
+                    kind = UpcomingPaymentKind.RECURRING_EXPENSE,
+                    title = "خرج تکرارشونده «" +
+                        due.definition.title.trim()
+                            .ifBlank { "بدون عنوان" } + "»",
+                    amountToman = due.definition.amount,
+                    dueAtMillis = due.nextDueAt,
+                    daysRemaining = daysRemaining(due.nextDueAt, now, zone),
+                    isOutgoing = true,
+                    recurringDefinitionId =
+                        due.definition.id.takeIf { it > 0L },
+                    recurringCreatedThisMonth = due.createdThisMonth,
+                )
+            }
+            .filter { it.daysRemaining <= horizonDays }
+        return (checks + recurring).sortedWith(
+            compareBy<UpcomingPayment> { it.dueAtMillis }
+                .thenBy { it.kind.ordinal }
+                .thenBy { it.title },
+        )
+    }
+
+    /**
+     * دسته‌های پیشنهادی فرم خرج: اول حداکثر چهار دسته پرتکرار (بر اساس
+     * تعداد خرج و در تساوی تازه‌ترین استفاده)، بعد دسته‌های اخیر یکتا
+     * تا سقف [limit] و اگر هنوز جا بود اولین دسته‌های موجود. فقط نام
+     * موجود در [categoryNames] می‌آید؛ نام خالی، حذف‌شده و تکراری
+     * نیست و بدون خرج، اولین دسته‌های موجود برمی‌گردد.
+     */
+    fun frequentExpenseCategories(
+        expenses: List<Expense>,
+        categoryNames: List<String>,
+        limit: Int = 6,
+    ): List<String> {
+        val safeLimit = limit.coerceAtLeast(0)
+        if (safeLimit == 0) return emptyList()
+        val validNames = categoryNames
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val validSet = validNames.toHashSet()
+        val usable = expenses.filter { it.categoryName.trim() in validSet }
+        val selected = mutableListOf<String>()
+        usable
+            .groupBy { it.categoryName.trim() }
+            .map { (name, categoryExpenses) ->
+                Triple(
+                    name,
+                    categoryExpenses.size,
+                    categoryExpenses.maxOf { it.expenseAt },
+                )
+            }
+            .sortedWith(
+                compareByDescending<Triple<String, Int, Long>> { it.second }
+                    .thenByDescending { it.third }
+                    .thenBy { validNames.indexOf(it.first) },
+            )
+            .take(minOf(4, safeLimit))
+            .forEach { selected += it.first }
+        val recent = usable.sortedWith(
+            compareByDescending<Expense> { it.expenseAt }
+                .thenByDescending { it.id },
+        )
+        for (expense in recent) {
+            if (selected.size >= safeLimit) break
+            val name = expense.categoryName.trim()
+            if (name !in selected) selected += name
+        }
+        for (name in validNames) {
+            if (selected.size >= safeLimit) break
+            if (name !in selected) selected += name
+        }
+        return selected
+    }
+
+    /**
+     * گزینه‌های چرخ انتخاب ماه: [radius] ماه قبل و بعد از ماه مرکزی،
+     * مرتب از قدیمی به تازه و با برچسب فارسی مثل «مهر ۱۴۰۵»؛ عبور از
+     * مرز سال خودکار است.
+     */
+    fun monthWheelOptions(
+        centerYear: Int,
+        centerMonth: Int,
+        radius: Int = 24,
+    ): List<JalaliMonthOption> {
+        val safeRadius = radius.coerceAtLeast(0)
+        return (-safeRadius..safeRadius).map { offset ->
+            val (year, month) =
+                JalaliCalendar.shiftMonth(centerYear, centerMonth, offset)
+            JalaliMonthOption(
+                year = year,
+                month = month,
+                label = "${JalaliDate(year, month, 1).monthName} $year"
+                    .toPersianDigits(),
+            )
+        }
+    }
+
+    /** جای یک ماه در گزینه‌های چرخ؛ نبودنش منفی یک است. */
+    fun monthWheelIndex(
+        options: List<JalaliMonthOption>,
+        year: Int,
+        month: Int,
+    ): Int {
+        val (normalizedYear, normalizedMonth) =
+            JalaliCalendar.shiftMonth(year, month, 0)
+        return options.indexOfFirst {
+            it.year == normalizedYear && it.month == normalizedMonth
+        }
     }
 
     // ---------- گزارش متنی ----------

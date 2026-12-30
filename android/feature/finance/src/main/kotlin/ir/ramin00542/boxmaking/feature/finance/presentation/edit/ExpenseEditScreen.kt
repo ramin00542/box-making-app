@@ -1,9 +1,11 @@
 package ir.ramin00542.boxmaking.feature.finance.presentation.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
@@ -75,8 +79,10 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 
 @Composable
@@ -157,6 +163,29 @@ fun ExpenseEditScreen(
             }
             return@Column
         }
+        // مبلغ معتبر جاری برای کارت مبلغ بالای فرم و متن دکمه ذخیره؛
+        // مبلغ خالی یا نامعتبر پیش‌نمایش و مبلغ روی دکمه ندارد و خطایش
+        // کنار فیلد مبلغ می‌آید.
+        val previewAmountToman = try {
+            parseMoneyInput(uiState.amountText, uiState.currencyUnit)
+        } catch (e: NumberFormatException) {
+            null
+        }
+        val categoryNames = uiState.data.categories.map { it.name }
+            .ifEmpty { listOf(uiState.categoryName) }
+        // دسته‌های پرتکرار و اخیر برای چیپ‌های سریع زیر مبلغ؛ فهرست
+        // کامل دسته‌ها همچنان در کشویی مشخصات خرج است.
+        val frequentCategories = remember(uiState.data.expenses, categoryNames) {
+            FinanceCalculator.frequentExpenseCategories(
+                expenses = uiState.data.expenses,
+                categoryNames = categoryNames,
+                limit = 6,
+            ).distinct().filter { it.isNotBlank() }
+        }
+        // دسته‌ای که با ذخیره ثبت می‌شود: دسته تازه تایپ‌شده بر دسته
+        // انتخاب‌شده مقدم است، مثل خود ذخیره.
+        val effectiveCategoryName = uiState.newCategoryText.trim()
+            .ifBlank { uiState.categoryName }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -167,21 +196,16 @@ fun ExpenseEditScreen(
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
             }
-            // کارت پیش‌نمایش زنده مثل کارت خرج داشبورد: آیکون دسته،
-            // وضعیت روش پرداخت و مبلغ بزرگ همان‌طور که تایپ می‌شود.
-            // مبلغ نامعتبر پیش‌نمایش ندارد و خطایش کنار فیلد می‌آید.
-            val previewAmountToman = try {
-                parseMoneyInput(uiState.amountText, uiState.currencyUnit)
-            } catch (e: NumberFormatException) {
-                null
-            }
-            WorkshopCard {
+            // کارت خرج سریع بالای فرم: عنوان و دسته و روش پرداخت، مبلغ
+            // غلتان بزرگ، فیلد مبلغ و چیپ‌های آماده و دسته‌های پرتکرار
+            // همان‌جا؛ عنوان خرج و بقیه مشخصات بعد از این کارت می‌آید.
+            WorkshopCard(glass = true) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ExpenseCategoryIcon(
-                        categoryName = uiState.categoryName,
+                        categoryName = effectiveCategoryName,
                         size = 48.dp,
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -197,7 +221,7 @@ fun ExpenseEditScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = uiState.categoryName,
+                            text = effectiveCategoryName,
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
@@ -223,7 +247,7 @@ fun ExpenseEditScreen(
                     RollingMoneyText(
                         amountToman = previewAmountToman,
                         unit = uiState.currencyUnit,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = WorkshopColors.Danger,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -234,15 +258,7 @@ fun ExpenseEditScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-            }
-            FormSection(title = "مشخصات خرج") {
-                WorkshopTextField(
-                    label = "عنوان خرج *",
-                    value = uiState.title,
-                    error = uiState.fieldErrors["title"],
-                    placeholder = "مثلاً خرید مقوای سه‌لا…",
-                    onValueChange = { value -> onUpdate { it.copy(title = value) } },
-                )
+                Spacer(modifier = Modifier.height(14.dp))
                 WorkshopTextField(
                     label = "مبلغ (${uiState.currencyUnit.label}) *",
                     value = uiState.amountText,
@@ -262,6 +278,7 @@ fun ExpenseEditScreen(
                 )
                 // چیپ مبلغ آماده: مبلغ‌های اخیر خرج‌ها و مبلغ‌های گرد؛
                 // مبلغ تومان است و با واحد جاری در فیلد نوشته می‌شود.
+                Spacer(modifier = Modifier.height(10.dp))
                 AmountChipsRow(
                     options = expenseAmountChips(
                         uiState.data.expenses
@@ -279,8 +296,51 @@ fun ExpenseEditScreen(
                         }
                     },
                 )
-                val categoryNames = uiState.data.categories.map { it.name }
-                    .ifEmpty { listOf(uiState.categoryName) }
+                if (frequentCategories.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "دسته‌های پرتکرار و اخیر",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = WorkshopColors.Muted,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        frequentCategories.forEach { categoryName ->
+                            FrequentCategoryChip(
+                                categoryName = categoryName,
+                                // وقتی دسته تازه تایپ شده، ذخیره همان
+                                // را می‌گیرد و هیچ چیپی انتخاب‌شده نیست.
+                                selected = uiState.newCategoryText.isBlank() &&
+                                    categoryName == uiState.categoryName,
+                                onClick = {
+                                    onUpdate {
+                                        it.copy(
+                                            categoryName = categoryName,
+                                            newCategoryText = "",
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            FormSection(title = "مشخصات خرج") {
+                WorkshopTextField(
+                    label = "عنوان خرج *",
+                    value = uiState.title,
+                    error = uiState.fieldErrors["title"],
+                    placeholder = "مثلاً خرید مقوای سه‌لا…",
+                    onValueChange = { value -> onUpdate { it.copy(title = value) } },
+                )
                 WorkshopDropdown(
                     label = "دسته خرج *",
                     selectedText = uiState.categoryName,
@@ -479,7 +539,14 @@ fun ExpenseEditScreen(
             )
         }
         SavePillButton(
-            text = "ذخیره خرج",
+            // مبلغ معتبر روی خود دکمه دیده می‌شود تا قبل از ذخیره معلوم
+            // باشد چه مبلغی ثبت می‌شود؛ مبلغ نامعتبر یا صفر متن ساده دارد.
+            text = if (previewAmountToman != null && previewAmountToman > 0) {
+                "ذخیره خرج · " +
+                    previewAmountToman.toMoneyText(uiState.currencyUnit)
+            } else {
+                "ذخیره خرج"
+            },
             state = when {
                 uiState.isSaved -> SaveButtonState.SUCCESS
                 uiState.isSaving -> SaveButtonState.SAVING
@@ -488,11 +555,76 @@ fun ExpenseEditScreen(
             onClick = onSave,
             enabled = !uiState.notFound,
             // پدینگ بیرون ارتفاع است تا دکمه تمام‌عرض بلندتر شود و
-            // فشرده نشود.
+            // فشرده نشود؛ ارتفاع ثابت ندارد تا متن مبلغ‌دار با فونت
+            // بزرگ دوخطی شود و بریده نشود.
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .height(56.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        )
+    }
+}
+
+/**
+ * چیپ دسته پرتکرار یا اخیر زیر مبلغ: آیکون دسته و نامش، انتخاب‌شده
+ * سبز با متن روی سبز و هدف لمسی دست‌کم ۴۸؛ رنگ با منحنی Carbon عوض
+ * می‌شود و وضعیت انتخاب فقط به رنگ وابسته نیست و در semantics هم هست.
+ */
+@Composable
+private fun FrequentCategoryChip(
+    categoryName: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            WorkshopColors.Kraft
+        } else {
+            WorkshopColors.Surface2
+        },
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "frequentCategoryChipContainer-$categoryName",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            WorkshopColors.OnKraft
+        } else {
+            WorkshopColors.Ink
+        },
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "frequentCategoryChipContent-$categoryName",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            WorkshopColors.Kraft
+        } else {
+            WorkshopColors.Line
+        },
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "frequentCategoryChipBorder-$categoryName",
+    )
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.selected = selected
+                contentDescription = "دسته خرج $categoryName"
+            }
+            .clickable { onClick() }
+            .padding(start = 7.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExpenseCategoryIcon(categoryName = categoryName, size = 32.dp)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = categoryName,
+            color = contentColor,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
         )
     }
 }
@@ -560,7 +692,7 @@ private fun SearchableLinkSelector(
                 skipPartiallyExpanded = true,
             ),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            containerColor = WorkshopColors.Surface,
+            containerColor = WorkshopColors.GlassSurface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
         ) {
             Column(

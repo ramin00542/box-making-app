@@ -22,6 +22,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.OutstandingInvoice
 import ir.ramin00542.boxmaking.feature.finance.domain.model.RecurringExpenseDue
 import ir.ramin00542.boxmaking.feature.finance.domain.model.TemplateProfit
 import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingCheck
+import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
 import ir.ramin00542.boxmaking.feature.finance.domain.usecase.CreateRecurringExpenseUseCase
 import ir.ramin00542.boxmaking.feature.finance.domain.usecase.ObserveFinanceDataUseCase
 import javax.inject.Inject
@@ -74,6 +75,11 @@ data class FinanceUiState(
     val customerProfits: List<CustomerProfit> = emptyList(),
     val templateProfits: List<TemplateProfit> = emptyList(),
     val upcomingChecks: List<UpcomingCheck> = emptyList(),
+    /** چک‌ها و خرج‌های تکرارشونده پیش‌رو در یک فهرست با روز مانده. */
+    val upcomingPayments: List<UpcomingPayment> = emptyList(),
+    /** ماه شمسی گزارش انتخاب‌شده با چرخ ماه؛ null یعنی دوره عادی. */
+    val reportYear: Int? = null,
+    val reportMonth: Int? = null,
     val outstanding: List<OutstandingInvoice> = emptyList(),
     val recurringDues: List<RecurringExpenseDue> = emptyList(),
     val filteredExpenses: List<Expense> = emptyList(),
@@ -99,6 +105,8 @@ class FinanceListViewModel @Inject constructor(
         val customTo: Long? = null,
         val filters: FinanceFilters = FinanceFilters(),
         val message: String? = null,
+        val reportYear: Int? = null,
+        val reportMonth: Int? = null,
     )
 
     private val controls = MutableStateFlow(Controls())
@@ -112,7 +120,9 @@ class FinanceListViewModel @Inject constructor(
         settingsRepository.settings,
     ) { data, control, settings ->
         val now = System.currentTimeMillis()
-        val range = if (control.period == FinancePeriod.CUSTOM &&
+        val range = if (control.reportYear != null && control.reportMonth != null) {
+            FinanceCalculator.monthRange(control.reportYear, control.reportMonth)
+        } else if (control.period == FinancePeriod.CUSTOM &&
             control.customFrom != null && control.customTo != null
         ) {
             FinanceCalculator.customRange(control.customFrom, control.customTo)
@@ -140,6 +150,9 @@ class FinanceListViewModel @Inject constructor(
             customerProfits = FinanceCalculator.customerProfits(data),
             templateProfits = FinanceCalculator.templateProfits(data),
             upcomingChecks = FinanceCalculator.upcomingChecks(data, now),
+            upcomingPayments = FinanceCalculator.upcomingPayments(data, now),
+            reportYear = control.reportYear,
+            reportMonth = control.reportMonth,
             outstanding = FinanceCalculator.outstandingInvoices(data),
             recurringDues = FinanceCalculator.recurringDues(data, now),
             filteredExpenses = filterExpenses(data.expenses, control),
@@ -190,15 +203,41 @@ class FinanceListViewModel @Inject constructor(
     fun onSearchQueryChange(query: String) =
         controls.update { it.copy(query = query) }
 
-    fun onPeriodChange(period: FinancePeriod) =
-        controls.update { it.copy(period = period, message = null) }
+    fun onPeriodChange(period: FinancePeriod) = controls.update {
+        it.copy(
+            period = period,
+            message = null,
+            reportYear = null,
+            reportMonth = null,
+        )
+    }
+
+    /** انتخاب ماه گزارش با چرخ ماه؛ بازه دقیق همان ماه شمسی می‌شود. */
+    fun onReportMonthChange(year: Int, month: Int) = controls.update {
+        it.copy(
+            period = FinancePeriod.CUSTOM,
+            reportYear = year,
+            reportMonth = month.coerceIn(1, 12),
+            message = null,
+        )
+    }
 
     fun onCustomFromChange(millis: Long?) = controls.update {
-        it.copy(customFrom = millis, period = FinancePeriod.CUSTOM)
+        it.copy(
+            customFrom = millis,
+            period = FinancePeriod.CUSTOM,
+            reportYear = null,
+            reportMonth = null,
+        )
     }
 
     fun onCustomToChange(millis: Long?) = controls.update {
-        it.copy(customTo = millis, period = FinancePeriod.CUSTOM)
+        it.copy(
+            customTo = millis,
+            period = FinancePeriod.CUSTOM,
+            reportYear = null,
+            reportMonth = null,
+        )
     }
 
     fun onFiltersChange(filters: FinanceFilters) =

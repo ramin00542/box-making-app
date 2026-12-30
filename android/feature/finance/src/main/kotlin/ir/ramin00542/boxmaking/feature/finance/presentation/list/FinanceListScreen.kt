@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,14 +40,20 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,6 +72,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
@@ -73,11 +82,15 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.JALALI_WEEKDAY_NAMES
+import ir.ramin00542.boxmaking.core.common.JalaliCalendar
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
+import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.DonutChartCard
 import ir.ramin00542.boxmaking.core.designsystem.component.DonutSlice
@@ -98,17 +111,24 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
+import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarDay
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntry
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntryKind
 import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyFinancePoint
+import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
+import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -145,6 +165,7 @@ fun FinanceListRoute(
         onClearFilters = viewModel::clearFilters,
         onCreateRecurring = viewModel::onCreateRecurring,
         onMonthlyGoalChange = viewModel::onMonthlyGoalChange,
+        onReportMonthChange = viewModel::onReportMonthChange,
     )
 }
 
@@ -164,6 +185,7 @@ fun FinanceListScreen(
     onClearFilters: () -> Unit = {},
     onCreateRecurring: (Long) -> Unit = {},
     onMonthlyGoalChange: (Long) -> Unit = {},
+    onReportMonthChange: (Int, Int) -> Unit = { _, _ -> },
 ) {
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
@@ -179,6 +201,8 @@ fun FinanceListScreen(
     if (goalDialogOpen) {
         MonthlyGoalDialog(
             currentGoalToman = uiState.monthlyGoal.goalToman,
+            currentMonthNetProfitToman =
+                uiState.monthlyGoal.currentMonthNetProfitToman,
             onDismiss = { goalDialogOpen = false },
             onSave = { goalToman ->
                 onMonthlyGoalChange(goalToman)
@@ -189,9 +213,15 @@ fun FinanceListScreen(
     if (periodSheetOpen) {
         PeriodPickerSheet(
             selected = uiState.period,
+            reportYear = uiState.reportYear,
+            reportMonth = uiState.reportMonth,
             onDismiss = { periodSheetOpen = false },
             onSelect = { period ->
                 onPeriodChange(period)
+                periodSheetOpen = false
+            },
+            onSelectMonth = { year, month ->
+                onReportMonthChange(year, month)
                 periodSheetOpen = false
             },
         )
@@ -218,9 +248,9 @@ fun FinanceListScreen(
                 // باز و بسته می‌کند.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterDropdownPill(
-                        text = "دوره: ${uiState.period.label}",
+                        text = "دوره: ${if (uiState.reportYear != null) uiState.range.label else uiState.period.label}",
                         contentDescription =
-                            "فیلتر دوره گزارش: ${uiState.period.label}",
+                            "فیلتر دوره گزارش: ${uiState.range.label}",
                         selected = true,
                         onClick = { periodSheetOpen = true },
                         modifier = Modifier.weight(1f),
@@ -237,7 +267,7 @@ fun FinanceListScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (uiState.period == FinancePeriod.CUSTOM) {
+                if (uiState.period == FinancePeriod.CUSTOM && uiState.reportYear == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(modifier = Modifier.weight(1f)) {
                             WorkshopDateField(
@@ -332,6 +362,22 @@ fun FinanceListScreen(
                         onEditGoal = { goalDialogOpen = true },
                     )
                 }
+                item(key = "calendar") {
+                    FinanceCalendarSection(
+                        uiState = uiState,
+                        onReportMonthChange = onReportMonthChange,
+                        onOpenExpense = onOpenExpense,
+                        onOpenInvoice = onOpenInvoice,
+                    )
+                }
+                if (uiState.upcomingPayments.isNotEmpty()) {
+                    item(key = "upcoming-payments") {
+                        UpcomingPaymentsSection(
+                            payments = uiState.upcomingPayments,
+                            onCreateRecurring = onCreateRecurring,
+                        )
+                    }
+                }
                 if (uiState.categoryShares.isNotEmpty()) {
                     item(key = "categories") {
                         CategoryDonutSection(uiState = uiState)
@@ -361,158 +407,6 @@ fun FinanceListScreen(
                             .fillMaxWidth()
                             .height(56.dp),
                     )
-                }
-                if (uiState.recurringDues.isNotEmpty()) {
-                    item(key = "recurring-title") {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SectionTitle(text = "خرج تکرارشونده ماهانه")
-                            Text(
-                                text = "مثل اجاره و دستمزد؛ خرج این ماه " +
-                                    "خودکار ثبت نمی‌شود و با دکمه ثبت خرج " +
-                                    "این ماه دستی ثبت می‌شود.",
-                                color = WorkshopColors.Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 6.dp),
-                            )
-                        }
-                    }
-                    items(
-                        uiState.recurringDues,
-                        key = { "recurring-${it.definition.id}" },
-                    ) { due ->
-                        WorkshopCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = due.definition.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                    Text(
-                                        text = if (due.overdueThisMonth) {
-                                            "سررسید این ماه: " +
-                                                jalaliDisplayText(due.nextDueAt) +
-                                                " · هنوز ثبت نشده است"
-                                        } else {
-                                            "سررسید بعدی: " +
-                                                jalaliDisplayText(due.nextDueAt)
-                                        },
-                                        color = if (due.overdueThisMonth) {
-                                            WorkshopColors.Danger
-                                        } else {
-                                            WorkshopColors.Muted
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                RollingMoneyText(
-                                    amountToman = due.definition.amount,
-                                    unit = unit,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = WorkshopColors.KraftDeep,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            if (due.createdThisMonth) {
-                                StatusChip(
-                                    text = "خرج این ماه ثبت شد",
-                                    containerColor = WorkshopColors.OkSoft,
-                                    contentColor = WorkshopColors.Ok,
-                                )
-                            } else {
-                                PrimaryPillButton(
-                                    text = "ثبت خرج این ماه",
-                                    icon = Icons.Filled.Refresh,
-                                    onClick = {
-                                        onCreateRecurring(due.definition.id)
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
-                if (uiState.upcomingChecks.isNotEmpty()) {
-                    item(key = "checks-title") {
-                        SectionTitle(text = "چک‌های سررسیدگذشته و ۳۰ روز آینده")
-                    }
-                    items(
-                        uiState.upcomingChecks,
-                        key = {
-                            "check-${it.title}-${it.dueAt}-${it.checkNumber}"
-                        },
-                    ) { check ->
-                        val overdue = check.dueAt <
-                            FinanceCalculator.startOfDayMillis(
-                                System.currentTimeMillis(),
-                            )
-                        WorkshopCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = check.title,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    Text(
-                                        text = (check.checkNumber?.let {
-                                            "شماره چک ${it.toPersianDigits()} · "
-                                        } ?: "") +
-                                            "سررسید " +
-                                            jalaliDisplayText(check.dueAt) +
-                                            if (overdue) {
-                                                " · از سررسید گذشته است"
-                                            } else {
-                                                ""
-                                            },
-                                        color = if (overdue) {
-                                            WorkshopColors.Danger
-                                        } else {
-                                            WorkshopColors.Muted
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                RollingMoneyText(
-                                    amountToman = check.amount,
-                                    unit = unit,
-                                    color = if (check.isOutgoing) {
-                                        WorkshopColors.Danger
-                                    } else {
-                                        WorkshopColors.Ok
-                                    },
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StatusChip(
-                                    text = when {
-                                        overdue -> "از سررسید گذشته است"
-                                        check.isOutgoing -> "چک پرداختی پیش‌رو"
-                                        else -> "چک دریافتی پیش‌رو"
-                                    },
-                                    containerColor = if (overdue) {
-                                        WorkshopColors.DangerSoft
-                                    } else {
-                                        WorkshopColors.WarnSoft
-                                    },
-                                    contentColor = if (overdue) {
-                                        WorkshopColors.Danger
-                                    } else {
-                                        WorkshopColors.Warn
-                                    },
-                                )
-                            }
-                        }
-                    }
                 }
                 if (uiState.outstanding.isNotEmpty()) {
                     item(key = "outstanding-title") {
@@ -808,14 +702,17 @@ private fun FilterDropdownPill(
 @Composable
 private fun PeriodPickerSheet(
     selected: FinancePeriod,
+    reportYear: Int?,
+    reportMonth: Int?,
     onDismiss: () -> Unit,
     onSelect: (FinancePeriod) -> Unit,
+    onSelectMonth: (Int, Int) -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.Surface,
+        containerColor = WorkshopColors.GlassSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
     ) {
         Column(
@@ -829,8 +726,22 @@ private fun PeriodPickerSheet(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
+            Text(
+                text = "یا ماه گزارش را با چرخ ماه انتخاب کن؛ بازه " +
+                    "دقیقاً همان ماه شمسی می‌شود.",
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val today = FinanceCalculator.millisToJalali(
+                System.currentTimeMillis(),
+            )
+            JalaliMonthWheel(
+                selectedYear = reportYear ?: today.year,
+                selectedMonth = reportMonth ?: today.month,
+                onSelectMonth = onSelectMonth,
+            )
             FinancePeriod.entries.forEach { period ->
-                val isSelected = period == selected
+                val isSelected = reportYear == null && period == selected
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1181,6 +1092,7 @@ private fun MonthlyGoalSection(
 @Composable
 private fun MonthlyGoalDialog(
     currentGoalToman: Long,
+    currentMonthNetProfitToman: Long,
     onDismiss: () -> Unit,
     onSave: (Long) -> Unit,
 ) {
@@ -1232,6 +1144,81 @@ private fun MonthlyGoalDialog(
                     error = null
                 },
             )
+            val sliderGoalToman = try {
+                parseMoneyInput(goalText, unit)?.coerceAtLeast(0L) ?: 0L
+            } catch (e: NumberFormatException) {
+                0L
+            }
+            val sliderMaxToman = maxOf(
+                if (currentGoalToman > Long.MAX_VALUE / 2) currentGoalToman else currentGoalToman * 2,
+                sliderGoalToman,
+                currentMonthNetProfitToman.coerceAtLeast(0L),
+                50_000_000L,
+            )
+            AmountSlider(
+                label = "اسلایدر مبلغ هدف",
+                amountToman = sliderGoalToman,
+                maxToman = sliderMaxToman,
+                unit = unit,
+                helper = "با اسلایدر، درصد پیشرفت و مانده تا هدف " +
+                    "همان لحظه دیده می‌شود؛ مبلغ دقیق را هم می‌توانی " +
+                    "در فیلد بالا بنویسی.",
+                onAmountChange = { amountToman ->
+                    goalText = if (amountToman == 0L) {
+                        ""
+                    } else {
+                        amountToman.toMoneyInputText(unit)
+                    }
+                    error = null
+                },
+            )
+            val preview = FinanceCalculator.goalProgress(
+                goalToman = sliderGoalToman,
+                achievedToman = currentMonthNetProfitToman,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "پیشرفت با این هدف",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        text = if (preview.isSet) {
+                            FinanceCalculator.formatGoalPercent(preview.percent)
+                        } else {
+                            "—"
+                        },
+                        color = WorkshopColors.KraftDeep,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "مانده تا هدف",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (preview.isSet) {
+                        RollingMoneyText(
+                            amountToman = preview.remainingToman,
+                            unit = unit,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    } else {
+                        Text(
+                            text = "هدفی انتخاب نشده است",
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
             PrimaryPillButton(
                 text = "ذخیره هدف",
@@ -1965,6 +1952,709 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
                         contentColor = WorkshopColors.Ok,
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * چرخ ماه شمسی گزارش: ماه‌ها در یک ردیف افقی قوسی حرکت می‌کنند، ماه
+ * انتخاب‌شده بزرگ‌تر و سبز و ماه‌های کناری کم‌رنگ‌تر و پایین‌ترند.
+ * اسکرول افقی فقط روی خود چرخ مصرف می‌شود تا اسکرول عمودی فهرست و
+ * کشیدن بین تب‌ها دست نخورد؛ دکمه‌های ماه قبل و بعد هم هدف لمسی
+ * ۴۸ دارند. انتخاب ماه بازه گزارش را همان ماه شمسی می‌کند.
+ */
+@Composable
+private fun JalaliMonthWheel(
+    selectedYear: Int,
+    selectedMonth: Int,
+    onSelectMonth: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val today = remember {
+        FinanceCalculator.millisToJalali(System.currentTimeMillis())
+    }
+    val options = remember(today.year, today.month) {
+        FinanceCalculator.monthWheelOptions(today.year, today.month, radius = 36)
+    }
+    val selectedIndex = FinanceCalculator.monthWheelIndex(
+        options,
+        selectedYear,
+        selectedMonth,
+    ).coerceAtLeast(0)
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0),
+    )
+    LaunchedEffect(selectedIndex) {
+        listState.animateScrollToItem(
+            (selectedIndex - 2).coerceAtLeast(0),
+        )
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GhostPillButton(
+                text = "ماه قبل",
+                onClick = {
+                    val (year, month) = JalaliCalendar.shiftMonth(
+                        selectedYear,
+                        selectedMonth,
+                        -1,
+                    )
+                    onSelectMonth(year, month)
+                },
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = options.getOrNull(selectedIndex)?.label ?: "",
+                modifier = Modifier.weight(1f),
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            GhostPillButton(
+                text = "ماه بعد",
+                onClick = {
+                    val (year, month) = JalaliCalendar.shiftMonth(
+                        selectedYear,
+                        selectedMonth,
+                        1,
+                    )
+                    onSelectMonth(year, month)
+                },
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .semantics {
+                    contentDescription = "چرخ ماه شمسی گزارش"
+                },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(options, key = { "${it.year}-${it.month}" }) { option ->
+                val index = FinanceCalculator.monthWheelIndex(
+                    options,
+                    option.year,
+                    option.month,
+                )
+                val distance = abs(index - selectedIndex)
+                val selected = distance == 0
+                val targetScale = when (distance) {
+                    0 -> 1f
+                    1 -> 0.92f
+                    else -> 0.84f
+                }
+                val itemScale by animateFloatAsState(
+                    targetValue = targetScale,
+                    animationSpec = WorkshopMotion.sectionSpec(),
+                    label = "monthWheelScale",
+                )
+                val itemAlpha by animateFloatAsState(
+                    targetValue = when (distance) {
+                        0 -> 1f
+                        1 -> 0.82f
+                        else -> 0.58f
+                    },
+                    animationSpec = WorkshopMotion.sectionSpec(),
+                    label = "monthWheelAlpha",
+                )
+                val itemOffset by animateDpAsState(
+                    targetValue = when (distance) {
+                        0 -> 0.dp
+                        1 -> 5.dp
+                        else -> 10.dp
+                    },
+                    animationSpec = WorkshopMotion.sectionSpec(),
+                    label = "monthWheelArc",
+                )
+                val background by animateColorAsState(
+                    targetValue = if (selected) {
+                        WorkshopColors.Kraft
+                    } else {
+                        WorkshopColors.Surface2
+                    },
+                    animationSpec = WorkshopMotion.sectionSpec(),
+                    label = "monthWheelBackground",
+                )
+                Column(
+                    modifier = Modifier
+                        .width(76.dp)
+                        .heightIn(min = 64.dp)
+                        .padding(top = itemOffset)
+                        .scale(itemScale)
+                        .alpha(itemAlpha)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(background)
+                        .border(
+                            1.dp,
+                            if (selected) {
+                                WorkshopColors.KraftDeep
+                            } else {
+                                WorkshopColors.GlassBorder
+                            },
+                            RoundedCornerShape(22.dp),
+                        )
+                        .semantics {
+                            role = Role.Button
+                            this.selected = selected
+                            contentDescription =
+                                "ماه گزارش ${option.label}"
+                        }
+                        .clickable {
+                            onSelectMonth(option.year, option.month)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = option.label.substringBeforeLast(' '),
+                        color = if (selected) {
+                            WorkshopColors.OnKraft
+                        } else {
+                            WorkshopColors.Ink
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = option.year.toString().toPersianDigits(),
+                        color = if (selected) {
+                            WorkshopColors.OnKraft
+                        } else {
+                            WorkshopColors.Muted
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * تقویم شمسی حرکت‌های حساب کارگاه: هر روز نشانه خرج و دریافتی و
+ * سررسید چک دارد و با لمس روز، جمع و فهرست همان روز زیر تقویم
+ * دیده می‌شود. ماه تقویم با چرخ ماه همان ماه گزارش است.
+ */
+@Composable
+private fun FinanceCalendarSection(
+    uiState: FinanceUiState,
+    onReportMonthChange: (Int, Int) -> Unit,
+    onOpenExpense: (Long) -> Unit,
+    onOpenInvoice: (Long) -> Unit,
+) {
+    val unit = LocalCurrencyUnit.current
+    val today = remember {
+        FinanceCalculator.millisToJalali(System.currentTimeMillis())
+    }
+    var year by remember(uiState.reportYear) {
+        mutableStateOf(uiState.reportYear ?: today.year)
+    }
+    var month by remember(uiState.reportMonth) {
+        mutableStateOf(uiState.reportMonth ?: today.month)
+    }
+    var selectedDay by remember(year, month) {
+        mutableStateOf(
+            if (year == today.year && month == today.month) today.day else 1,
+        )
+    }
+    val days = remember(uiState.data, year, month) {
+        FinanceCalculator.calendarMonth(uiState.data, year, month)
+    }
+    val selected = days.firstOrNull { it.date.day == selectedDay }
+        ?: days.firstOrNull()
+    WorkshopCard(glass = true) {
+        SectionTitle(text = "تقویم حرکت‌های حساب کارگاه")
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "نقطه قرمز خرج، نقطه سبز دریافتی و نقطه نارنجی " +
+                "سررسید چک است؛ روز را لمس کن تا جمع و فهرست همان " +
+                "روز دیده شود. ماه انتخابی، ماه گزارش هم هست.",
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        JalaliMonthWheel(
+            selectedYear = year,
+            selectedMonth = month,
+            onSelectMonth = { selectedYear, selectedMonth ->
+                year = selectedYear
+                month = selectedMonth
+                selectedDay = if (
+                    selectedYear == today.year && selectedMonth == today.month
+                ) {
+                    today.day
+                } else {
+                    1
+                }
+                onReportMonthChange(selectedYear, selectedMonth)
+            },
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            JALALI_WEEKDAY_NAMES.forEach { name ->
+                Text(
+                    text = name,
+                    modifier = Modifier.weight(1f),
+                    color = WorkshopColors.Muted,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        val firstWeekday = JalaliCalendar.firstWeekdayOfMonth(year, month)
+        val cells: List<FinanceCalendarDay?> =
+            List(firstWeekday) { null } + days
+        cells.chunked(7).forEach { week ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                week.forEach { day ->
+                    if (day == null) {
+                        Spacer(modifier = Modifier.weight(1f).height(56.dp))
+                    } else {
+                        CalendarDayCell(
+                            day = day,
+                            selected = day.date.day == selectedDay,
+                            isToday = day.date == today,
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedDay = day.date.day },
+                        )
+                    }
+                }
+                repeat(7 - week.size) {
+                    Spacer(modifier = Modifier.weight(1f).height(56.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        if (selected != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "${selected.date.day} ${selected.date.monthName} " +
+                    "${selected.date.year}".toPersianDigits(),
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CalendarTotalChip(
+                    label = "خرج روز",
+                    amountToman = selected.expenseTotalToman,
+                    color = WorkshopColors.Danger,
+                    modifier = Modifier.weight(1f),
+                )
+                CalendarTotalChip(
+                    label = "دریافتی روز",
+                    amountToman = selected.receivedTotalToman,
+                    color = WorkshopColors.Ok,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (selected.checkIncomingTotalToman > 0 ||
+                selected.checkOutgoingTotalToman > 0
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CalendarTotalChip(
+                        label = "چک دریافتی سررسید",
+                        amountToman = selected.checkIncomingTotalToman,
+                        color = WorkshopColors.Warn,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CalendarTotalChip(
+                        label = "چک پرداختی سررسید",
+                        amountToman = selected.checkOutgoingTotalToman,
+                        color = WorkshopColors.Warn,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            if (selected.entries.isEmpty()) {
+                Text(
+                    text = "در این روز خرج، دریافتی یا سررسید چکی نیست.",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                selected.entries.forEach { entry ->
+                    CalendarEntryRow(
+                        entry = entry,
+                        unit = unit,
+                        onOpenExpense = onOpenExpense,
+                        onOpenInvoice = onOpenInvoice,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarDayCell(
+    day: FinanceCalendarDay,
+    selected: Boolean,
+    isToday: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val background by animateColorAsState(
+        targetValue = when {
+            selected -> WorkshopColors.Kraft
+            day.hasActivity -> WorkshopColors.Surface2
+            else -> WorkshopColors.Surface
+        },
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "calendarDayBackground",
+    )
+    val description = buildString {
+        append("${day.date.day} ${day.date.monthName}")
+        if (day.expenseTotalToman > 0) append("، خرج دارد")
+        if (day.receivedTotalToman > 0) append("، دریافتی دارد")
+        if (day.checkIncomingTotalToman > 0 ||
+            day.checkOutgoingTotalToman > 0
+        ) {
+            append("، سررسید چک دارد")
+        }
+        if (!day.hasActivity) append("، بدون حرکت")
+    }.toPersianDigits()
+    Column(
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(background)
+            .border(
+                width = if (isToday) 2.dp else 1.dp,
+                color = when {
+                    selected -> WorkshopColors.KraftDeep
+                    isToday -> WorkshopColors.KraftDeep
+                    else -> WorkshopColors.Line.copy(alpha = 0.45f)
+                },
+                shape = RoundedCornerShape(16.dp),
+            )
+            .semantics {
+                role = Role.Button
+                this.selected = selected
+                contentDescription = description
+            }
+            .clickable { onClick() }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = day.date.day.toString().toPersianDigits(),
+            color = if (selected) {
+                WorkshopColors.OnKraft
+            } else {
+                WorkshopColors.Ink
+            },
+            fontWeight = if (selected || isToday) {
+                FontWeight.ExtraBold
+            } else {
+                FontWeight.Bold
+            },
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.height(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (day.expenseTotalToman > 0) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.Danger),
+                )
+            }
+            if (day.receivedTotalToman > 0) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.Ok),
+                )
+            }
+            if (day.checkIncomingTotalToman > 0 ||
+                day.checkOutgoingTotalToman > 0
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.Warn),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarTotalChip(
+    label: String,
+    amountToman: Long,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val unit = LocalCurrencyUnit.current
+    Column(
+        modifier = modifier
+            .workshopGlass(RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = label,
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        RollingMoneyText(
+            amountToman = amountToman,
+            unit = unit,
+            color = color,
+            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun CalendarEntryRow(
+    entry: FinanceCalendarEntry,
+    unit: CurrencyUnit,
+    onOpenExpense: (Long) -> Unit,
+    onOpenInvoice: (Long) -> Unit,
+) {
+    val (label, color) = when (entry.kind) {
+        FinanceCalendarEntryKind.EXPENSE -> "خرج" to WorkshopColors.Danger
+        FinanceCalendarEntryKind.RECEIVED -> "دریافتی" to WorkshopColors.Ok
+        FinanceCalendarEntryKind.CHECK_INCOMING ->
+            "سررسید چک دریافتی" to WorkshopColors.Warn
+        FinanceCalendarEntryKind.CHECK_OUTGOING ->
+            "سررسید چک پرداختی" to WorkshopColors.Warn
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(WorkshopColors.Surface2)
+            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .semantics {
+                role = Role.Button
+                contentDescription = "$label: ${entry.title}"
+            }
+            .clickable {
+                when {
+                    entry.expenseId != null -> onOpenExpense(entry.expenseId)
+                    entry.invoiceId != null -> onOpenInvoice(entry.invoiceId)
+                }
+            }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label + (entry.checkNumber?.let {
+                    " · شماره چک ${it.toPersianDigits()}"
+                } ?: ""),
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        RollingMoneyText(
+            amountToman = entry.amountToman,
+            unit = unit,
+            color = color,
+            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/**
+ * کارت پرداخت‌های پیش‌رو: چک دریافتی و پرداختی و خرج تکرارشونده
+ * سررسیدگذشته و ۳۰ روز آینده در یک فهرست تاریخ‌دار با مبلغ و روز
+ * مانده؛ ثبت خرج تکرارشونده این ماه از همین کارت انجام می‌شود.
+ */
+@Composable
+private fun UpcomingPaymentsSection(
+    payments: List<UpcomingPayment>,
+    onCreateRecurring: (Long) -> Unit,
+) {
+    val unit = LocalCurrencyUnit.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(text = "پرداخت‌های پیش‌رو")
+        Text(
+            text = "چک‌ها و خرج‌های تکرارشونده سررسیدگذشته و " +
+                "۳۰ روز آینده، به ترتیب سررسید.",
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+        WorkshopCard(glass = true) {
+            payments.forEachIndexed { index, payment ->
+                if (index > 0) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    DashedDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                UpcomingPaymentRow(
+                    payment = payment,
+                    unit = unit,
+                    onCreateRecurring = onCreateRecurring,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpcomingPaymentRow(
+    payment: UpcomingPayment,
+    unit: CurrencyUnit,
+    onCreateRecurring: (Long) -> Unit,
+) {
+    val kindLabel = when (payment.kind) {
+        UpcomingPaymentKind.CHECK_INCOMING -> "چک دریافتی"
+        UpcomingPaymentKind.CHECK_OUTGOING -> "چک پرداختی"
+        UpcomingPaymentKind.RECURRING_EXPENSE -> "خرج تکرارشونده"
+    }
+    val daysLabel = when {
+        payment.daysRemaining < 0 ->
+            "${-payment.daysRemaining} روز از سررسید گذشته است"
+        payment.daysRemaining == 0 -> "سررسید امروز است"
+        payment.daysRemaining == 1 -> "۱ روز مانده است"
+        else -> "${payment.daysRemaining} روز مانده است"
+    }.toPersianDigits()
+    val amountColor = if (payment.isOutgoing) {
+        WorkshopColors.Danger
+    } else {
+        WorkshopColors.Ok
+    }
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = payment.title,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "سررسید ${jalaliDisplayText(payment.dueAtMillis)}" +
+                        (payment.checkNumber?.let {
+                            " · شماره چک ${it.toPersianDigits()}"
+                        } ?: ""),
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            RollingMoneyText(
+                amountToman = payment.amountToman,
+                unit = unit,
+                color = amountColor,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        Spacer(modifier = Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusChip(
+                text = kindLabel,
+                containerColor = if (payment.isOutgoing) {
+                    WorkshopColors.DangerSoft
+                } else {
+                    WorkshopColors.OkSoft
+                },
+                contentColor = amountColor,
+            )
+            StatusChip(
+                text = daysLabel,
+                containerColor = if (payment.isOverdue) {
+                    WorkshopColors.DangerSoft
+                } else {
+                    WorkshopColors.WarnSoft
+                },
+                contentColor = if (payment.isOverdue) {
+                    WorkshopColors.Danger
+                } else {
+                    WorkshopColors.Warn
+                },
+            )
+        }
+        if (payment.kind == UpcomingPaymentKind.RECURRING_EXPENSE) {
+            Spacer(modifier = Modifier.height(10.dp))
+            if (payment.recurringCreatedThisMonth) {
+                StatusChip(
+                    text = "خرج این ماه ثبت شد",
+                    containerColor = WorkshopColors.OkSoft,
+                    contentColor = WorkshopColors.Ok,
+                )
+            } else if (payment.recurringDefinitionId != null) {
+                PrimaryPillButton(
+                    text = "ثبت خرج این ماه",
+                    icon = Icons.Filled.Refresh,
+                    onClick = {
+                        onCreateRecurring(payment.recurringDefinitionId)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

@@ -78,7 +78,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
@@ -219,13 +218,12 @@ fun CurvedHeader(
                     .clickable { onBack() },
                 contentAlignment = Alignment.Center,
             ) {
-                // دایره ذغالی کوچک‌تر از هدف لمسی ۴۸ است؛ آیکون خطی
-                // مینیمال نمونه بدون حاشیه پررنگ.
+                // دایره شیشه‌ای کوچک‌تر از هدف لمسی ۴۸ است؛ آیکون خطی
+                // مینیمال نمونه روی سطح تقریباً مات با مرز روشن.
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(WorkshopColors.Surface),
+                        .workshopGlass(CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -432,23 +430,35 @@ fun DangerPillButton(
 /**
  * کارت تخت ذغالی نمونه مرجع: شعاع بزرگ، بدون سایه و بدون خط تزئینی،
  * فقط جدایی ملایم از مشکی خالص پس‌زمینه. پدینگ داخلی سخاوتمند است
- * تا محتوا مثل نمونه از لبه کارت فاصله داشته باشد.
+ * تا محتوا مثل نمونه از لبه کارت فاصله داشته باشد. با [glass] همان
+ * کارت سطح شیشه‌ای برجسته می‌گیرد (هایلایت لبه بالا، مرز روشن و سایه
+ * نرم) و اندازه و پدینگ و خوانایی متن دست نمی‌خورد؛ برای کارت‌های
+ * برجسته مالی است، نه همه کارت‌های فهرست.
  */
 @Composable
 fun WorkshopCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    glass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(WorkshopSizes.CardRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
-            .background(WorkshopColors.Surface)
-            .border(
-                1.dp,
-                WorkshopColors.Line.copy(alpha = 0.35f),
-                RoundedCornerShape(WorkshopSizes.CardRadius),
+            .then(
+                if (glass) {
+                    Modifier.workshopGlass(cardShape, prominent = true)
+                } else {
+                    Modifier
+                        .clip(cardShape)
+                        .background(WorkshopColors.Surface)
+                        .border(
+                            1.dp,
+                            WorkshopColors.Line.copy(alpha = 0.35f),
+                            cardShape,
+                        )
+                },
             )
             .then(
                 if (onClick != null) {
@@ -987,11 +997,16 @@ fun WorkshopDropdown(
     }
 
     if (sheetOpen) {
+        // ظرف برگه شیشه‌ای برجسته است: گرادیان هایلایت لبه بالا و مرز
+        // روشن روی خود برگه می‌نشیند و رنگ ظرف شفاف می‌ماند تا همان
+        // سطح دیده شود؛ آلفای بالای شیشه خوانایی گزینه‌ها را حفظ می‌کند.
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
+            modifier = Modifier.workshopGlass(sheetShape, prominent = true),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = WorkshopColors.Surface,
+            shape = sheetShape,
+            containerColor = Color.Transparent,
             scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
                 Box(
@@ -1344,7 +1359,7 @@ private fun MorphSaveCheckIcon(
  * کامل باز می‌شود و فوکوس می‌گیرد. ذره‌بین حین بازشدن نرم به ضربدر
  * بستن مورف می‌شود و همان دکمه بستن است: وقتی متن دارد اول متن را
  * پاک می‌کند و وقتی متن خالی است جستجو را می‌بندد تا کاربر گیر نکند.
- * پس‌زمینه‌اش کاملاً مات است تا عنوان سربرگ از پشت آن دیده نشود. متن
+ * سطحش شیشه‌ای تقریباً مات است تا عنوان سربرگ از پشت آن خوانده نشود. متن
  * راهنما و تایپ‌شده وسط‌چین عمودی است و بریده نمی‌شود.
  */
 @Composable
@@ -1403,13 +1418,9 @@ fun CollapsibleSearchField(
                 .align(Alignment.CenterEnd)
                 .width(animatedWidth)
                 .height(WorkshopSizes.SearchHeight)
-                .clip(RoundedCornerShape(50))
-                .background(WorkshopColors.Surface)
-                .border(
-                    1.dp,
-                    WorkshopColors.Line.copy(alpha = 0.4f),
-                    RoundedCornerShape(50),
-                )
+                // شیشه تقریباً مات: برق لبه بالا و مرز روشن دارد ولی
+                // عنوان سربرگ از پشت آن خوانده نمی‌شود.
+                .workshopGlass(RoundedCornerShape(50))
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
                     if (!expanded) {
@@ -1732,10 +1743,13 @@ fun WorkshopListScaffold(
             },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // عنوان و زیرعنوان و دایره جستجو در یک ردیف‌اند تا سربرگ
-            // بلند نشود و فهرست بالاتر بیاید. با بازشدن جستجو عنوان به
-            // چپ و بیرون کادر می‌رود و محو می‌شود و کادر مات جستجو روی
-            // آن تا عرض کامل باز می‌شود؛ هیچ متنی از پشت آن دیده نمی‌شود.
+            // عنوان و زیرعنوان و دایره جستجو در یک قرص شیشه‌ای ملایم
+            // در یک ردیف‌اند تا سربرگ بلند نشود و فهرست بالاتر بیاید.
+            // ارتفاع و رفتار جستجو همان قبلی است: با بازشدن جستجو عنوان
+            // به چپ و بیرون قرص می‌رود و محو می‌شود و کادر شیشه‌ای
+            // تقریباً مات جستجو روی آن تا عرض کامل باز می‌شود؛ هیچ متنی
+            // از پشت آن خوانده نمی‌شود. برش عنوان را خود شکل قرص انجام
+            // می‌دهد تا سایه نرم آن بریده نشود.
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1746,11 +1760,13 @@ fun WorkshopListScaffold(
                         WorkshopSizes.HeaderHeight +
                             WorkshopSizes.HeaderVerticalPadding * 2,
                     )
-                    .clipToBounds()
                     .padding(
                         horizontal = WorkshopSizes.ScreenPadding,
                         vertical = WorkshopSizes.HeaderVerticalPadding,
-                    ),
+                    )
+                    .workshopGlass(RoundedCornerShape(28.dp))
+                    // فاصله کم داخلی تا دایره جستجو به لبه قرص نچسبد.
+                    .padding(horizontal = 4.dp),
             ) {
                 val headerTravelPx = with(density) { (maxWidth * 0.9f).toPx() }
                 if (!searchExpanded || searchProgress < 0.99f) {
@@ -1814,10 +1830,10 @@ data class BottomNavItem(
 )
 
 /**
- * ناوبری پایین شناور نمونه مرجع: در تم تیره قرص ذغالی روی مشکی
- * خالص و در تم روشن قرص سفید با حاشیه خاکستری؛ آیکون خطی و برچسب
- * کوچک خوانا و تب فعال سبز با نقطه زیر آن است و قرص پررنگ قبلی را
- * ندارد. رنگ آیکون و برچسب با موقعیت پیوسته
+ * ناوبری پایین شناور شیشه‌ای: در تم تیره قرص شیشه‌ای ذغالی روی مشکی
+ * خالص و در تم روشن قرص شیشه‌ای سفید با مرز خاکستری روشن و سایه نرم؛
+ * آیکون خطی و برچسب کوچک خوانا و تب فعال سبز با قرص نرم سبز و نقطه
+ * زیر آن است. رنگ آیکون و برچسب و قرص تب فعال با موقعیت پیوسته
  * pager تدریجی عوض می‌شود تا حین کشیدن انگشت با صفحه هم‌گام باشد.
  * در راست‌چین اولین گزینه سمت راست است.
  */
@@ -1835,13 +1851,11 @@ fun FloatingBottomNav(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.BottomNavHeight),
+            .height(WorkshopSizes.BottomNavHeight)
+            .workshopGlass(RoundedCornerShape(50), prominent = true),
         shape = RoundedCornerShape(50),
-        color = WorkshopColors.Surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            WorkshopColors.Line,
-        ),
+        // سطح شیشه‌ای مودیفایر دیده می‌شود؛ رنگ خود Surface شفاف است.
+        color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier
@@ -1865,6 +1879,14 @@ fun FloatingBottomNav(
                         .weight(1f)
                         .fillMaxSize()
                         .clip(RoundedCornerShape(50))
+                        // قرص نرم سبز تب فعال؛ آلفایش با نزدیکی به
+                        // موقعیت pager می‌آید و متن سبز تیره روی آن در
+                        // هر دو تم خوانا می‌ماند.
+                        .background(
+                            WorkshopColors.KraftSoft.copy(
+                                alpha = 0.6f * closeness,
+                            ),
+                        )
                         .semantics {
                             role = Role.Tab
                             this.selected = selected
@@ -1921,7 +1943,9 @@ enum class SaveButtonState { IDLE, SAVING, SUCCESS }
 /**
  * دکمه ذخیره فرم‌ها با ریزتعامل سه‌حالته: آماده، در حال ذخیره با
  * چرخانک و موفقیت کوتاه با تیک فنری. در حالت ذخیره و موفقیت کلیک
- * بسته است تا دوبار کلیک رکورد تکراری نسازد.
+ * بسته است تا دوبار کلیک رکورد تکراری نسازد. ارتفاع فقط حداقل است
+ * تا متن بلند، مثل ذخیره خرج با مبلغ، با فونت بزرگ دوخطی شود و
+ * بریده نشود.
  */
 @Composable
 fun SavePillButton(
@@ -1940,7 +1964,7 @@ fun SavePillButton(
     )
     Box(
         modifier = modifier
-            .height(WorkshopSizes.PrimaryButtonHeight)
+            .heightIn(min = WorkshopSizes.PrimaryButtonHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.KraftGradient)
             .alpha(if (enabled || busy) 1f else 0.55f)
@@ -1982,8 +2006,7 @@ fun SavePillButton(
                     style = MaterialTheme.typography.labelLarge,
                     color = WorkshopColors.OnKraft,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

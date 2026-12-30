@@ -164,7 +164,7 @@ fun InvoiceShareSheet(
         onDismissRequest = { if (busyFormat == null) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = WorkshopColors.Surface,
+        containerColor = WorkshopColors.GlassSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
         dragHandle = {
             Box(

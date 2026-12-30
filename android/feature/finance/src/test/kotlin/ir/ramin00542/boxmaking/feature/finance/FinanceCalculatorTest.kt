@@ -5,6 +5,7 @@ import ir.ramin00542.boxmaking.core.common.JalaliDate
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpenseValidator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntryKind
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoice
@@ -14,6 +15,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceSummary
+import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -782,5 +784,361 @@ class FinanceCalculatorTest {
         )
         assertNull(flat.positive)
         assertTrue(flat.text.contains("صفر"))
+    }
+
+    @Test
+    fun calendarMonth_entriesTotalsAndNonIssuedExcluded() {
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1),
+                invoice(id = 2, type = "proforma", status = "issued"),
+                invoice(id = 3, status = "cancelled"),
+            ),
+            payments = listOf(
+                // دریافتی نقدی فاکتور صادرشده در روز هفتم.
+                FinancePayment(
+                    1, 400_000, "cash", null, null, jalali(1405, 10, 7),
+                ),
+                // چک دریافتی: پرداخت روز پنجم و سررسید روز بیستم.
+                FinancePayment(
+                    1, 200_000, "check", "111",
+                    jalali(1405, 10, 20), jalali(1405, 10, 5),
+                ),
+                // پرداخت پیش‌فاکتور و لغوشده در تقویم نمی‌آید.
+                FinancePayment(
+                    2, 100_000, "cash", null, null, jalali(1405, 10, 7),
+                ),
+                FinancePayment(
+                    2, 100_000, "check", "112",
+                    jalali(1405, 10, 20), jalali(1405, 10, 7),
+                ),
+                FinancePayment(
+                    3, 100_000, "cash", null, null, jalali(1405, 10, 8),
+                ),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, at = jalali(1405, 10, 6)),
+                // خرج چکی روز دهم با سررسید روز دوازدهم.
+                expense(id = 2, amount = 80_000, at = jalali(1405, 10, 10))
+                    .copy(
+                        paymentType = ExpensePaymentType.CHECK,
+                        checkNumber = "222",
+                        checkDueAt = jalali(1405, 10, 12),
+                    ),
+                // خرج ماه قبل در تقویم دی نیست.
+                expense(id = 3, amount = 999_000, at = jalali(1405, 9, 15)),
+            ),
+        )
+        val days = FinanceCalculator.calendarMonth(data, 1405, 10, zone)
+
+        // دی ۳۰ روز دارد و همه روزها برمی‌گردند، حتی خالی‌ها.
+        assertEquals(30, days.size)
+        assertEquals(JalaliDate(1405, 10, 1), days.first().date)
+        assertEquals(jalali(1405, 10, 1), days.first().startMillis)
+        assertFalse(days.first().hasActivity)
+        assertTrue(days.first().entries.isEmpty())
+
+        val day5 = days[4]
+        assertEquals(200_000L, day5.receivedTotalToman)
+        assertEquals(1, day5.entries.size)
+        assertEquals(FinanceCalendarEntryKind.RECEIVED, day5.entries[0].kind)
+        assertEquals(1L, day5.entries[0].invoiceId)
+        assertTrue(day5.entries[0].title.contains("دریافتی فاکتور ۱۰۰۱"))
+
+        val day6 = days[5]
+        assertTrue(day6.hasActivity)
+        assertEquals(300_000L, day6.expenseTotalToman)
+        assertEquals(FinanceCalendarEntryKind.EXPENSE, day6.entries[0].kind)
+        assertEquals(1L, day6.entries[0].expenseId)
+
+        // روز هفتم فقط دریافتی فاکتور صادرشده است.
+        assertEquals(400_000L, days[6].receivedTotalToman)
+        assertEquals(1, days[6].entries.size)
+        // روز هشتم پرداخت فاکتور لغوشده ندارد.
+        assertFalse(days[7].hasActivity)
+
+        assertEquals(80_000L, days[9].expenseTotalToman)
+        val day12 = days[11]
+        assertEquals(80_000L, day12.checkOutgoingTotalToman)
+        assertEquals(0L, day12.expenseTotalToman)
+        assertEquals(
+            FinanceCalendarEntryKind.CHECK_OUTGOING,
+            day12.entries[0].kind,
+        )
+        assertEquals("222", day12.entries[0].checkNumber)
+        assertEquals(2L, day12.entries[0].expenseId)
+        assertTrue(day12.entries[0].title.contains("شماره ۲۲۲"))
+
+        val day20 = days[19]
+        assertEquals(200_000L, day20.checkIncomingTotalToman)
+        assertEquals(1, day20.entries.size)
+        assertEquals(
+            FinanceCalendarEntryKind.CHECK_INCOMING,
+            day20.entries[0].kind,
+        )
+        assertEquals("111", day20.entries[0].checkNumber)
+        assertTrue(day20.entries[0].title.contains("چک دریافتی فاکتور ۱۰۰۱"))
+        assertTrue(day20.entries[0].title.contains("شماره ۱۱۱"))
+
+        assertEquals(380_000L, days.sumOf { it.expenseTotalToman })
+        assertEquals(600_000L, days.sumOf { it.receivedTotalToman })
+    }
+
+    @Test
+    fun calendarMonth_esfandLengthAndSaturatingTotals() {
+        // اسفند ۱۴۰۵ کبیسه نیست و ۲۹ روز دارد؛ اسفند ۱۴۰۳ کبیسه و
+        // ۳۰ روزه است.
+        val esfand1405 = FinanceCalculator.calendarMonth(
+            FinanceData(), 1405, 12, zone,
+        )
+        assertEquals(29, esfand1405.size)
+        assertEquals(JalaliDate(1405, 12, 29), esfand1405.last().date)
+        val esfand1403 = FinanceCalculator.calendarMonth(
+            FinanceData(), 1403, 12, zone,
+        )
+        assertEquals(30, esfand1403.size)
+        assertEquals(JalaliDate(1403, 12, 30), esfand1403.last().date)
+
+        val data = FinanceData(
+            expenses = listOf(
+                expense(
+                    id = 1,
+                    amount = Long.MAX_VALUE,
+                    at = jalali(1405, 12, 29),
+                ),
+                expense(id = 2, amount = 1, at = jalali(1405, 12, 29)),
+            ),
+        )
+        val days = FinanceCalculator.calendarMonth(data, 1405, 12, zone)
+        // جمع روز آخر اسفند اشباع می‌شود و سرریز نمی‌کند.
+        assertEquals(Long.MAX_VALUE, days.last().expenseTotalToman)
+        assertEquals(2, days.last().entries.size)
+    }
+
+    @Test
+    fun daysRemaining_calendarDaysIgnoreClockTime() {
+        val now = jalali(1405, 10, 10) + 23 * 60 * 60 * 1000L
+        assertEquals(
+            0,
+            FinanceCalculator.daysRemaining(jalali(1405, 10, 10), now, zone),
+        )
+        assertEquals(
+            -1,
+            FinanceCalculator.daysRemaining(jalali(1405, 10, 9), now, zone),
+        )
+        // سررسید بامداد فردا با اینکه یک ساعت مانده، یک روز تقویمی است.
+        assertEquals(
+            1,
+            FinanceCalculator.daysRemaining(jalali(1405, 10, 11), now, zone),
+        )
+        assertEquals(
+            30,
+            FinanceCalculator.daysRemaining(jalali(1405, 11, 10), now, zone),
+        )
+    }
+
+    @Test
+    fun upcomingPayments_checksAndRecurringMergedSorted() {
+        val now = jalali(1405, 10, 10) + 12 * 60 * 60 * 1000L
+        val data = FinanceData(
+            invoices = listOf(invoice(id = 1)),
+            payments = listOf(
+                FinancePayment(
+                    1, 200_000, "check", "111",
+                    jalali(1405, 10, 12), jalali(1405, 10, 5),
+                ),
+                // چک دریافتی عقب‌افتاده دیروز.
+                FinancePayment(
+                    1, 50_000, "check", "110",
+                    jalali(1405, 10, 9), jalali(1405, 10, 5),
+                ),
+                // سررسید دورتر از افق ۳۰ روز نمی‌آید.
+                FinancePayment(
+                    1, 70_000, "check", "113",
+                    jalali(1405, 12, 20), jalali(1405, 10, 5),
+                ),
+            ),
+            expenses = listOf(
+                // چک پرداختی سررسید امروز.
+                expense(id = 1, amount = 80_000, at = jalali(1405, 10, 6))
+                    .copy(
+                        paymentType = ExpensePaymentType.CHECK,
+                        checkNumber = "222",
+                        checkDueAt = jalali(1405, 10, 10),
+                    ),
+                // تکرارشونده عقب‌افتاده: روز یکم و این ماه ثبت نشده.
+                expense(
+                    id = 8, amount = 100_000, at = jalali(1405, 9, 1),
+                    category = "برق و آب",
+                    isRecurring = true, recurringDay = 1,
+                ).copy(title = "قبض برق"),
+                // تکرارشونده روز پانزدهم، هنوز ثبت نشده.
+                expense(
+                    id = 5, amount = 2_000_000, at = jalali(1405, 9, 15),
+                    category = "اجاره",
+                    isRecurring = true, recurringDay = 15,
+                ).copy(title = "اجاره مغازه"),
+                // این ماه ثبت شده و سررسید بعدی بهمن پنجم در افق است.
+                expense(
+                    id = 6, amount = 300_000, at = jalali(1405, 10, 5),
+                    category = "حمل‌ونقل",
+                    isRecurring = true, recurringDay = 5,
+                ).copy(title = "حمل ماهانه"),
+                // این ماه ثبت شده ولی سررسید بعدی بعد از افق است.
+                expense(
+                    id = 7, amount = 400_000, at = jalali(1405, 10, 28),
+                    category = "تعمیرات",
+                    isRecurring = true, recurringDay = 28,
+                ).copy(title = "سرویس ماهانه"),
+            ),
+        )
+        val upcoming = FinanceCalculator.upcomingPayments(data, now, zone = zone)
+
+        assertEquals(6, upcoming.size)
+        assertEquals(
+            listOf(
+                UpcomingPaymentKind.RECURRING_EXPENSE,
+                UpcomingPaymentKind.CHECK_INCOMING,
+                UpcomingPaymentKind.CHECK_OUTGOING,
+                UpcomingPaymentKind.CHECK_INCOMING,
+                UpcomingPaymentKind.RECURRING_EXPENSE,
+                UpcomingPaymentKind.RECURRING_EXPENSE,
+            ),
+            upcoming.map { it.kind },
+        )
+        assertEquals(
+            listOf(-9, -1, 0, 2, 5, 25),
+            upcoming.map { it.daysRemaining },
+        )
+        assertTrue(upcoming[0].isOverdue)
+        assertTrue(upcoming[1].isOverdue)
+        assertFalse(upcoming[2].isOverdue)
+        assertEquals(8L, upcoming[0].recurringDefinitionId)
+        assertFalse(upcoming[0].recurringCreatedThisMonth)
+        assertTrue(upcoming[0].isOutgoing)
+        assertEquals("110", upcoming[1].checkNumber)
+        assertFalse(upcoming[1].isOutgoing)
+        assertEquals("222", upcoming[2].checkNumber)
+        assertTrue(upcoming[3].title.contains("چک دریافتی"))
+        assertEquals(5L, upcoming[4].recurringDefinitionId)
+        assertFalse(upcoming[4].recurringCreatedThisMonth)
+        assertTrue(upcoming[4].title.contains("اجاره مغازه"))
+        // سررسید بعدی تکرارشونده ثبت‌شده با پرچمش می‌آید.
+        assertEquals(6L, upcoming[5].recurringDefinitionId)
+        assertTrue(upcoming[5].recurringCreatedThisMonth)
+        assertEquals(jalali(1405, 11, 5), upcoming[5].dueAtMillis)
+        // تکرارشونده بیرون افق و چک دور در فهرست نیستند.
+        assertTrue(upcoming.none { it.recurringDefinitionId == 7L })
+        assertTrue(upcoming.none { it.checkNumber == "113" })
+
+        // افق پنج‌روزه: عقب‌افتاده‌ها و تا روز پنجم می‌آیند.
+        val withinFive = FinanceCalculator.upcomingPayments(
+            data, now, withinDays = 5, zone = zone,
+        )
+        assertEquals(
+            listOf(-9, -1, 0, 2, 5),
+            withinFive.map { it.daysRemaining },
+        )
+        // افق صفر فقط عقب‌افتاده و امروز را دارد.
+        val withinZero = FinanceCalculator.upcomingPayments(
+            data, now, withinDays = 0, zone = zone,
+        )
+        assertEquals(
+            listOf(-9, -1, 0),
+            withinZero.map { it.daysRemaining },
+        )
+    }
+
+    @Test
+    fun frequentExpenseCategories_frequentThenRecentThenFill() {
+        val categoryNames = listOf(
+            "مقوا و ورق", "اجاره", "حمل‌ونقل", "چسب و جوهر",
+            "برق و آب", "تعمیرات", "متفرقه", "اجاره", "",
+        )
+        val expenses = listOf(
+            expense(id = 1, at = jalali(1405, 10, 3), category = "مقوا و ورق"),
+            expense(id = 2, at = jalali(1405, 10, 5), category = "مقوا و ورق"),
+            expense(id = 3, at = jalali(1405, 10, 9), category = "مقوا و ورق"),
+            expense(id = 4, at = jalali(1405, 10, 4), category = "اجاره"),
+            expense(id = 5, at = jalali(1405, 10, 8), category = "اجاره"),
+            expense(id = 6, at = jalali(1405, 10, 6), category = "حمل‌ونقل"),
+            expense(id = 7, at = jalali(1405, 10, 9), category = "حمل‌ونقل"),
+            expense(id = 8, at = jalali(1405, 10, 10), category = "چسب و جوهر"),
+            expense(id = 9, at = jalali(1405, 10, 7), category = "برق و آب"),
+            // دسته حذف‌شده و خالی، هرچقدر پرتکرار و تازه، نمی‌آیند.
+            expense(id = 10, at = jalali(1405, 10, 10), category = "حذف‌شده"),
+            expense(id = 11, at = jalali(1405, 10, 10), category = "حذف‌شده"),
+            expense(id = 12, at = jalali(1405, 10, 10), category = "حذف‌شده"),
+            expense(id = 13, at = jalali(1405, 10, 10), category = " "),
+        )
+        // پرتکرارها: مقوا (۳)، حمل (۲ و تازه‌تر از اجاره)، اجاره (۲)،
+        // چسب (۱ و تازه‌تر از برق)؛ بعد اخیر برق و پرکردن با تعمیرات.
+        assertEquals(
+            listOf(
+                "مقوا و ورق", "حمل‌ونقل", "اجاره",
+                "چسب و جوهر", "برق و آب", "تعمیرات",
+            ),
+            FinanceCalculator.frequentExpenseCategories(
+                expenses, categoryNames,
+            ),
+        )
+        assertEquals(
+            listOf("مقوا و ورق", "حمل‌ونقل", "اجاره"),
+            FinanceCalculator.frequentExpenseCategories(
+                expenses, categoryNames, limit = 3,
+            ),
+        )
+        assertTrue(
+            FinanceCalculator.frequentExpenseCategories(
+                expenses, categoryNames, limit = 0,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun frequentExpenseCategories_noExpensesUsesFirstCategories() {
+        val categoryNames = listOf(
+            "مقوا و ورق", "", "اجاره", "مقوا و ورق",
+            "حمل‌ونقل", "چسب و جوهر", "برق و آب", "تعمیرات", "متفرقه",
+        )
+        assertEquals(
+            listOf(
+                "مقوا و ورق", "اجاره", "حمل‌ونقل",
+                "چسب و جوهر", "برق و آب", "تعمیرات",
+            ),
+            FinanceCalculator.frequentExpenseCategories(
+                emptyList(), categoryNames,
+            ),
+        )
+    }
+
+    @Test
+    fun monthWheel_optionsCrossYearAndIndex() {
+        val options = FinanceCalculator.monthWheelOptions(1405, 7)
+        // شعاع پیش‌فرض ۲۴ ماه: ۴۹ گزینه و ماه مرکزی وسط چرخ است.
+        assertEquals(49, options.size)
+        assertEquals("مهر ۱۴۰۵", options[24].label)
+        assertEquals(24, FinanceCalculator.monthWheelIndex(options, 1405, 7))
+        assertEquals("مهر ۱۴۰۳", options.first().label)
+        assertEquals("مهر ۱۴۰۷", options.last().label)
+
+        val crossing = FinanceCalculator.monthWheelOptions(
+            1405, 12, radius = 2,
+        )
+        assertEquals(
+            listOf(
+                "دی ۱۴۰۵", "بهمن ۱۴۰۵", "اسفند ۱۴۰۵",
+                "فروردین ۱۴۰۶", "اردیبهشت ۱۴۰۶",
+            ),
+            crossing.map { it.label },
+        )
+        assertEquals(3, FinanceCalculator.monthWheelIndex(crossing, 1406, 1))
+        assertEquals(0, FinanceCalculator.monthWheelIndex(crossing, 1405, 10))
+        // ماه بیرون چرخ جای ندارد.
+        assertEquals(-1, FinanceCalculator.monthWheelIndex(crossing, 1407, 1))
+
+        val single = FinanceCalculator.monthWheelOptions(1405, 7, radius = 0)
+        assertEquals(1, single.size)
+        assertEquals("مهر ۱۴۰۵", single[0].label)
     }
 }

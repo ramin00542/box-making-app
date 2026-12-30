@@ -39,12 +39,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
@@ -669,6 +671,87 @@ fun InvoiceDetailScreen(
                                 ),
                             )
                         },
+                    )
+                    val sliderPaymentToman = try {
+                        parseMoneyInput(uiState.paymentText, paymentCurrencyUnit)
+                            ?.coerceIn(0L, invoice.remaining) ?: 0L
+                    } catch (e: NumberFormatException) {
+                        0L
+                    }
+                    AmountSlider(
+                        label = "اسلایدر مبلغ پرداخت",
+                        amountToman = sliderPaymentToman,
+                        maxToman = invoice.remaining,
+                        unit = paymentCurrencyUnit,
+                        helper = "با اسلایدر، مانده بعد از پرداخت و " +
+                            "درصد پرداخت‌شده همان لحظه دیده می‌شود؛ " +
+                            "مبلغ دقیق را هم می‌توانی در فیلد بالا بنویسی.",
+                        onAmountChange = { amountToman ->
+                            onPaymentTextChange(
+                                if (amountToman == 0L) {
+                                    ""
+                                } else {
+                                    amountToman.toMoneyInputText(
+                                        paymentCurrencyUnit,
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    val remainingAfterPayment =
+                        invoice.remaining - sliderPaymentToman
+                    val paidAfterPercent = if (invoice.total > 0) {
+                        (invoice.paidAmount + sliderPaymentToman)
+                            .toDouble() / invoice.total.toDouble() * 100.0
+                    } else {
+                        0.0
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "مانده بعد از این پرداخت",
+                                color = WorkshopColors.Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            RollingMoneyText(
+                                amountToman = remainingAfterPayment,
+                                unit = paymentCurrencyUnit,
+                                color = if (remainingAfterPayment == 0L) {
+                                    WorkshopColors.Ok
+                                } else {
+                                    WorkshopColors.Danger
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "درصد پرداخت‌شده فاکتور",
+                                color = WorkshopColors.Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                text = FinanceCalculator.formatGoalPercent(
+                                    paidAfterPercent,
+                                ),
+                                color = WorkshopColors.KraftDeep,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    SegmentedProgressBar(
+                        fraction = paidFraction(
+                            invoice.paidAmount + sliderPaymentToman,
+                            invoice.total,
+                        ),
+                        segments = 20,
+                        contentDescription = "پیشرفت پرداخت فاکتور بعد از " +
+                            "این پرداخت ${FinanceCalculator.formatGoalPercent(paidAfterPercent)}",
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(

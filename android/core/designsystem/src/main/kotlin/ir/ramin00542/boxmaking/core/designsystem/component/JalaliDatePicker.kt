@@ -170,11 +170,16 @@ fun WorkshopDateField(
     }
 
     if (sheetOpen) {
+        // ظرف برگه تقویم شیشه‌ای برجسته است و رنگ ظرف شفاف می‌ماند تا
+        // گرادیان هایلایت لبه بالا و مرز روشن آن دیده شود؛ آلفای بالای
+        // شیشه خوانایی روزها را در هر دو تم حفظ می‌کند.
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
+            modifier = Modifier.workshopGlass(sheetShape, prominent = true),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = WorkshopColors.Surface,
+            shape = sheetShape,
+            containerColor = Color.Transparent,
             scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
                 Box(
