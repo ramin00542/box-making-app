@@ -66,7 +66,7 @@ fun <T> DragReorderColumn(
     val currentOnMove by rememberUpdatedState(onMove)
 
     fun shiftAnim(key: Long): Animatable<Int, *> =
-        shiftAnims.getOrPut(key) { Animatable(0) }
+        shiftAnims.getOrPut(key) { Animatable(0, androidx.compose.animation.core.Int.VectorConverter) }
 
     Column(
         modifier = modifier,
