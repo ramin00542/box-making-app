@@ -92,6 +92,7 @@ fun CustomerListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با نام، برند یا موبایل",
         searchTestTag = CustomerListTestTags.SEARCH_FIELD,
+        hasData = !uiState.isLoading && uiState.customers.isNotEmpty(),
     ) {
         when {
             uiState.isLoading -> Box(
@@ -119,6 +120,9 @@ fun CustomerListScreen(
                     } else {
                         "با دکمه «مشتری تازه» اولین مشتری را ثبت کن."
                     },
+                    actionLabel = "مشتری تازه",
+                    onAction = onAddCustomer,
+                    actionTestTag = CustomerListTestTags.ADD_BUTTON,
                 )
             }
 
@@ -126,7 +130,7 @@ fun CustomerListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(CustomerListTestTags.LIST),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(uiState.customers, key = { it.customer.id }) { item ->

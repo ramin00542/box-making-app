@@ -150,7 +150,7 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
  */
 object WorkshopSizes {
     val ScreenPadding = 12.dp
-    val HeaderHeight = 68.dp
+    val HeaderHeight = 56.dp
     val HeaderVerticalPadding = 4.dp
     val HeaderActionWidth = 136.dp
     val HeaderActionHeight = 42.dp

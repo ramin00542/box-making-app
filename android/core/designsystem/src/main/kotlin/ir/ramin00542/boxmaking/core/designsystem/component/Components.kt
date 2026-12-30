@@ -8,12 +8,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +61,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
@@ -78,6 +85,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -101,6 +112,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import java.util.Date
+import kotlinx.coroutines.launch
 
 /** نمایش تاریخ شمسی از میلی‌ثانیه epoch، مثل `faDate` نسخه وب. */
 private val persianDateFormat: DateFormat by lazy {
@@ -155,8 +167,9 @@ fun WorkshopBackground(
 }
 
 /**
- * سربرگ منحنی گرافیت تیره هر صفحه با هاله کهربایی و قوس خط‌چین برش؛
- * عنوان، زیرعنوان و اقدام اصلی داخل آن‌اند، مثل `.page-head` نسخه وب.
+ * سربرگ فشرده و بدون کادر هر صفحه؛ کادر بزرگ گرادیانی قبلی حذف شد تا
+ * بخش اصلی صفحه بزرگ‌تر شود و هر چهار تب و فرم و جزئیات یکدست باشند.
+ * عنوان و زیرعنوان روی پس‌زمینه صفحه می‌نشینند و اقدام اختیاری کنارشان است.
  */
 @Composable
 fun CurvedHeader(
@@ -166,87 +179,60 @@ fun CurvedHeader(
     onBack: (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
 ) {
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.HeaderHeight)
-            .clip(RoundedCornerShape(24.dp))
-            .background(WorkshopColors.DarkGradient)
-            .drawWithCache {
-                onDrawBehind {
-                    drawCircle(
-                        color = Color(0xFFD9B64F).copy(alpha = 0.38f),
-                        radius = size.width * 0.42f,
-                        center = Offset(size.width * 0.08f, -size.height * 0.55f),
-                    )
-                    drawCircle(
-                        color = Color(0xFFF6EBCB).copy(alpha = 0.30f),
-                        radius = size.width * 0.55f,
-                        center = Offset(size.width * 1.12f, size.height * 1.55f),
-                        style = Stroke(
-                            width = 3f,
-                            pathEffect = PathEffect.dashPathEffect(
-                                floatArrayOf(14f, 12f),
-                            ),
-                        ),
-                    )
-                }
-            },
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFF6EBCB).copy(alpha = 0.16f))
-                        .semantics { role = Role.Button }
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "برگرد",
-                        tint = WorkshopColors.HeaderText,
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(WorkshopColors.Surface.copy(alpha = 0.88f))
+                    .border(1.dp, WorkshopColors.Line, CircleShape)
+                    .semantics { role = Role.Button }
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "برگرد",
+                    tint = WorkshopColors.Ink,
+                )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                // عنوان کمی کوچک‌تر و زیرعنوان تا دو خط، تا کنار دکمه اقدام
-                // نه عنوان بریده شود («قالب‌های ب..») نه زیرعنوان.
+            Spacer(modifier = Modifier.width(10.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 21.sp,
+                    lineHeight = 25.sp,
+                ),
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 24.sp,
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
                     ),
-                    color = WorkshopColors.HeaderText,
+                    color = WorkshopColors.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
-                        ),
-                        color = WorkshopColors.HeaderSub,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            if (action != null) {
-                Spacer(modifier = Modifier.width(10.dp))
-                action()
-            }
+        }
+        if (action != null) {
+            Spacer(modifier = Modifier.width(10.dp))
+            action()
         }
     }
 }
@@ -632,11 +618,14 @@ fun EmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    actionTestTag: String? = null,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.EmptyStateHeight)
+            .heightIn(min = WorkshopSizes.EmptyStateHeight)
             .clip(RoundedCornerShape(32.dp))
             .background(WorkshopColors.CardGradient)
             .border(
@@ -670,6 +659,16 @@ fun EmptyState(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (actionLabel != null && onAction != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PrimaryPillButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    icon = Icons.Filled.Add,
+                    testTag = actionTestTag,
+                    modifier = Modifier.width(190.dp),
+                )
+            }
         }
     }
 }
@@ -1201,10 +1200,230 @@ fun ConfirmDialog(
 }
 
 /**
- * اسکلت مشترک صفحه‌های فهرست هر سه بخش: سربرگ ثابت، دکمه اقدام هم‌اندازه و
- * جستجوی ثابت از توکن‌های [WorkshopSizes] می‌آیند تا هیچ بخشی از بقیه
- * بلندتر یا کوتاه‌تر نشود. بخش اضافه (مثل چیپ مانده و فیلتر فاکتورها)
- * زیر جستجو می‌نشیند و محتوای فهرست بقیه صفحه را می‌گیرد.
+ * جستجوی بسته‌شونده: وقتی استفاده نمی‌شود فقط دکمه ذره‌بین است و با زدن
+ * رویش با منحنی Carbon تا عرض کامل باز می‌شود و فوکوس می‌گیرد. وقتی متن
+ * خالی است و فوکوس از دست می‌رود، دوباره بسته می‌شود. متن راهنما و
+ * تایپ‌شده مثل PillSearchField وسط‌چین عمودی است و بریده نمی‌شود.
+ */
+@Composable
+fun CollapsibleSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    var expanded by remember { mutableStateOf(value.isNotEmpty()) }
+    var focusWanted by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(value) {
+        if (value.isNotEmpty()) expanded = true
+    }
+    LaunchedEffect(expanded, focusWanted) {
+        if (expanded && focusWanted) {
+            focusRequester.requestFocus()
+            focusWanted = false
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val targetWidth = if (expanded) maxWidth else WorkshopSizes.SearchHeight
+        val animatedWidth by animateDpAsState(
+            targetValue = targetWidth,
+            animationSpec = WorkshopMotion.sectionSpec(),
+            label = "searchExpand",
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(animatedWidth)
+                .height(WorkshopSizes.SearchHeight)
+                .clip(RoundedCornerShape(24.dp))
+                .background(WorkshopColors.Surface.copy(alpha = 0.88f))
+                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+                .then(
+                    if (!expanded) {
+                        Modifier
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "جستجو"
+                            }
+                            .clickable {
+                                expanded = true
+                                focusWanted = true
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = WorkshopColors.KraftDeep,
+            )
+            if (expanded) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = WorkshopColors.Muted,
+                            style = fieldTextStyle(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { state ->
+                                if (!state.isFocused && value.isEmpty()) {
+                                    expanded = false
+                                }
+                            },
+                        singleLine = true,
+                        textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
+                        cursorBrush = SolidColor(WorkshopColors.KraftDeep),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { focusManager.clearFocus() },
+                        ),
+                    )
+                }
+                if (value.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .semantics { role = Role.Button }
+                            .clickable { onValueChange("") },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "پاک‌کردن جستجو",
+                            tint = WorkshopColors.Muted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * دکمه افزودن شناور پایین صفحه: فقط علامت +، بدون نوشته؛ دایره طلایی
+ * بالای ناوبری پایین. توضیح دسترس‌پذیری نام کامل اقدام را دارد.
+ */
+@Composable
+fun FloatingAddButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    Box(
+        modifier = modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .size(60.dp)
+            .shadow(10.dp, CircleShape)
+            .clip(CircleShape)
+            .background(WorkshopColors.KraftGradient)
+            .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.6f), CircleShape)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            }
+            .pressClickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = null,
+            tint = WorkshopColors.OnKraft,
+            modifier = Modifier.size(30.dp),
+        )
+    }
+}
+
+/**
+ * کشیدن از لبه چپ به راست برای برگشت در جزئیات و فرم‌ها. فقط کششی که از
+ * لبه چپ شروع شود صفحه را همراهش می‌کشد؛ از آستانه که رد شود برگشت
+ * اجرا می‌شود و اگر کامل کشیده نشود صفحه با فنر سر جایش برمی‌گردد.
+ * اسکرول عمودی و کشیدن عمودی ردیف‌های فاکتور دست نمی‌خورند، چون این
+ * ژست فقط افقی و فقط از لبه است. برگشت از راه همان مسیر برگشت سیستم
+ * می‌رود تا هشدار تغییرات ذخیره‌نشده فرم حفظ شود.
+ */
+@Composable
+fun SwipeBackContainer(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val currentOnBack by rememberUpdatedState(onBack)
+    var edgeStarted by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                val edgePx = 56.dp.toPx()
+                val thresholdPx = 96.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { position ->
+                        edgeStarted = position.x <= edgePx
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (edgeStarted) {
+                            change.consume()
+                            scope.launch {
+                                offset.snapTo(
+                                    (offset.value + dragAmount).coerceAtLeast(0f),
+                                )
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        if (edgeStarted && offset.value >= thresholdPx) {
+                            currentOnBack()
+                        }
+                        edgeStarted = false
+                        scope.launch {
+                            offset.animateTo(0f, WorkshopMotion.selectorSpring())
+                        }
+                    },
+                    onDragCancel = {
+                        edgeStarted = false
+                        scope.launch {
+                            offset.animateTo(0f, WorkshopMotion.selectorSpring())
+                        }
+                    },
+                )
+            }
+            .graphicsLayer { translationX = offset.value },
+    ) {
+        content()
+    }
+}
+
+/**
+ * اسکلت مشترک صفحه‌های فهرست هر سه بخش: سربرگ فشرده بدون کادر، جستجوی
+ * بسته‌شونده و بخش اضافه زیر آن. دکمه اقدام نوشته‌دار سربرگ حذف شده؛
+ * وقتی داده هست دکمه + شناور پایین صفحه می‌آید و وقتی داده نیست دکمه
+ * افزودن وسط حالت خالی است (خود صفحه‌ها آن را در EmptyState می‌گذارند).
  */
 @Composable
 fun WorkshopListScaffold(
@@ -1217,46 +1436,51 @@ fun WorkshopListScaffold(
     onSearchValueChange: (String) -> Unit,
     searchPlaceholder: String,
     modifier: Modifier = Modifier,
+    hasData: Boolean = false,
     actionTestTag: String? = null,
     searchTestTag: String? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        CurvedHeader(
-            title = title,
-            subtitle = subtitle,
-            modifier = Modifier.padding(
-                horizontal = WorkshopSizes.ScreenPadding,
-                vertical = WorkshopSizes.HeaderVerticalPadding,
-            ),
-            action = {
-                PrimaryPillButton(
-                    text = actionLabel,
-                    onClick = onAction,
-                    onDarkHeader = true,
-                    icon = actionIcon,
-                    testTag = actionTestTag,
-                    modifier = Modifier.width(WorkshopSizes.HeaderActionWidth),
-                )
-            },
-        )
-        PillSearchField(
-            value = searchValue,
-            onValueChange = onSearchValueChange,
-            placeholder = searchPlaceholder,
-            modifier = Modifier.padding(horizontal = WorkshopSizes.ScreenPadding),
-            testTag = searchTestTag,
-        )
-        if (extra != null) {
-            Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
-            Column(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            CurvedHeader(
+                title = title,
+                subtitle = subtitle,
+                modifier = Modifier.padding(
+                    horizontal = WorkshopSizes.ScreenPadding,
+                    vertical = WorkshopSizes.HeaderVerticalPadding,
+                ),
+            )
+            CollapsibleSearchField(
+                value = searchValue,
+                onValueChange = onSearchValueChange,
+                placeholder = searchPlaceholder,
                 modifier = Modifier.padding(horizontal = WorkshopSizes.ScreenPadding),
-                content = extra,
+                testTag = searchTestTag,
+            )
+            if (extra != null) {
+                Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = WorkshopSizes.ScreenPadding,
+                    ),
+                    content = extra,
+                )
+            }
+            Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+            content()
+        }
+        if (hasData) {
+            FloatingAddButton(
+                contentDescription = actionLabel,
+                onClick = onAction,
+                testTag = actionTestTag,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp),
             )
         }
-        Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
-        content()
     }
 }
 

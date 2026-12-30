@@ -56,6 +56,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.component.BottomNavItem
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingBottomNav
+import ir.ramin00542.boxmaking.core.designsystem.component.SwipeBackContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopBackground
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
@@ -155,11 +156,27 @@ private fun pagePopExit(): ExitTransition =
 private fun NavGraphBuilder.page(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
+    swipeBack: Boolean = true,
     content: @Composable (NavBackStackEntry) -> Unit,
 ) {
     composable(route = route, arguments = arguments) { entry ->
         WorkshopBackground {
-            content(entry)
+            if (swipeBack) {
+                // کشیدن از لبه چپ به راست برگشت سیستم را صدا می‌زند تا
+                // هشدار تغییرات ذخیره‌نشده فرم و قفل حین ذخیره حفظ شود.
+                val context = LocalContext.current
+                SwipeBackContainer(
+                    onBack = {
+                        (context as? ComponentActivity)
+                            ?.onBackPressedDispatcher
+                            ?.onBackPressed()
+                    },
+                ) {
+                    content(entry)
+                }
+            } else {
+                content(entry)
+            }
         }
     }
 }
@@ -265,7 +282,7 @@ private fun BoxMakingApp() {
             popEnterTransition = { pagePopEnter() },
             popExitTransition = { pagePopExit() },
         ) {
-            page(Routes.MAIN) {
+            page(Routes.MAIN, swipeBack = false) {
                 HorizontalPager(
                     state = pagerState,
                     // فقط تب همسایه از پیش ساخته می‌شود؛ زنده نگه‌داشتن

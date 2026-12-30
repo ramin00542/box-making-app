@@ -52,5 +52,27 @@ class CustomerListScreenTest {
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
+        // جستجو بسته است؛ با زدن ذره‌بین باز می‌شود و متن راهنما کامل می‌آید.
+        composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).performClick()
+        composeRule.onNodeWithText("جستجو با نام، برند یا موبایل").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyStateShowsCenterAddButton() {
+        var addClicked = false
+        composeRule.setContent {
+            BoxMakingTheme {
+                CustomerListScreen(
+                    uiState = CustomerListUiState(isLoading = false, customers = emptyList()),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddCustomer = { addClicked = true },
+                    onOpenCustomer = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("هنوز مشتری‌ای ثبت نشده").assertIsDisplayed()
+        composeRule.onNodeWithTag(CustomerListTestTags.ADD_BUTTON).performClick()
+        assertTrue(addClicked)
     }
 }

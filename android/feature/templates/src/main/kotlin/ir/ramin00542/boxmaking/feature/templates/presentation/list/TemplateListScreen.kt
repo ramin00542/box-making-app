@@ -149,6 +149,7 @@ fun TemplateListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با کد، نام یا ابعاد",
         searchTestTag = TemplateListTestTags.SEARCH_FIELD,
+        hasData = !uiState.isLoading && uiState.templates.isNotEmpty(),
         extra = {
             // فیلتر ستاره‌دارها کنار جستجو؛ روی نتیجه جستجو اعمال می‌شود.
             StarredFilterChip(
@@ -187,6 +188,9 @@ fun TemplateListScreen(
                         else ->
                             "با دکمه «قالب تازه» اولین قالب برش را ثبت کن."
                     },
+                    actionLabel = "قالب تازه",
+                    onAction = onAddTemplate,
+                    actionTestTag = TemplateListTestTags.ADD_BUTTON,
                 )
             }
 
@@ -197,7 +201,7 @@ fun TemplateListScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    bottom = 24.dp,
+                    bottom = 96.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {

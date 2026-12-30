@@ -145,6 +145,7 @@ fun InvoiceListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با شماره یا مشتری",
         searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
+        hasData = !uiState.isLoading && uiState.invoices.isNotEmpty(),
         extra = {
             if (!uiState.isLoading) {
                 FlowRow(
@@ -295,6 +296,9 @@ fun InvoiceListScreen(
                     } else {
                         "با دکمه «فاکتور تازه» اولین سند را صادر کن."
                     },
+                    actionLabel = "فاکتور تازه",
+                    onAction = onAddInvoice,
+                    actionTestTag = InvoiceListTestTags.ADD_BUTTON,
                 )
             }
 
@@ -302,7 +306,7 @@ fun InvoiceListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(InvoiceListTestTags.LIST),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(uiState.invoices, key = { it.invoice.id }) { item ->
