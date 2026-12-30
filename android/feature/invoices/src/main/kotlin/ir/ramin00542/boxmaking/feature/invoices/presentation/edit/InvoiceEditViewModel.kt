@@ -496,7 +496,7 @@ fun surchargeBasisPointsToText(basisPoints: Int): String {
     val absolute = kotlin.math.abs(basisPoints.toLong())
     val whole = absolute / 100
     val fraction = absolute % 100
-    val latin = if (fraction == 0) {
+    val latin = if (fraction == 0L) {
         "$sign$whole"
     } else {
         val fractionText = fraction.toString().padStart(2, '0').trimEnd('0')
