@@ -57,7 +57,7 @@ fun <T> DragReorderColumn(
     val density = LocalDensity.current
     val spacingPx = with(density) { spacing.roundToPx() }
     val heights = remember { mutableStateMapOf<Long, Int>() }
-    val shiftAnims = remember { mutableStateMapOf<Long, Animatable<Int, *>>() }
+    val shiftAnims = remember { mutableStateMapOf<Long, Animatable<Float, *>>() }
     var draggingKey by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
@@ -65,8 +65,8 @@ fun <T> DragReorderColumn(
     val currentItems by rememberUpdatedState(items)
     val currentOnMove by rememberUpdatedState(onMove)
 
-    fun shiftAnim(key: Long): Animatable<Int, *> =
-        shiftAnims.getOrPut(key) { Animatable(0, androidx.compose.animation.core.Int.VectorConverter) }
+    fun shiftAnim(key: Long): Animatable<Float, *> =
+        shiftAnims.getOrPut(key) { Animatable(0f) }
 
     Column(
         modifier = modifier,
@@ -76,7 +76,7 @@ fun <T> DragReorderColumn(
             val rowKey = itemKey(item)
             key(rowKey) {
                 val isDragging = draggingKey == rowKey
-                val shift = shiftAnims[rowKey]?.value ?: 0
+                val shift = (shiftAnims[rowKey]?.value ?: 0f).toInt()
                 val dragHandle = Modifier
                     .semantics { contentDescription = "کشیدن برای جابه‌جایی ردیف" }
                     .pointerInput(rowKey) {
@@ -118,9 +118,9 @@ fun <T> DragReorderColumn(
                                             // جای تازه می‌لغزد و جا باز می‌کند.
                                             val anim = shiftAnim(neighborKey)
                                             scope.launch {
-                                                anim.snapTo(ownHeight + spacingPx)
+                                                anim.snapTo((ownHeight + spacingPx).toFloat())
                                                 anim.animateTo(
-                                                    0,
+                                                    0f,
                                                     WorkshopMotion.reorderSpec(),
                                                 )
                                             }
@@ -136,9 +136,9 @@ fun <T> DragReorderColumn(
                                             dragOffset += neighborHeight + spacingPx
                                             val anim = shiftAnim(neighborKey)
                                             scope.launch {
-                                                anim.snapTo(-(ownHeight + spacingPx))
+                                                anim.snapTo(-(ownHeight + spacingPx).toFloat())
                                                 anim.animateTo(
-                                                    0,
+                                                    0f,
                                                     WorkshopMotion.reorderSpec(),
                                                 )
                                             }
