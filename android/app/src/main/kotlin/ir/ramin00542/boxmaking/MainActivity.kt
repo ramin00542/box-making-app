@@ -123,13 +123,17 @@ private const val TAB_COUNT = 4
  * پایین روی صفحه فعلی می‌آیند و برگشت معکوس همان حرکت است؛ صفحه زیر
  * ثابت می‌ماند تا متن‌ها روی هم نیفتند و شبح نسازند.
  */
-private const val DETAIL_TRANSITION_MS = 300
-
-/** ورود فرم و جزئیات: اسلاید نرم از پایین. */
+/**
+ * ورود فرم و جزئیات: اسلاید کوتاه از پایین با محوشدن. اسلاید تمام‌قد
+ * قبلی کل فرم سنگین را در هر فریم جابه‌جا می‌کرد و بازشدن چند ثانیه
+ * حس می‌شد؛ حرکت کوتاه همان نرمی Carbon را با هزینه رندر بسیار کمتر
+ * می‌دهد.
+ */
 private fun pageEnter(): EnterTransition =
     slideInVertically(
         animationSpec = WorkshopMotion.pageSpec(),
-    ) { height -> height }
+    ) { height -> height / 10 } +
+        fadeIn(animationSpec = WorkshopMotion.pageSpec())
 
 /** صفحه زیر برگه ثابت می‌ماند؛ محوشدنش شبح متن می‌ساخت. */
 private fun pageExit(): ExitTransition = ExitTransition.None
@@ -140,7 +144,8 @@ private fun pagePopEnter(): EnterTransition = EnterTransition.None
 private fun pagePopExit(): ExitTransition =
     slideOutVertically(
         animationSpec = WorkshopMotion.pageExitSpec(),
-    ) { height -> height }
+    ) { height -> height / 10 } +
+        fadeOut(animationSpec = WorkshopMotion.pageExitSpec())
 
 /**
  * هر مقصد پس‌زمینه مات خودش را دارد؛ حین اسلاید، صفحه زیر از میان
@@ -262,10 +267,10 @@ private fun BoxMakingApp() {
             page(Routes.MAIN) {
                 HorizontalPager(
                     state = pagerState,
-                    // هر چهار تب زنده می‌مانند: وضعیت و اسکرول هر تب حفظ
-                    // می‌شود و صفحه مقصد حین کشیدن از قبل ساخته شده و
-                    // حرکت گیر نمی‌کند.
-                    beyondViewportPageCount = TAB_COUNT - 1,
+                    // فقط تب همسایه از پیش ساخته می‌شود؛ زنده نگه‌داشتن
+                    // هر چهار تب ترکیب و رندر صفحه زیر فرم را سنگین و
+                    // بازشدن و برگشت را کند می‌کرد.
+                    beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize(),
                 ) { tab ->
                     // فضای ناوبری شناور پایین تا محتوای تب زیر آن نرود.
@@ -409,45 +414,68 @@ private fun BoxMakingApp() {
             }
         }
 
-        AnimatedVisibility(
+        // ناوبری پایین در کامپوزابل جدا خوانده می‌شود تا خواندن موقعیت
+        // پیوسته pager در هر فریم، کل NavHost و صفحه زیر فرم را
+        // بازترکیب نکند؛ این یکی از علت‌های تأخیر بازشدن فرم بود.
+        WorkshopBottomNav(
             visible = onMain,
-            // هم‌زمان و هم‌جهت با گذار صفحه: هنگام رفتن به فرم به پایین
-            // می‌لغزد و هنگام برگشت از پایین برمی‌گردد.
-            enter = slideInVertically(
-                animationSpec = WorkshopMotion.pageExitSpec(),
-            ) { height -> height } +
-                fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
-            exit = slideOutVertically(
-                animationSpec = WorkshopMotion.sectionSpec(),
-            ) { height -> height } +
-                fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
+            pagerState = pagerState,
+            onSelect = { index ->
+                scope.launch {
+                    pagerState.animateScrollToPage(
+                        index,
+                        animationSpec = WorkshopMotion.indicatorSpec(),
+                    )
+                }
+            },
             modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+/**
+ * ناوبری شناور پایین، جدا از بدنه اصلی تا خواندن موقعیت پیوسته pager
+ * فقط همین نوار را بازترکیب کند، نه کل صفحه‌ها را.
+ */
+@Composable
+private fun WorkshopBottomNav(
+    visible: Boolean,
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        // هم‌زمان و هم‌جهت با گذار صفحه: هنگام رفتن به فرم به پایین
+        // می‌لغزد و هنگام برگشت از پایین برمی‌گردد.
+        enter = slideInVertically(
+            animationSpec = WorkshopMotion.pageExitSpec(),
+        ) { height -> height } +
+            fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
+        exit = slideOutVertically(
+            animationSpec = WorkshopMotion.sectionSpec(),
+        ) { height -> height } +
+            fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                FloatingBottomNav(
-                    items = listOf(
-                        BottomNavItem("قالب‌های برش", Icons.Filled.Build),
-                        BottomNavItem("مشتری‌ها", Icons.Filled.Person),
-                        BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
-                        BottomNavItem("تنظیمات", Icons.Filled.Settings),
-                    ),
-                    selectedIndex = pagerState.currentPage,
-                    // موقعیت پیوسته pager؛ نشان ناوبری حین کشیدن و حین
-                    // انیمیشن کلیک دقیقاً با صفحه حرکت می‌کند.
-                    pagerPosition =
-                        pagerState.currentPage + pagerState.currentPageOffsetFraction,
-                    onSelect = { index ->
-                        scope.launch {
-                            pagerState.animateScrollToPage(
-                                index,
-                                animationSpec = WorkshopMotion.indicatorSpec(),
-                            )
-                        }
-                    },
-                )
-            }
+            FloatingBottomNav(
+                items = listOf(
+                    BottomNavItem("قالب‌های برش", Icons.Filled.Build),
+                    BottomNavItem("مشتری‌ها", Icons.Filled.Person),
+                    BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
+                    BottomNavItem("تنظیمات", Icons.Filled.Settings),
+                ),
+                selectedIndex = pagerState.currentPage,
+                // موقعیت پیوسته pager؛ نشان ناوبری حین کشیدن و حین
+                // انیمیشن کلیک دقیقاً با صفحه حرکت می‌کند.
+                pagerPosition =
+                    pagerState.currentPage + pagerState.currentPageOffsetFraction,
+                onSelect = onSelect,
+            )
         }
     }
+
 }

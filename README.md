@@ -25,7 +25,7 @@ Kotlin و Jetpack Compose و Room و Hilt و Coroutines و Gradle چندماژو
 
 ## ساخت APK
 
-با هر push یا Pull Request روی مسیر `android/**`، workflow گیت‌هاب (`.github/workflows/android-apk.yml`) تست‌های واحد را اجرا، امضای ثابت APK را راستی‌آزمایی و APK دیباگ را با نام شامل نسخه به‌عنوان artifact آپلود می‌کند؛ از صفحه Actions همان اجرا دانلود و روی گوشی نصبش کن. مخزن عمومی است.
+با هر push یا Pull Request روی مسیر `android/**`، workflow گیت‌هاب (`.github/workflows/android-apk.yml`) تست‌های واحد را اجرا، امضای ثابت APK را راستی‌آزمایی و APK انتشار را با نام شامل نسخه به‌عنوان artifact آپلود می‌کند؛ از صفحه Actions همان اجرا دانلود و روی گوشی نصبش کن. مخزن عمومی است.
 
 ساخت محلی با JDK 17 و Android SDK و Gradle 8.13 نصب‌شده (فایل باینری wrapper داخل مخزن نیست و CI هم Gradle 8.13 را مستقیم نصب می‌کند):
 
@@ -34,7 +34,7 @@ cd android
 gradle testDebugUnitTest assembleDebug
 ```
 
-خروجی در `android/app/build/outputs/apk/debug/app-debug.apk` است. این APK با کلید ثابت امضا می‌شود تا روی نسخه قبلی نصب شود و داده کاربر بماند؛ کلید خام و رمز آن داخل مخزن نیست، فقط نسخه رمز‌شده کلید در `.github/boxmaking-keystore.enc.b64` هست و رمز آن فقط در secret مخزن نگه داشته می‌شود، پس امنیت کلید به قدرت همان رمز وابسته است. امضای انتشار بعداً جدا انجام می‌شود.
+خروجی در `android/app/build/outputs/apk/release/app-release.apk` است. این APK با کلید ثابت امضا می‌شود تا روی نسخه قبلی نصب شود و داده کاربر بماند؛ کلید خام و رمز آن داخل مخزن نیست، فقط نسخه رمز‌شده کلید در `.github/boxmaking-keystore.enc.b64` هست و رمز آن فقط در secret مخزن نگه داشته می‌شود، پس امنیت کلید به قدرت همان رمز وابسته است. نسخه انتشار با همان کلید ثابت امضا می‌شود.
 
 ## قانون پروژه
 

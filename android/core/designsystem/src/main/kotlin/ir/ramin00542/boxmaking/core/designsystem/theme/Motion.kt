@@ -18,15 +18,15 @@ object WorkshopMotion {
 
     /** گذار صفحه و برگه پایینی. */
     fun <T> pageSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 300, easing = CarbonEasing)
+        tween(durationMillis = 240, easing = CarbonEasing)
 
     /** برگشت صفحه و بستن برگه؛ کمی سریع‌تر از ورود. */
     fun <T> pageExitSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 280, easing = CarbonEasing)
+        tween(durationMillis = 220, easing = CarbonEasing)
 
     /** جابه‌جایی نشان ناوبری و انتخاب‌گر لغزان. */
     fun <T> indicatorSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 340, easing = CarbonEasing)
+        tween(durationMillis = 300, easing = CarbonEasing)
 
     /** باز و بسته شدن بخش‌ها و چرخش نشان‌ها. */
     fun <T> sectionSpec(): FiniteAnimationSpec<T> =

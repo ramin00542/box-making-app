@@ -14,8 +14,8 @@ android {
         applicationId = "ir.ramin00542.boxmaking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.8.1"
+        versionCode = 14
+        versionName = "0.8.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -63,7 +63,12 @@ android {
             }
         }
         release {
-            // امضای انتشار بعداً جدا انجام می‌شود؛ کلید خام داخل مخزن نیست و فقط نسخه رمز‌شده کلید ثابت در .github هست.
+            // نسخه انتشار با همان کلید ثابت امضا می‌شود تا روی نسخه قبلی
+            // نصب شود. غیرقابل‌اشکال‌زدایی بودن این build سرعت ترکیب و
+            // گذار صفحه‌ها را روی گوشی واقعی چند برابر build دیباگ می‌کند.
+            if (hasFixedKey) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
