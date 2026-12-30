@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -52,16 +53,21 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
@@ -160,6 +166,74 @@ fun ExpenseEditScreen(
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
+            }
+            // کارت پیش‌نمایش زنده مثل کارت خرج داشبورد: آیکون دسته،
+            // وضعیت روش پرداخت و مبلغ بزرگ همان‌طور که تایپ می‌شود.
+            // مبلغ نامعتبر پیش‌نمایش ندارد و خطایش کنار فیلد می‌آید.
+            val previewAmountToman = try {
+                parseMoneyInput(uiState.amountText, uiState.currencyUnit)
+            } catch (e: NumberFormatException) {
+                null
+            }
+            WorkshopCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpenseCategoryIcon(
+                        categoryName = uiState.categoryName,
+                        size = 48.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = uiState.title.ifBlank {
+                                if (uiState.isNew) "خرج تازه" else "ویرایش خرج"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = WorkshopColors.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = uiState.categoryName,
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusChip(
+                        text = uiState.paymentType.label,
+                        containerColor = WorkshopColors.KraftSoft,
+                        contentColor = WorkshopColors.KraftDeep,
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "مبلغ خرج",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                if (previewAmountToman != null && previewAmountToman > 0) {
+                    RollingMoneyText(
+                        amountToman = previewAmountToman,
+                        unit = uiState.currencyUnit,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = WorkshopColors.Danger,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                } else {
+                    Text(
+                        text = "مبلغ را وارد کن تا اینجا دیده شود.",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
             FormSection(title = "مشخصات خرج") {
                 WorkshopTextField(
@@ -413,9 +487,12 @@ fun ExpenseEditScreen(
             },
             onClick = onSave,
             enabled = !uiState.notFound,
+            // پدینگ بیرون ارتفاع است تا دکمه تمام‌عرض بلندتر شود و
+            // فشرده نشود.
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .height(56.dp),
         )
     }
 }

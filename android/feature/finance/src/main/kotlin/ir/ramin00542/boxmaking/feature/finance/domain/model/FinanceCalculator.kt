@@ -39,6 +39,38 @@ data class FinanceSummary(
     val profitPercentBasisPoints: Long? = null,
 )
 
+/**
+ * مقایسه دوره انتخابی با دوره قبل هم‌طول که بلافاصله قبل از آن است.
+ * درصد تغییر null یعنی مبنای دوره قبل صفر بوده و درصد معنا ندارد
+ * (نمایشش خط تیره است)؛ هر دو صفر یعنی صفر درصد.
+ */
+data class FinancePeriodComparison(
+    val previousRange: FinancePeriodRange,
+    val previousSummary: FinanceSummary,
+    val netProfitChangePercent: Double?,
+    val salesChangePercent: Double?,
+    val expensesChangePercent: Double?,
+    val receivedChangePercent: Double?,
+)
+
+/**
+ * پیشرفت هدف ماهانه؛ مبنا سود خالص ماه جاری شمسی است و هدف به تومان
+ * ذخیره می‌شود. [goalToman] صفر یعنی هدف تنظیم نشده است.
+ */
+data class MonthlyGoalProgress(
+    val goalToman: Long,
+    val currentMonthNetProfitToman: Long,
+    /** نسبت پیشرفت برای نوار، همیشه بین صفر و یک. */
+    val fraction: Float,
+    /** درصد واقعی پیشرفت؛ می‌تواند از ۱۰۰ بیشتر یا هنگام زیان منفی باشد. */
+    val percent: Double,
+    /** مبلغ مانده تا هدف، به تومان و هیچ‌وقت منفی نیست. */
+    val remainingToman: Long,
+) {
+    val isSet: Boolean get() = goalToman > 0L
+    val isReached: Boolean get() = isSet && remainingToman == 0L
+}
+
 /** سود یک فاکتور صادرشده؛ خرجش فقط خرج‌های وصل به همان فاکتور است. */
 data class InvoiceProfit(
     val invoiceId: Long,
@@ -288,6 +320,115 @@ object FinanceCalculator {
             receivable = receivable,
             profitPercentBasisPoints = profitPercentBasisPoints(net, sales),
         )
+    }
+
+    // ---------- مقایسه با دوره قبل و هدف ماهانه ----------
+
+    /**
+     * دوره قبل هم‌طول: دقیقاً به طول دوره انتخابی و بلافاصله قبل از
+     * آغازش تمام می‌شود، پس نه هم‌پوشانی دارد نه فاصله. بازه خالی یا
+     * وارونه دوره قبل خالی می‌دهد و محاسبه‌ها با سرریز اشباع می‌شوند.
+     */
+    fun previousRange(range: FinancePeriodRange): FinancePeriodRange {
+        val duration = (BigInteger.valueOf(range.endMillis) -
+            BigInteger.valueOf(range.startMillis))
+            .coerceAtLeast(BigInteger.ZERO)
+        val previousStart = (BigInteger.valueOf(range.startMillis) - duration)
+            .coerceIn(
+                BigInteger.valueOf(Long.MIN_VALUE),
+                BigInteger.valueOf(Long.MAX_VALUE),
+            ).toLong()
+        return FinancePeriodRange(
+            label = "دوره قبل",
+            startMillis = previousStart,
+            endMillis = range.startMillis,
+        )
+    }
+
+    /**
+     * درصد تغییر نسبت به دوره قبل. مبنای صفر درصد ندارد و null است،
+     * مگر هر دو صفر که صفر درصد است. مخرج قدر مطلق مبناست تا سود
+     * منفی هم جهت درست نشان دهد: از زیان ۱۰۰ به سود ۵۰ یعنی ۱۵۰٪ رشد
+     * و از زیان ۱۰۰ به زیان ۲۰۰ یعنی ۱۰۰٪ افت. تفاضل با BigInteger
+     * حساب می‌شود تا سرریز Long علامت درصد را برعکس نکند.
+     */
+    fun changePercent(current: Long, previous: Long): Double? {
+        if (previous == 0L) {
+            return if (current == 0L) 0.0 else null
+        }
+        val diff = BigInteger.valueOf(current) - BigInteger.valueOf(previous)
+        val base = BigInteger.valueOf(previous).abs()
+        return diff.toDouble() / base.toDouble() * 100.0
+    }
+
+    /** مقایسه چهار عدد اصلی دوره با دوره قبل هم‌طول. */
+    fun periodComparison(
+        data: FinanceData,
+        range: FinancePeriodRange,
+    ): FinancePeriodComparison {
+        val current = summary(data, range)
+        val previousRange = previousRange(range)
+        val previous = summary(data, previousRange)
+        return FinancePeriodComparison(
+            previousRange = previousRange,
+            previousSummary = previous,
+            netProfitChangePercent =
+                changePercent(current.netProfit, previous.netProfit),
+            salesChangePercent = changePercent(current.sales, previous.sales),
+            expensesChangePercent =
+                changePercent(current.expenses, previous.expenses),
+            receivedChangePercent =
+                changePercent(current.received, previous.received),
+        )
+    }
+
+    /**
+     * پیشرفت هدف از روی سود خالص تحقق‌یافته؛ تقسیم بر صفر ندارد چون
+     * هدف صفر یا منفی یعنی تنظیم‌نشده و درصد و نوارش صفر است.
+     */
+    fun goalProgress(goalToman: Long, achievedToman: Long): MonthlyGoalProgress {
+        val goal = goalToman.coerceAtLeast(0L)
+        if (goal == 0L) {
+            return MonthlyGoalProgress(
+                goalToman = 0L,
+                currentMonthNetProfitToman = achievedToman,
+                fraction = 0f,
+                percent = 0.0,
+                remainingToman = 0L,
+            )
+        }
+        val ratio = achievedToman.toDouble() / goal.toDouble()
+        return MonthlyGoalProgress(
+            goalToman = goal,
+            currentMonthNetProfitToman = achievedToman,
+            fraction = ratio.coerceIn(0.0, 1.0).toFloat(),
+            percent = ratio * 100.0,
+            remainingToman =
+                saturatingSubtract(goal, achievedToman).coerceAtLeast(0L),
+        )
+    }
+
+    /** پیشرفت هدف ماهانه با مبنای سود خالص ماه جاری شمسی. */
+    fun monthlyGoalProgress(
+        data: FinanceData,
+        goalToman: Long,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): MonthlyGoalProgress {
+        val currentMonth = periodRange(FinancePeriod.MONTH, now, zone)
+        val netProfit = summary(data, currentMonth).netProfit
+        return goalProgress(goalToman, netProfit)
+    }
+
+    /** نمایش درصد پیشرفت هدف با یک رقم اعشار فارسی، مثل «۶۵٫۰٪». */
+    fun formatGoalPercent(percent: Double): String {
+        if (!percent.isFinite()) return "—"
+        // منفیِ صفر بعد از گرد کردن «-۰٫۰٪» دیده نمی‌شود.
+        val rounded = kotlin.math.round(percent * 10.0) / 10.0
+        val safe = if (rounded == 0.0) 0.0 else rounded
+        return "%.1f٪".format(java.util.Locale.ROOT, safe)
+            .replace('.', '٫')
+            .toPersianDigits()
     }
 
     fun invoiceProfits(data: FinanceData): List<InvoiceProfit> {

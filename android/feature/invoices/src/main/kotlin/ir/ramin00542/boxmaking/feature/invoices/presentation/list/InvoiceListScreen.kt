@@ -43,13 +43,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
-import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
-import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
@@ -67,6 +66,10 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
+import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -315,8 +318,9 @@ fun InvoiceListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                item { MinimalSectionLabel(text = "همه سندها") }
                 items(uiState.invoices, key = { it.invoice.id }) { item ->
                     InvoiceCard(item = item, onClick = { onOpenInvoice(item.invoice.id) })
                 }
@@ -325,91 +329,99 @@ fun InvoiceListScreen(
     }
 }
 
-/** کارت فاکتور نسخه وب با چیپ وضعیت و مانده رنگی؛ زدن کارت جزئیات را باز می‌کند. */
+/**
+ * کارت فاکتور به زبان نمونه: شماره و مشتری بزرگ، شاخص‌های تاریخ،
+ * سررسید، جمع کل و مانده در کارت داخلی گرد، وضعیت‌ها با نقطه و
+ * برچسب و نوار پیشرفت بخش‌بخش پرداخت با درصد. زدن کارت جزئیات
+ * را باز می‌کند.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
     val invoice = item.invoice
     val overdue = invoice.isOverdue(System.currentTimeMillis())
+    val remainingColor = when {
+        overdue -> WorkshopColors.Danger
+        invoice.remaining > 0 -> WorkshopColors.Warn
+        else -> WorkshopColors.Ok
+    }
     WorkshopCard(onClick = onClick) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CodePill(text = invoice.number.toPersianDigits())
-            InvoiceStatusChip(status = invoice.status)
-            InvoiceDeliveryChip(status = invoice.deliveryStatus)
-        }
-        Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "${invoice.type.label} · ${invoice.displayCustomer}",
-            style = MaterialTheme.typography.titleMedium,
+            text = "${invoice.type.label} ${invoice.number.toPersianDigits()}",
+            style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.KraftDeep,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "${formatPersianDate(invoice.issuedAt)} · " +
-                "${item.itemCount.toPersianText()} ردیف" +
-                (invoice.dueAt?.let {
-                    " · سررسید " + formatPersianDate(it)
-                } ?: ""),
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
+            text = invoice.displayCustomer,
+            style = MaterialTheme.typography.headlineSmall,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(10.dp))
-        DashedDivider()
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = "جمع کل ", fontWeight = FontWeight.Bold)
+            InvoiceStatusDot(status = invoice.status)
+            InvoiceDeliveryDot(status = invoice.deliveryStatus)
+            if (overdue) {
+                StatusDotLabel(
+                    text = "سررسید گذشته",
+                    color = WorkshopColors.Danger,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(18.dp))
+        KpiPanel {
+            KpiRow(
+                label = "تاریخ صدور",
+                value = formatPersianDate(invoice.issuedAt),
+            )
+            KpiRow(
+                label = "سررسید",
+                value = invoice.dueAt?.let { formatPersianDate(it) }
+                    ?: "ثبت نشده",
+                valueColor = if (overdue) {
+                    WorkshopColors.Danger
+                } else {
+                    WorkshopColors.Ink
+                },
+            )
+            KpiRow(
+                label = "ردیف‌ها",
+                value = "${item.itemCount.toPersianText()} ردیف",
+            )
+            KpiRow(label = "جمع کل") {
                 RollingMoneyText(
                     amountToman = invoice.total,
                     unit = LocalCurrencyUnit.current,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
-            when {
-                invoice.remaining > 0 &&
-                    invoice.status != InvoiceStatus.CANCELLED &&
-                    invoice.status != InvoiceStatus.DRAFT -> Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val remainingColor = if (overdue) {
-                        WorkshopColors.Danger
-                    } else {
-                        WorkshopColors.Warn
-                    }
+            KpiRow(label = "مانده") {
+                if (invoice.status == InvoiceStatus.PAID) {
                     Text(
-                        text = "مانده ",
-                        color = remainingColor,
+                        text = "تسویه‌شده",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = WorkshopColors.Ok,
                         fontWeight = FontWeight.ExtraBold,
                     )
+                } else {
                     RollingMoneyText(
                         amountToman = invoice.remaining,
                         unit = LocalCurrencyUnit.current,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = remainingColor,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    if (overdue) {
-                        Text(
-                            text = " · سررسید گذشته",
-                            color = remainingColor,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
                 }
-                invoice.status == InvoiceStatus.PAID -> Text(
-                    text = "تسویه‌شده",
-                    color = WorkshopColors.Ok,
-                    fontWeight = FontWeight.ExtraBold,
-                )
             }
         }
         // نوار پیشرفت بخش‌بخش پرداخت؛ پیش‌نویس و لغوشده و پیش‌فاکتور
@@ -422,7 +434,7 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             val paidPercent = (
                 paidFraction(invoice.paidAmount, invoice.total) * 100
                 ).toInt()
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -445,7 +457,7 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             SegmentedProgressBar(
                 fraction = paidFraction(invoice.paidAmount, invoice.total),
                 filledColor = if (invoice.remaining > 0) {
@@ -459,6 +471,32 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             )
         }
     }
+}
+
+/** وضعیت فاکتور با نقطه و برچسب روی کارت فهرست. */
+@Composable
+private fun InvoiceStatusDot(status: InvoiceStatus) {
+    val color = when (status) {
+        InvoiceStatus.DRAFT -> WorkshopColors.Muted
+        InvoiceStatus.ISSUED -> WorkshopColors.Warn
+        InvoiceStatus.PARTIAL -> WorkshopColors.Warn
+        InvoiceStatus.PAID -> WorkshopColors.Ok
+        InvoiceStatus.CANCELLED -> WorkshopColors.Danger
+    }
+    StatusDotLabel(text = status.label, color = color)
+}
+
+/** وضعیت ارسال با نقطه و برچسب روی کارت فهرست. */
+@Composable
+private fun InvoiceDeliveryDot(status: DeliveryStatus) {
+    StatusDotLabel(
+        text = status.label,
+        color = if (status == DeliveryStatus.SENT) {
+            WorkshopColors.Ok
+        } else {
+            WorkshopColors.Muted
+        },
+    )
 }
 
 /** چیپ وضعیت فاکتور با رنگ‌های نسخه وب. */
@@ -483,7 +521,7 @@ private fun QuickFilterChip(
 ) {
     Box(
         modifier = Modifier
-            .height(38.dp)
+            .height(36.dp)
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) {
@@ -499,7 +537,7 @@ private fun QuickFilterChip(
                 this.selected = selected
             }
             .clickable { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -34,7 +34,6 @@ import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
@@ -42,6 +41,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 
 /**
  * پیش‌نمایش تمیز سند شبیه برگه فاکتور؛ یادداشت داخلی هرگز اینجا نمی‌آید و
@@ -75,11 +75,11 @@ fun InvoicePreviewDialog(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(32.dp))
                     .background(WorkshopColors.Surface)
-                    .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(28.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(32.dp))
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (settings.workshopName.isNotBlank()) {
                     Text(
@@ -104,23 +104,23 @@ fun InvoicePreviewDialog(
                     }
                 }
                 DashedDivider()
-                DetailRow(
+                KpiRow(
                     label = "شماره سند",
                     value = invoice.number.toPersianDigits(),
                 )
-                DetailRow(label = "مشتری", value = invoice.displayCustomer)
-                DetailRow(
+                KpiRow(label = "مشتری", value = invoice.displayCustomer)
+                KpiRow(
                     label = "تاریخ صدور",
                     value = formatPersianDate(invoice.issuedAt),
                 )
                 invoice.dueAt?.let { dueAt ->
-                    DetailRow(
+                    KpiRow(
                         label = "تاریخ سررسید",
                         value = formatPersianDate(dueAt),
                     )
                 }
-                DetailRow(label = "وضعیت سند", value = invoice.status.label)
-                DetailRow(
+                KpiRow(label = "وضعیت سند", value = invoice.status.label)
+                KpiRow(
                     label = "وضعیت ارسال",
                     value = invoice.deliveryStatus.label,
                 )
@@ -134,10 +134,11 @@ fun InvoicePreviewDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(WorkshopColors.Surface2)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = "${(index + 1).toPersianText()}. ${item.description}",
@@ -231,7 +232,7 @@ fun InvoicePreviewDialog(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryPillButton(
                     text = "اشتراک‌گذاری",
                     onClick = {
@@ -248,9 +249,13 @@ fun InvoicePreviewDialog(
                             Intent.createChooser(intent, "اشتراک‌گذاری فاکتور"),
                         )
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                GhostPillButton(text = "بستن", onClick = onDismiss)
+                GhostPillButton(
+                    text = "بستن",
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -263,7 +268,7 @@ private fun PreviewMoneyRow(
     currencyUnit: CurrencyUnit,
     bold: Boolean = false,
 ) {
-    DetailRow(label = label) {
+    KpiRow(label = label) {
         RollingMoneyText(
             amountToman = amountToman,
             unit = currencyUnit,

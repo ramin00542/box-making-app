@@ -1,6 +1,12 @@
 package ir.ramin00542.boxmaking.core.designsystem
 
+import ir.ramin00542.boxmaking.core.designsystem.component.DonutSlice
+import ir.ramin00542.boxmaking.core.designsystem.component.donutShares
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
+import ir.ramin00542.boxmaking.core.designsystem.component.goalFilledSegments
+import ir.ramin00542.boxmaking.core.designsystem.component.goalFraction
+import ir.ramin00542.boxmaking.core.designsystem.component.kpiChangeText
+import ir.ramin00542.boxmaking.core.designsystem.component.persianPercentText
 import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
 import ir.ramin00542.boxmaking.core.designsystem.component.paymentAmountChips
 import org.junit.Assert.assertEquals
@@ -44,5 +50,48 @@ class FinanceWidgetsTest {
         assertEquals(0f, paidFraction(500, 0), 0.0001f)
         assertEquals(0.5f, paidFraction(500, 1_000), 0.0001f)
         assertEquals(1f, paidFraction(2_000, 1_000), 0.0001f)
+    }
+
+    @Test
+    fun kpiChangeTextIsPersianSignedAndDashWhenUnknown() {
+        assertEquals("+۱۲٫۵٪", kpiChangeText(12.5))
+        assertEquals("−۳٪", kpiChangeText(-3.0))
+        assertEquals("۰٪", kpiChangeText(0.0))
+        assertEquals("—", kpiChangeText(null))
+        assertEquals("—", kpiChangeText(Double.NaN))
+        assertEquals("۴۵٪", persianPercentText(45.04))
+    }
+
+    @Test
+    fun donutSharesIgnoreNegativeAndEmptyTotal() {
+        val shares = donutShares(
+            listOf(
+                DonutSlice("مقوا", 300),
+                DonutSlice("چاپ", 100),
+                DonutSlice("منفی", -50),
+            ),
+        )
+        assertEquals(0.75f, shares[0], 0.0001f)
+        assertEquals(0.25f, shares[1], 0.0001f)
+        assertEquals(0f, shares[2], 0.0001f)
+        assertTrue(donutShares(emptyList()).isEmpty())
+        assertEquals(
+            listOf(0f, 0f),
+            donutShares(listOf(DonutSlice("الف", 0), DonutSlice("ب", 0))),
+        )
+    }
+
+    @Test
+    fun goalFilledSegmentsClampsPercentToFortyCells() {
+        assertEquals(0, goalFilledSegments(0f))
+        assertEquals(20, goalFilledSegments(50f))
+        assertEquals(40, goalFilledSegments(100f))
+        assertEquals(40, goalFilledSegments(140f))
+        assertEquals(0, goalFilledSegments(-5f))
+        assertEquals(0, goalFilledSegments(Float.NaN))
+        assertEquals(0.75f, goalFraction(0.75f), 0.0001f)
+        assertEquals(0.75f, goalFraction(75f), 0.0001f)
+        assertEquals(1f, goalFraction(140f), 0.0001f)
+        assertEquals(0f, goalFraction(Float.NaN), 0.0001f)
     }
 }

@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.finance.presentation.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.feature.finance.domain.model.CategoryShare
 import ir.ramin00542.boxmaking.feature.finance.domain.model.CustomerProfit
@@ -11,10 +12,12 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodComparison
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceSummary
 import ir.ramin00542.boxmaking.feature.finance.domain.model.InvoiceProfit
 import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyFinancePoint
+import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyGoalProgress
 import ir.ramin00542.boxmaking.feature.finance.domain.model.OutstandingInvoice
 import ir.ramin00542.boxmaking.feature.finance.domain.model.RecurringExpenseDue
 import ir.ramin00542.boxmaking.feature.finance.domain.model.TemplateProfit
@@ -53,6 +56,18 @@ data class FinanceUiState(
         System.currentTimeMillis(),
     ),
     val summary: FinanceSummary = FinanceSummary(),
+    /** مقایسه چهار عدد اصلی با دوره قبل هم‌طول، برای کارت KPI. */
+    val comparison: FinancePeriodComparison = FinancePeriodComparison(
+        previousRange = FinanceCalculator.previousRange(range),
+        previousSummary = FinanceSummary(),
+        netProfitChangePercent = null,
+        salesChangePercent = null,
+        expensesChangePercent = null,
+        receivedChangePercent = null,
+    ),
+    /** پیشرفت هدف سود خالص ماه جاری شمسی؛ هدف صفر یعنی تنظیم‌نشده. */
+    val monthlyGoal: MonthlyGoalProgress =
+        FinanceCalculator.goalProgress(goalToman = 0L, achievedToman = 0L),
     val categoryShares: List<CategoryShare> = emptyList(),
     val monthlyPoints: List<MonthlyFinancePoint> = emptyList(),
     val invoiceProfits: List<InvoiceProfit> = emptyList(),
@@ -74,6 +89,7 @@ data class FinanceUiState(
 class FinanceListViewModel @Inject constructor(
     observeData: ObserveFinanceDataUseCase,
     private val createRecurring: CreateRecurringExpenseUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private data class Controls(
@@ -93,7 +109,8 @@ class FinanceListViewModel @Inject constructor(
     val uiState: StateFlow<FinanceUiState> = combine(
         observeData(),
         controls,
-    ) { data, control ->
+        settingsRepository.settings,
+    ) { data, control, settings ->
         val now = System.currentTimeMillis()
         val range = if (control.period == FinancePeriod.CUSTOM &&
             control.customFrom != null && control.customTo != null
@@ -111,6 +128,12 @@ class FinanceListViewModel @Inject constructor(
             period = control.period,
             range = range,
             summary = FinanceCalculator.summary(data, range),
+            comparison = FinanceCalculator.periodComparison(data, range),
+            monthlyGoal = FinanceCalculator.monthlyGoalProgress(
+                data = data,
+                goalToman = settings.monthlyGoalToman,
+                now = now,
+            ),
             categoryShares = FinanceCalculator.categoryShares(data, range),
             monthlyPoints = FinanceCalculator.monthlyPoints(data, now),
             invoiceProfits = FinanceCalculator.invoiceProfits(data),
@@ -199,4 +222,14 @@ class FinanceListViewModel @Inject constructor(
     }
 
     fun clearMessage() = controls.update { it.copy(message = null) }
+
+    /**
+     * ذخیره هدف سود خالص ماهانه به تومان در تنظیمات ماندگار؛ صفر یعنی
+     * هدف تنظیم نشده است و کارت هدف دعوت به تنظیم نشان می‌دهد.
+     */
+    fun onMonthlyGoalChange(goalToman: Long) {
+        settingsRepository.update {
+            it.copy(monthlyGoalToman = goalToman.coerceAtLeast(0L))
+        }
+    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListScreen
@@ -56,6 +57,11 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("قالب‌های برش").assertIsDisplayed()
         composeRule.onNodeWithText("جعبه درب‌دار نمونه").assertIsDisplayed()
         composeRule.onNodeWithText("D-1024").assertIsDisplayed()
+        // کارت تازه: شاخص‌های KPI و وضعیت نقطه‌ای روی کارت هستند.
+        composeRule.onNodeWithText("ابعاد").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("۲۰۰×۱۵۰×۸۰ میلی‌متر").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("محل نگهداری").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("فعال").assertIsDisplayed()
         composeRule.onNodeWithTag(TemplateListTestTags.SEARCH_FIELD).assertIsDisplayed()
 
         composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()

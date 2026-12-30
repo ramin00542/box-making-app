@@ -97,21 +97,26 @@ fun WorkshopDateField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.Ink,
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(WorkshopSizes.FieldHeight)
                 .clip(RoundedCornerShape(20.dp))
-                .background(WorkshopColors.Surface)
+                .background(WorkshopColors.Surface2)
                 .border(
-                    1.5.dp,
-                    if (error != null) WorkshopColors.Danger else WorkshopColors.Line,
+                    1.dp,
+                    if (error != null) {
+                        WorkshopColors.Danger
+                    } else {
+                        Color.Transparent
+                    },
                     RoundedCornerShape(20.dp),
                 )
                 .semantics {
@@ -136,7 +141,7 @@ fun WorkshopDateField(
             Icon(
                 imageVector = Icons.Filled.DateRange,
                 contentDescription = "انتخاب $label",
-                tint = WorkshopColors.KraftDeep,
+                tint = WorkshopColors.Muted,
             )
         }
         Box(
@@ -168,7 +173,7 @@ fun WorkshopDateField(
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = WorkshopColors.Surface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
@@ -401,9 +406,7 @@ private fun QuickDateChip(
                 if (emphasized) {
                     Modifier.background(WorkshopColors.KraftGradient)
                 } else {
-                    Modifier
-                        .background(WorkshopColors.Surface)
-                        .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                    Modifier.background(WorkshopColors.Surface2)
                 },
             )
             .semantics {
@@ -416,7 +419,7 @@ private fun QuickDateChip(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
             color = if (emphasized) WorkshopColors.OnKraft else WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,

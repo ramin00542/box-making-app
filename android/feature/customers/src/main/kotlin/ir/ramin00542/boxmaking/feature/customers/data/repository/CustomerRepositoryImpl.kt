@@ -18,6 +18,7 @@ import ir.ramin00542.boxmaking.feature.customers.domain.model.customerOpenRemain
 import ir.ramin00542.boxmaking.feature.customers.domain.repository.CustomerRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** پیاده‌سازی محلی Repository مشتری با Room؛ آفلاین و روی گوشی. */
@@ -30,12 +31,25 @@ class CustomerRepositoryImpl @Inject constructor(
 
     override fun observeCustomers(query: String): Flow<List<CustomerListItem>> {
         val digits = searchDigits(query).takeIf { it.length >= 3 }.orEmpty()
-        return customerDao.observeAll(escapeLikePattern(query), escapeLikePattern(digits))
-            .map { rows ->
+        // مانده حساب کارت از همان خلاصه سندها و قاعده جزئیات مشتری
+        // حساب می‌شود تا عدد کارت و صفحه مشتری همیشه یکی باشد.
+        return combine(
+            customerDao.observeAll(escapeLikePattern(query), escapeLikePattern(digits)),
+            invoiceDao.observeAll("", "", "", ""),
+        ) { rows, invoiceRows ->
+            val summariesByCustomer = invoiceRows
+                .filter { it.invoice.customerId != null }
+                .groupBy { it.invoice.customerId }
+                .mapValues { (_, customerRows) ->
+                    customerRows.map { it.toSummary() }
+                }
             rows.map {
                 CustomerListItem(
                     customer = it.customer.toDomain(),
                     templateCount = it.templateCount,
+                    openRemaining = customerOpenRemaining(
+                        summariesByCustomer[it.customer.id].orEmpty(),
+                    ),
                 )
             }
         }

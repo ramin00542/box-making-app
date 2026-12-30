@@ -31,9 +31,10 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 
 /**
- * سیستم طراحی «میز برش کارگاه» با پالت «مشکی و سبز لیمویی» که کاربر
- * از تست طرح تأیید کرد: پس‌زمینه کاملاً ساده و بدون تزئین، کارت‌های
- * ذغالی منحنی ۲۸ تا ۳۲، دکمه و جستجوی قرصی، بدون ایموجی.
+ * سیستم طراحی «مشکی و سبز لیمویی» نمونه مرجع کاربر: پس‌زمینه مشکی
+ * خالص و ساده، کارت‌های تخت ذغالی خیلی گرد با فاصله سخاوتمند، عنوان
+ * کوچک وسط سربرگ، آیکون خطی مینیمال، دکمه بزرگ سبز تمام‌عرض‌پذیر و
+ * ناوبری پایین شناور تیره با تب فعال سبز، بدون ایموجی.
  *
  * رنگ‌های جاری برنامه. مقدارها state هستند تا با عوض‌شدن تم روشن/تیره
  * همه صفحه‌ها بدون بازسازی دستی دوباره رنگ بگیرند؛ [BoxMakingTheme]
@@ -182,24 +183,35 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
  * بلندتر هیچ کادری را بزرگ نکند.
  */
 object WorkshopSizes {
-    val ScreenPadding = 12.dp
+    // زبان نمونه مرجع: حاشیه صفحه سخاوتمند و فاصله کارت‌ها باز است تا
+    // کارت‌های ذغالی روی مشکی خالص نفس بکشند.
+    val ScreenPadding = 20.dp
     val HeaderHeight = 56.dp
     val HeaderVerticalPadding = 4.dp
     val HeaderActionWidth = 136.dp
-    // دکمه‌های قرصی هدف لمسی ۴۸ دارند؛ سربرگ فشرده دست نمی‌خورد چون
-    // این دکمه‌ها دیگر داخل سربرگ نیستند.
+    // دکمه‌های فرعی و فیلتر قرصی هدف لمسی ۴۸ دارند؛ دکمه اصلی نمونه
+    // بزرگ‌تر است و توکن جدا دارد.
     val HeaderActionHeight = 48.dp
+
+    /** ارتفاع دکمه اصلی و ذخیره؛ دکمه بزرگ سبز نمونه، تمام‌عرض‌پذیر. */
+    val PrimaryButtonHeight = 58.dp
     val SearchHeight = 50.dp
-    val SectionGap = 8.dp
-    val CardGap = 10.dp
+    val SectionGap = 14.dp
+    val CardGap = 16.dp
+
+    /** شعاع کارت‌های تخت ذغالی نمونه؛ خیلی گرد و بدون سایه سنگین. */
+    val CardRadius = 28.dp
+
+    /** پدینگ داخلی کارت‌ها؛ فاصله سخاوتمند نمونه. */
+    val CardPadding = 22.dp
     val EmptyStateHeight = 224.dp
     val BottomNavHeight = 58.dp
-    val BottomNavHorizontalPadding = 10.dp
-    val BottomNavBottomPadding = 6.dp
+    val BottomNavHorizontalPadding = 16.dp
+    val BottomNavBottomPadding = 12.dp
     val FieldHeight = 60.dp
 
     /** پدینگ پایین فهرست تب‌ها؛ دکمه + شناور روی آخرین کارت نمی‌نشیند. */
-    val ListBottomPadding = 76.dp
+    val ListBottomPadding = 88.dp
 }
 
 // رنگ‌های ثابت روشن؛ از WorkshopColors خوانده نمی‌شود چون آن پالت جاری

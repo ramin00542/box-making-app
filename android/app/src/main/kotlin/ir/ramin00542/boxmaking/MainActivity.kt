@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +40,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NamedNavArgument
@@ -339,7 +337,10 @@ private fun BoxMakingApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = 74.dp),
+                            .padding(
+                                bottom = WorkshopSizes.BottomNavHeight +
+                                    WorkshopSizes.BottomNavBottomPadding + 16.dp,
+                            ),
                     ) {
                         when (tab) {
                             0 -> TemplateListRoute(
@@ -571,11 +572,11 @@ private fun WorkshopBottomNav(
         ) {
             FloatingBottomNav(
                 items = listOf(
-                    BottomNavItem("قالب‌های برش", Icons.Filled.Build),
-                    BottomNavItem("مشتری‌ها", Icons.Filled.Person),
-                    BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
-                    BottomNavItem("حساب کارگاه", FinanceChartIcon),
-                    BottomNavItem("تنظیمات", Icons.Filled.Settings),
+                    BottomNavItem("قالب‌های برش", TemplateLineIcon),
+                    BottomNavItem("مشتری‌ها", CustomerLineIcon),
+                    BottomNavItem("فاکتور", InvoiceLineIcon),
+                    BottomNavItem("حساب کارگاه", FinanceLineIcon),
+                    BottomNavItem("تنظیمات", SettingsLineIcon),
                 ),
                 selectedIndex = pagerState.currentPage,
                 // موقعیت پیوسته pager؛ نشان ناوبری حین کشیدن و حین
@@ -590,37 +591,107 @@ private fun WorkshopBottomNav(
 }
 
 /**
- * آیکون نمودار ستونی حساب کارگاه؛ با رسم برداری خود برنامه ساخته می‌شود
- * تا وابستگی آیکون تازه لازم نباشد.
+ * آیکون‌های خطی مینیمال ناوبری نمونه مرجع، با رسم برداری خود برنامه
+ * تا وابستگی آیکون تازه لازم نباشد. خط‌ها گرد و هم‌ضخامت‌اند و رنگ
+ * نهایی را ناوبری از وضعیت تب می‌دهد؛ تب فعال سبز لیمویی می‌شود.
  */
-private val FinanceChartIcon: ImageVector =
+private fun lineIcon(
+    name: String,
+    builder: PathBuilder.() -> Unit,
+): ImageVector =
     ImageVector.Builder(
-        name = "FinanceChart",
+        name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
     ).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(4f, 20f)
-            verticalLineTo(11f)
-            horizontalLineTo(7.5f)
-            verticalLineTo(20f)
-            close()
-            moveTo(10.25f, 20f)
-            verticalLineTo(4f)
-            horizontalLineTo(13.75f)
-            verticalLineTo(20f)
-            close()
-            moveTo(16.5f, 20f)
-            verticalLineTo(14f)
-            horizontalLineTo(20f)
-            verticalLineTo(20f)
-            close()
-            moveTo(3f, 21.5f)
-            horizontalLineTo(21f)
-            verticalLineTo(20f)
-            horizontalLineTo(3f)
-            close()
-        }
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.7f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            pathBuilder = builder,
+        )
     }.build()
+
+/** جعبه خطی قالب‌های برش. */
+private val TemplateLineIcon: ImageVector = lineIcon("TemplateLine") {
+    moveTo(12f, 3.5f)
+    lineTo(20f, 7.5f)
+    lineTo(20f, 16.5f)
+    lineTo(12f, 20.5f)
+    lineTo(4f, 16.5f)
+    lineTo(4f, 7.5f)
+    close()
+    moveTo(4f, 7.5f)
+    lineTo(12f, 11.5f)
+    lineTo(20f, 7.5f)
+    moveTo(12f, 11.5f)
+    lineTo(12f, 20.5f)
+}
+
+/** آدمک خطی مشتری‌ها. */
+private val CustomerLineIcon: ImageVector = lineIcon("CustomerLine") {
+    moveTo(8.4f, 8f)
+    arcTo(3.6f, 3.6f, 0f, false, true, 15.6f, 8f)
+    arcTo(3.6f, 3.6f, 0f, false, true, 8.4f, 8f)
+    moveTo(4.5f, 20f)
+    curveTo(5.5f, 16f, 8.5f, 14.5f, 12f, 14.5f)
+    curveTo(15.5f, 14.5f, 18.5f, 16f, 19.5f, 20f)
+}
+
+/** سند خطی فاکتور. */
+private val InvoiceLineIcon: ImageVector = lineIcon("InvoiceLine") {
+    moveTo(6f, 3.5f)
+    lineTo(15f, 3.5f)
+    lineTo(18.5f, 7f)
+    lineTo(18.5f, 20.5f)
+    lineTo(6f, 20.5f)
+    close()
+    moveTo(15f, 3.5f)
+    lineTo(15f, 7f)
+    lineTo(18.5f, 7f)
+    moveTo(9f, 12f)
+    lineTo(15.5f, 12f)
+    moveTo(9f, 15.5f)
+    lineTo(13.5f, 15.5f)
+}
+
+/** نمودار خطی حساب کارگاه. */
+private val FinanceLineIcon: ImageVector = lineIcon("FinanceLine") {
+    moveTo(4f, 4f)
+    lineTo(4f, 20f)
+    lineTo(20f, 20f)
+    moveTo(7f, 15f)
+    lineTo(11f, 10.5f)
+    lineTo(14f, 13f)
+    lineTo(18f, 7.5f)
+    moveTo(15f, 7.5f)
+    lineTo(18f, 7.5f)
+    lineTo(18f, 10.5f)
+}
+
+/** چرخ‌دنده خطی تنظیمات. */
+private val SettingsLineIcon: ImageVector = lineIcon("SettingsLine") {
+    moveTo(8.8f, 12f)
+    arcTo(3.2f, 3.2f, 0f, false, true, 15.2f, 12f)
+    arcTo(3.2f, 3.2f, 0f, false, true, 8.8f, 12f)
+    moveTo(17.2f, 12f)
+    lineTo(19.5f, 12f)
+    moveTo(15.7f, 15.7f)
+    lineTo(17.3f, 17.3f)
+    moveTo(12f, 17.2f)
+    lineTo(12f, 19.5f)
+    moveTo(8.3f, 15.7f)
+    lineTo(6.7f, 17.3f)
+    moveTo(6.8f, 12f)
+    lineTo(4.5f, 12f)
+    moveTo(8.3f, 8.3f)
+    lineTo(6.7f, 6.7f)
+    moveTo(12f, 6.8f)
+    lineTo(12f, 4.5f)
+    moveTo(15.7f, 8.3f)
+    lineTo(17.3f, 6.7f)
+}

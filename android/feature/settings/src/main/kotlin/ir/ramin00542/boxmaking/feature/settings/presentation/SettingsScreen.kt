@@ -1,6 +1,9 @@
 package ir.ramin00542.boxmaking.feature.settings.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -21,8 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +45,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 
@@ -85,9 +97,49 @@ fun SettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            // خلاصه زنده تنظیمات مثل KPI نمونه؛ با هر تغییر همان لحظه
+            // مقدار تازه را نشان می‌دهد.
+            WorkshopCard {
+                Text(
+                    text = settings.workshopName.ifBlank { "کارگاه جعبه‌سازی" },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsStatusDot(
+                    text = when (settings.themeMode) {
+                        ThemeMode.SYSTEM -> "تم سیستم"
+                        ThemeMode.LIGHT -> "تم روشن"
+                        ThemeMode.DARK -> "تم تیره مشکی و سبز لیمویی"
+                    },
+                    color = WorkshopColors.Ok,
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                SettingsKpiPanel {
+                    SettingsKpiRow(
+                        label = "واحد پول",
+                        value = settings.currencyUnit.label,
+                    )
+                    SettingsKpiRow(
+                        label = "تیغه پیش‌فرض",
+                        value = settings.defaultBladeType?.label ?: "ثبت نشده",
+                    )
+                    SettingsKpiRow(
+                        label = "تماس روی فاکتور",
+                        value = if (settings.showWorkshopContactOnInvoice) {
+                            "نمایش داده می‌شود"
+                        } else {
+                            "نمایش داده نمی‌شود"
+                        },
+                    )
+                }
+            }
             FormSection(title = "کارگاه") {
                 WorkshopTextField(
                     label = "نام کارگاه",
@@ -153,7 +205,14 @@ fun SettingsScreen(
                         onDefaultInvoiceNotesChange(value)
                     },
                 )
-                Column {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(WorkshopColors.Surface2)
+                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -208,7 +267,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۸٫۱",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۰",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,
@@ -216,5 +275,70 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+}
+
+/** کارت داخلی گرد تنظیمات، هم‌زبان کارت‌های KPI نمونه. */
+@Composable
+private fun SettingsKpiPanel(
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(WorkshopColors.Surface2)
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
+/** ردیف شاخص/مقدار تنظیمات: برچسب کوچک و مقدار درشت روبه‌رویش. */
+@Composable
+private fun SettingsKpiRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** وضعیت جاری با نقطه و برچسب، بدون قاب چیپ. */
+@Composable
+private fun SettingsStatusDot(text: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

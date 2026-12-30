@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,15 +57,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
+import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
-import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
-import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +72,10 @@ import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
+import ir.ramin00542.boxmaking.feature.templates.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.templates.presentation.MinimalSectionLabel
+import ir.ramin00542.boxmaking.feature.templates.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
 
 /** برچسب‌های تست رابط کاربری صفحه فهرست. */
@@ -205,8 +209,9 @@ fun TemplateListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                item { MinimalSectionLabel(text = "همه قالب‌ها") }
                 items(uiState.templates, key = { it.id }) { template ->
                     TemplateCard(
                         template = template,
@@ -235,7 +240,12 @@ fun TemplateListScreen(
     }
 }
 
-/** کارت قالب شبیه برچسب روی قفسه در نسخه وب. */
+/**
+ * کارت قالب به زبان نمونه: کد و نام بزرگ، نقشه خطی سبز روی ذغالی
+ * در کارت داخلی گرد و شاخص‌های ابعاد/تیغه/مشتری/محل مثل KPI.
+ * زدن خود کارت جزئیات را باز می‌کند؛ ستاره و ویرایش و حذف
+ * کنش‌های مینیمال خطی‌اند و جدا از کارت کار می‌کنند.
+ */
 @Composable
 private fun TemplateCard(
     template: CuttingTemplate,
@@ -244,22 +254,35 @@ private fun TemplateCard(
     onDelete: () -> Unit,
     onToggleStarred: () -> Unit,
 ) {
-    // زدن خود کارت جزئیات نمایش را باز می‌کند؛ ویرایش و حذف دکمه جدا دارند.
+    val customer = template.customerLabel ?: template.customerName ?: "بدون مشتری"
     WorkshopCard(onClick = onOpen) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
-            CodePill(text = template.code)
-            Spacer(modifier = Modifier.width(10.dp))
-            TemplateStatusChip(status = template.status)
-            Spacer(modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = template.code,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = template.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TemplateStatusDot(status = template.status)
+            }
             SmallIconButton(
-                icon = if (template.isStarred) {
-                    Icons.Filled.Star
-                } else {
-                    Icons.Filled.Star
-                },
+                icon = Icons.Filled.Star,
                 description = if (template.isStarred) {
                     "برداشتن ستاره قالب"
                 } else {
@@ -272,14 +295,12 @@ private fun TemplateCard(
                 },
                 onClick = onToggleStarred,
             )
-            Spacer(modifier = Modifier.width(6.dp))
             SmallIconButton(
                 icon = Icons.Filled.Edit,
                 description = "ویرایش قالب",
-                tint = WorkshopColors.KraftDeep,
+                tint = WorkshopColors.Muted,
                 onClick = onEdit,
             )
-            Spacer(modifier = Modifier.width(6.dp))
             SmallIconButton(
                 icon = Icons.Filled.Delete,
                 description = "حذف قالب",
@@ -288,44 +309,32 @@ private fun TemplateCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(18.dp))
         DieSketch(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(96.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(WorkshopColors.Surface2),
+                .height(112.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(WorkshopColors.Surface2)
+                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp)),
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = template.name,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-        )
-        val customer = template.customerLabel ?: template.customerName ?: "بدون مشتری"
-        Text(
-            text = "$customer · ${template.boxType}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MeasurePill(
-                text = template.dimensionsText?.let { "$it میلی‌متر" }
-                    ?: "ابعاد ثبت نشده",
+        Spacer(modifier = Modifier.height(14.dp))
+        KpiPanel {
+            KpiGrid(
+                items = listOf(
+                    "ابعاد" to (
+                        template.dimensionsText?.let { "$it میلی‌متر" }
+                            ?: "ثبت نشده"
+                        ),
+                    "تیغه" to (template.bladeType?.label ?: "ثبت نشده"),
+                    "مشتری" to customer,
+                    "محل نگهداری" to (template.storageLocation ?: "ثبت نشده"),
+                    "نوع جعبه" to template.boxType,
+                    "استفاده" to "${template.usageCount.toPersianText()} بار",
+                ),
             )
-            template.bladeType?.let { blade ->
-                MeasurePill(text = "تیغه ${blade.label}")
-            }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "محل نگهداری: ${template.storageLocation ?: "ثبت نشده"}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
-        )
     }
 }
 
@@ -340,7 +349,6 @@ private fun SmallIconButton(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(WorkshopColors.Surface2)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = description
@@ -361,7 +369,7 @@ private fun SmallIconButton(
 @Composable
 private fun DieSketch(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val stroke = Stroke(width = 3.5f)
+        val stroke = Stroke(width = 4.5f)
         val dashed = Stroke(
             width = 3f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
@@ -413,15 +421,16 @@ private fun DieSketch(modifier: Modifier = Modifier) {
     }
 }
 
+/** وضعیت قالب با نقطه و برچسب، به زبان نمونه. */
 @Composable
-private fun TemplateStatusChip(status: TemplateStatus) {
-    val (container, content) = when (status) {
-        TemplateStatus.ACTIVE -> WorkshopColors.OkSoft to WorkshopColors.Ok
-        TemplateStatus.REPAIR -> WorkshopColors.WarnSoft to WorkshopColors.Warn
-        TemplateStatus.ARCHIVED -> WorkshopColors.NeutralSoft to WorkshopColors.Muted
-        TemplateStatus.LOST -> WorkshopColors.DangerSoft to WorkshopColors.Danger
+private fun TemplateStatusDot(status: TemplateStatus) {
+    val color = when (status) {
+        TemplateStatus.ACTIVE -> WorkshopColors.Ok
+        TemplateStatus.REPAIR -> WorkshopColors.Warn
+        TemplateStatus.ARCHIVED -> WorkshopColors.Muted
+        TemplateStatus.LOST -> WorkshopColors.Danger
     }
-    StatusChip(text = status.label, containerColor = container, contentColor = content)
+    StatusDotLabel(text = status.label, color = color)
 }
 
 /** چیپ «فقط ستاره‌دارها» زیر جستجو؛ روشن‌شده‌اش سبز کارگاه است. */
@@ -447,11 +456,11 @@ private fun StarredFilterChip(
                 onValueChange = onSelectedChange,
             )
             .testTag(TemplateListTestTags.STARRED_FILTER)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (selected) Icons.Filled.Star else Icons.Filled.Star,
+            imageVector = Icons.Filled.Star,
             contentDescription = null,
             tint = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Muted,
             modifier = Modifier.size(18.dp),

@@ -42,14 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.DragHandleDots
 import ir.ramin00542.boxmaking.core.designsystem.component.DragReorderColumn
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingAmountText
@@ -66,6 +67,7 @@ import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
@@ -76,6 +78,9 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.INVOICE_ITEM_UNITS
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 
 @Composable
 fun InvoiceEditRoute(
@@ -252,11 +257,78 @@ fun InvoiceEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
+            }
+            // خلاصه زنده سند مثل کارت فاکتور نمونه؛ جمع و مانده با
+            // رقم غلتان و وضعیت‌ها با نقطه و برچسب.
+            WorkshopCard {
+                Text(
+                    text = "${uiState.type.label} " +
+                        uiState.number.ifBlank { "—" }.toPersianDigits(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = uiState.customerName.ifBlank { "مشتری سند" },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    StatusDotLabel(
+                        text = uiState.statusChoice.label,
+                        color = when (uiState.statusChoice) {
+                            InvoiceStatus.CANCELLED -> WorkshopColors.Danger
+                            InvoiceStatus.DRAFT -> WorkshopColors.Muted
+                            else -> WorkshopColors.Warn
+                        },
+                    )
+                    StatusDotLabel(
+                        text = uiState.deliveryStatus.label,
+                        color = if (
+                            uiState.deliveryStatus == DeliveryStatus.SENT
+                        ) {
+                            WorkshopColors.Ok
+                        } else {
+                            WorkshopColors.Muted
+                        },
+                    )
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                KpiPanel {
+                    KpiRow(label = "جمع کل") {
+                        RollingAmountText(
+                            displayValue = uiState.total,
+                            unitLabel = uiState.currencyUnit.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    KpiRow(label = "مانده") {
+                        RollingAmountText(
+                            displayValue = uiState.remaining,
+                            unitLabel = uiState.currencyUnit.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (uiState.remaining > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
             }
             FormSection(title = "راهنمای کوتاه") {
                 Text(
@@ -318,11 +390,11 @@ fun InvoiceEditScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(WorkshopColors.Surface)
-                        .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(WorkshopColors.Surface2)
+                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
                         .clickable { showCustomerPicker = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -560,7 +632,7 @@ fun InvoiceEditScreen(
                     }
                     Spacer(modifier = Modifier.weight(1f))
                 }
-                DetailRow(label = "جمع ردیف‌ها") {
+                KpiRow(label = "جمع ردیف‌ها") {
                     RollingAmountText(
                         displayValue = uiState.subtotal,
                         unitLabel = uiState.currencyUnit.label,
@@ -568,7 +640,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (uiState.surchargeAmount > 0) DetailRow(
+                if (uiState.surchargeAmount > 0) KpiRow(
                     label = if (uiState.surchargePercentText.isBlank()) {
                         "درصد اضافه"
                     } else {
@@ -582,7 +654,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (uiState.discountAmount > 0) DetailRow(label = "تخفیف") {
+                if (uiState.discountAmount > 0) KpiRow(label = "تخفیف") {
                     RollingAmountText(
                         displayValue = uiState.discountAmount,
                         unitLabel = uiState.currencyUnit.label,
@@ -590,7 +662,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (uiState.extraFeeAmount > 0) DetailRow(
+                if (uiState.extraFeeAmount > 0) KpiRow(
                     label = uiState.extraFeeLabel.ifBlank { "هزینه اضافی" },
                 ) {
                     RollingAmountText(
@@ -600,7 +672,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (uiState.vatEnabled && uiState.vatAmount > 0) DetailRow(
+                if (uiState.vatEnabled && uiState.vatAmount > 0) KpiRow(
                     label = "مالیات بر ارزش افزوده (${uiState.vatPercentText.trim()}٪)",
                 ) {
                     RollingAmountText(
@@ -610,7 +682,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(label = "جمع کل") {
+                KpiRow(label = "جمع کل") {
                     RollingAmountText(
                         displayValue = uiState.total,
                         unitLabel = uiState.currencyUnit.label,
@@ -618,7 +690,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(label = "مانده") {
+                KpiRow(label = "مانده") {
                     RollingAmountText(
                         displayValue = uiState.remaining,
                         unitLabel = uiState.currencyUnit.label,
@@ -682,7 +754,7 @@ fun InvoiceEditScreen(
             enabled = !uiState.notFound,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
         )
     }
 }
@@ -999,7 +1071,7 @@ private fun CustomerPickerSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = "انتخاب مشتری",
@@ -1035,7 +1107,7 @@ private fun CustomerPickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(
                                 if (selected) {
                                     WorkshopColors.KraftSoft
@@ -1050,7 +1122,7 @@ private fun CustomerPickerSheet(
                                 } else {
                                     WorkshopColors.Line
                                 },
-                                RoundedCornerShape(22.dp),
+                                RoundedCornerShape(24.dp),
                             )
                             .clickable { onPickCustomer(customer) }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -1125,7 +1197,7 @@ private fun TemplateMultiPickerSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = "افزودن چند قالب",
@@ -1168,7 +1240,7 @@ private fun TemplateMultiPickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(
                                 if (picked) {
                                     WorkshopColors.KraftSoft
@@ -1183,7 +1255,7 @@ private fun TemplateMultiPickerSheet(
                                 } else {
                                     WorkshopColors.Line
                                 },
-                                RoundedCornerShape(22.dp),
+                                RoundedCornerShape(24.dp),
                             )
                             .clickable {
                                 pickedIds = if (picked) {

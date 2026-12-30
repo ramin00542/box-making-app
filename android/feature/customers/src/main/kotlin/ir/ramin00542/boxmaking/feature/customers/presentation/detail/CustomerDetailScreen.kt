@@ -3,8 +3,6 @@ package ir.ramin00542.boxmaking.feature.customers.presentation.detail
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,31 +29,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
-import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
-import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
-import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
-import ir.ramin00542.boxmaking.core.designsystem.component.SummaryMoneyChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
+import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
+import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
 
 @Composable
@@ -82,7 +78,6 @@ fun CustomerDetailRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CustomerDetailScreen(
     uiState: CustomerDetailUiState,
@@ -122,73 +117,102 @@ fun CustomerDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SummaryMoneyChip(
-                    label = "مانده حساب",
-                    amountToman = uiState.invoices.totalRemaining,
-                    unit = LocalCurrencyUnit.current,
-                    emphasized = true,
-                )
-                SummaryChip(
-                    text = "${uiState.templates.size.toPersianText()} قالب · " +
-                        "${uiState.invoices.invoices.size.toPersianText()} سند",
-                )
-            }
-
-            FormSection(title = "مشخصات مشتری") {
+            // کارت قهرمان مشتری: نام بزرگ، وضعیت مانده نقطه‌ای و
+            // شاخص‌های حساب مثل KPI نمونه با رقم غلتان.
+            WorkshopCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CustomerAvatar(name = customer.name)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = customer.displayName,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = WorkshopColors.Ink,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = "ثبت ${formatPersianDate(customer.createdAt)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = WorkshopColors.Muted,
+                        Spacer(modifier = Modifier.height(6.dp))
+                        StatusDotLabel(
+                            text = if (uiState.invoices.totalRemaining > 0) {
+                                "مانده دارد"
+                            } else {
+                                "بدون مانده"
+                            },
+                            color = if (uiState.invoices.totalRemaining > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
                         )
                     }
                 }
-                DetailRow(
-                    label = "موبایل",
-                    value = customer.mobile?.toPersianDigits() ?: "ثبت نشده",
-                )
-                DetailRow(
-                    label = "تلفن ثابت",
-                    value = customer.phone?.toPersianDigits() ?: "ثبت نشده",
-                )
-                DetailRow(label = "نشانی", value = customer.address ?: "ثبت نشده")
-                if (!customer.notes.isNullOrBlank()) {
-                    DetailRow(label = "توضیحات", value = customer.notes)
+                Spacer(modifier = Modifier.height(18.dp))
+                KpiPanel {
+                    KpiRow(label = "مانده حساب") {
+                        RollingMoneyText(
+                            amountToman = uiState.invoices.totalRemaining,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (uiState.invoices.totalRemaining > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    KpiRow(
+                        label = "قالب‌ها",
+                        value = "${uiState.templates.size.toPersianText()} قالب",
+                    )
+                    KpiRow(
+                        label = "سندها",
+                        value = "${uiState.invoices.invoices.size.toPersianText()} سند",
+                    )
+                    KpiRow(
+                        label = "ثبت در برنامه",
+                        value = formatPersianDate(customer.createdAt),
+                    )
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FormSection(title = "مشخصات مشتری") {
+                KpiRow(
+                    label = "موبایل",
+                    value = customer.mobile?.toPersianDigits() ?: "ثبت نشده",
+                )
+                KpiRow(
+                    label = "تلفن ثابت",
+                    value = customer.phone?.toPersianDigits() ?: "ثبت نشده",
+                )
+                KpiRow(label = "نشانی", value = customer.address ?: "ثبت نشده")
+                if (!customer.notes.isNullOrBlank()) {
+                    KpiRow(label = "توضیحات", value = customer.notes)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryPillButton(
                     text = "ویرایش مشتری",
                     onClick = onEdit,
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Edit,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 DangerPillButton(
                     text = "حذف",
                     onClick = { showDeleteConfirm = true },
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Delete,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            SectionTitle(text = "قالب‌های این مشتری")
+            MinimalSectionLabel(text = "قالب‌های این مشتری")
             if (uiState.templates.isEmpty()) {
                 Text(
                     text = "هنوز قالبی به این مشتری وصل نشده است.",
@@ -208,7 +232,7 @@ fun CustomerDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SectionTitle(text = "فاکتورهای این مشتری", modifier = Modifier.weight(1f))
+                MinimalSectionLabel(text = "فاکتورهای این مشتری", modifier = Modifier.weight(1f))
                 GhostPillButton(
                     text = "فاکتور تازه",
                     onClick = onNewInvoice,
@@ -254,33 +278,44 @@ private fun CustomerTemplateCard(
     onClick: () -> Unit,
 ) {
     WorkshopCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CodePill(text = template.code)
-            Spacer(modifier = Modifier.width(10.dp))
-            val (label, container, content) = when (template.statusValue) {
-                "repair" -> Triple("در تعمیر", WorkshopColors.WarnSoft, WorkshopColors.Warn)
-                "archived" -> Triple("بایگانی", WorkshopColors.NeutralSoft, WorkshopColors.Muted)
-                "lost" -> Triple("گم‌شده", WorkshopColors.DangerSoft, WorkshopColors.Danger)
-                else -> Triple("فعال", WorkshopColors.OkSoft, WorkshopColors.Ok)
-            }
-            StatusChip(text = label, containerColor = container, contentColor = content)
-        }
-        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = template.code,
+            style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.KraftDeep,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = template.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
+            color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            text = "${template.boxType} · محل نگهداری: " +
-                (template.storageLocation ?: "ثبت نشده"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        MeasurePill(
-            text = template.dimensionsText?.let { "$it میلی‌متر" } ?: "ابعاد ثبت نشده",
-        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val (label, color) = when (template.statusValue) {
+            "repair" -> "در تعمیر" to WorkshopColors.Warn
+            "archived" -> "بایگانی" to WorkshopColors.Muted
+            "lost" -> "گم‌شده" to WorkshopColors.Danger
+            else -> "فعال" to WorkshopColors.Ok
+        }
+        StatusDotLabel(text = label, color = color)
+        Spacer(modifier = Modifier.height(14.dp))
+        KpiPanel {
+            KpiRow(
+                label = "ابعاد",
+                value = template.dimensionsText?.let { "$it میلی‌متر" }
+                    ?: "ثبت نشده",
+            )
+            KpiRow(label = "نوع جعبه", value = template.boxType)
+            KpiRow(
+                label = "محل نگهداری",
+                value = template.storageLocation ?: "ثبت نشده",
+            )
+        }
     }
 }
 
@@ -290,64 +325,66 @@ private fun CustomerInvoiceCard(
     onClick: () -> Unit,
 ) {
     WorkshopCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CodePill(text = invoice.number.toPersianDigits())
-            Spacer(modifier = Modifier.width(10.dp))
-            val (label, container, content) = when (invoice.statusValue) {
-                "issued" -> Triple("صادرشده", WorkshopColors.WarnSoft, WorkshopColors.Warn)
-                "partial" -> Triple("مانده دارد", WorkshopColors.WarnSoft, WorkshopColors.Warn)
-                "paid" -> Triple("پرداخت‌شده", WorkshopColors.OkSoft, WorkshopColors.Ok)
-                "cancelled" -> Triple("لغوشده", WorkshopColors.DangerSoft, WorkshopColors.Danger)
-                else -> Triple("پیش‌نویس", WorkshopColors.NeutralSoft, WorkshopColors.Muted)
-            }
-            StatusChip(text = label, containerColor = container, contentColor = content)
-        }
-        Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = (if (invoice.typeValue == "proforma") "پیش‌فاکتور" else "فاکتور") +
-                " · ${formatPersianDate(invoice.issuedAt)} · " +
-                "${invoice.itemCount.toPersianText()} ردیف",
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
+            text = (if (invoice.typeValue == "proforma") {
+                "پیش‌فاکتور"
+            } else {
+                "فاکتور"
+            }) + " ${invoice.number.toPersianDigits()}",
+            style = MaterialTheme.typography.titleLarge,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "جمع کل ", fontWeight = FontWeight.Bold)
+        val (label, color) = when (invoice.statusValue) {
+            "issued" -> "صادرشده" to WorkshopColors.Warn
+            "partial" -> "مانده دارد" to WorkshopColors.Warn
+            "paid" -> "پرداخت‌شده" to WorkshopColors.Ok
+            "cancelled" -> "لغوشده" to WorkshopColors.Danger
+            else -> "پیش‌نویس" to WorkshopColors.Muted
+        }
+        StatusDotLabel(text = label, color = color)
+        Spacer(modifier = Modifier.height(14.dp))
+        KpiPanel {
+            KpiRow(
+                label = "تاریخ صدور",
+                value = formatPersianDate(invoice.issuedAt),
+            )
+            KpiRow(
+                label = "ردیف‌ها",
+                value = "${invoice.itemCount.toPersianText()} ردیف",
+            )
+            KpiRow(label = "جمع کل") {
                 RollingMoneyText(
                     amountToman = invoice.total,
                     unit = LocalCurrencyUnit.current,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
-            if (invoice.remaining > 0 &&
-                invoice.statusValue != "cancelled" &&
-                invoice.statusValue != "draft"
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            KpiRow(label = "مانده") {
+                if (invoice.statusValue == "paid") {
                     Text(
-                        text = "مانده ",
-                        color = WorkshopColors.Warn,
+                        text = "تسویه‌شده",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = WorkshopColors.Ok,
                         fontWeight = FontWeight.ExtraBold,
                     )
+                } else {
                     RollingMoneyText(
                         amountToman = invoice.remaining,
                         unit = LocalCurrencyUnit.current,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = WorkshopColors.Warn,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (invoice.remaining > 0) {
+                            WorkshopColors.Warn
+                        } else {
+                            WorkshopColors.Ok
+                        },
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
-            } else if (invoice.statusValue == "paid") {
-                Text(
-                    text = "تسویه‌شده",
-                    color = WorkshopColors.Ok,
-                    fontWeight = FontWeight.ExtraBold,
-                )
             }
         }
     }

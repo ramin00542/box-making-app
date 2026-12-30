@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
@@ -44,6 +45,7 @@ class CustomerListScreenTest {
                                     mobile = "09123456789",
                                 ),
                                 templateCount = 3,
+                                openRemaining = 6_000_000,
                             ),
                         ),
                     ),
@@ -56,6 +58,11 @@ class CustomerListScreenTest {
         }
         composeRule.onNodeWithText("مشتری‌ها").assertIsDisplayed()
         composeRule.onNodeWithText("فروشگاه نمونه").assertIsDisplayed()
+        // کارت تازه: شاخص‌های برند/موبایل/قالب‌ها/مانده و وضعیت نقطه‌ای.
+        composeRule.onNodeWithText("برند نمونه").assertIsDisplayed()
+        composeRule.onNodeWithText("۳ قالب برش").assertIsDisplayed()
+        composeRule.onNodeWithText("مانده حساب").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("مانده دارد").assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)

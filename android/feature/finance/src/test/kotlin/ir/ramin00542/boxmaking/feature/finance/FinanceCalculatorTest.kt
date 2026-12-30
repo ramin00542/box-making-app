@@ -12,6 +12,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoiceItem
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -503,5 +504,199 @@ class FinanceCalculatorTest {
             linked.linkLabel,
         )
         assertNull(expense().linkLabel)
+    }
+
+    @Test
+    fun changePercent_growthDeclineAndFlat() {
+        assertEquals(50.0, FinanceCalculator.changePercent(150, 100)!!, 0.001)
+        assertEquals(-50.0, FinanceCalculator.changePercent(50, 100)!!, 0.001)
+        assertEquals(0.0, FinanceCalculator.changePercent(100, 100)!!, 0.001)
+        assertEquals(-100.0, FinanceCalculator.changePercent(0, 100)!!, 0.001)
+    }
+
+    @Test
+    fun changePercent_zeroBaseIsNullUnlessBothZero() {
+        // مبنای صفر درصد ندارد (خط تیره)؛ هر دو صفر صفر درصد است.
+        assertNull(FinanceCalculator.changePercent(100, 0))
+        assertNull(FinanceCalculator.changePercent(-100, 0))
+        assertEquals(0.0, FinanceCalculator.changePercent(0, 0)!!, 0.001)
+    }
+
+    @Test
+    fun changePercent_negativeBaseKeepsDirection() {
+        // از زیان به سود رشد است و زیان بیشتر افت.
+        assertEquals(150.0, FinanceCalculator.changePercent(50, -100)!!, 0.001)
+        assertEquals(50.0, FinanceCalculator.changePercent(-50, -100)!!, 0.001)
+        assertEquals(-100.0, FinanceCalculator.changePercent(-200, -100)!!, 0.001)
+        assertEquals(100.0, FinanceCalculator.changePercent(0, -100)!!, 0.001)
+    }
+
+    @Test
+    fun changePercent_overflowExtremesStayFiniteAndSigned() {
+        val up = FinanceCalculator.changePercent(Long.MAX_VALUE, -1)!!
+        assertTrue(up > 0.0 && up.isFinite())
+        val down = FinanceCalculator.changePercent(Long.MIN_VALUE, 1)!!
+        assertTrue(down < 0.0 && down.isFinite())
+        // مبنای Long.MIN_VALUE قدر مطلقش سرریز نمی‌کند.
+        val fromMin = FinanceCalculator.changePercent(0, Long.MIN_VALUE)!!
+        assertEquals(100.0, fromMin, 0.001)
+    }
+
+    @Test
+    fun previousRange_sameLengthImmediatelyBefore() {
+        val range = FinancePeriodRange(
+            label = "بازه دلخواه",
+            startMillis = jalali(1405, 10, 10),
+            endMillis = jalali(1405, 10, 20),
+        )
+        val previous = FinanceCalculator.previousRange(range)
+        assertEquals(range.startMillis, previous.endMillis)
+        assertEquals(
+            range.endMillis - range.startMillis,
+            previous.endMillis - previous.startMillis,
+        )
+        assertEquals(jalali(1405, 9, 30), previous.startMillis)
+        // بازه خالی دوره قبل خالی می‌دهد، نه وارونه.
+        val empty = FinanceCalculator.previousRange(
+            FinancePeriodRange("خالی", 1_000L, 1_000L),
+        )
+        assertEquals(1_000L, empty.startMillis)
+        assertEquals(1_000L, empty.endMillis)
+    }
+
+    @Test
+    fun periodComparison_usesPreviousEqualLengthPeriod() {
+        // دوره انتخابی دی ۱۴۰۵ و دوره قبل هم‌طول بلافاصله قبل از آن؛
+        // فاکتور و خرج آذر در دوره قبل می‌افتند.
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1, total = 1_000_000, issuedAt = jalali(1405, 10, 5)),
+                invoice(id = 2, total = 500_000, issuedAt = jalali(1405, 9, 5)),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, at = jalali(1405, 10, 6)),
+                expense(id = 2, amount = 100_000, at = jalali(1405, 9, 6)),
+            ),
+            payments = listOf(
+                FinancePayment(
+                    invoiceId = 1,
+                    amount = 400_000,
+                    type = "cash",
+                    checkNumber = null,
+                    checkDueAt = null,
+                    paidAt = jalali(1405, 10, 7),
+                ),
+                FinancePayment(
+                    invoiceId = 2,
+                    amount = 200_000,
+                    type = "cash",
+                    checkNumber = null,
+                    checkDueAt = null,
+                    paidAt = jalali(1405, 9, 7),
+                ),
+            ),
+        )
+        val comparison = FinanceCalculator.periodComparison(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+        )
+        // فروش ۵۰۰ هزار به ۱ میلیون: ۱۰۰٪ رشد؛ خرج ۱۰۰ به ۳۰۰: ۲۰۰٪.
+        assertEquals(100.0, comparison.salesChangePercent!!, 0.001)
+        assertEquals(200.0, comparison.expensesChangePercent!!, 0.001)
+        // دریافتی ۲۰۰ به ۴۰۰: ۱۰۰٪؛ سود خالص ۴۰۰ به ۷۰۰: ۷۵٪.
+        assertEquals(100.0, comparison.receivedChangePercent!!, 0.001)
+        assertEquals(75.0, comparison.netProfitChangePercent!!, 0.001)
+        assertEquals(500_000L, comparison.previousSummary.sales)
+    }
+
+    @Test
+    fun periodComparison_zeroPreviousIsNullAndBothZeroIsZero() {
+        val data = FinanceData(
+            invoices = listOf(invoice(total = 1_000_000)),
+            expenses = listOf(expense(amount = 300_000)),
+        )
+        val comparison = FinanceCalculator.periodComparison(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+        )
+        assertNull(comparison.salesChangePercent)
+        assertNull(comparison.expensesChangePercent)
+        assertNull(comparison.netProfitChangePercent)
+        // دریافتی هر دو دوره صفر است: صفر درصد، نه خط تیره.
+        assertEquals(0.0, comparison.receivedChangePercent!!, 0.001)
+    }
+
+    @Test
+    fun goalProgress_unsetGoalHasNoPercentOrRemaining() {
+        val progress = FinanceCalculator.goalProgress(0L, 700_000L)
+        assertFalse(progress.isSet)
+        assertFalse(progress.isReached)
+        assertEquals(0f, progress.fraction, 0.001f)
+        assertEquals(0.0, progress.percent, 0.001)
+        assertEquals(0L, progress.remainingToman)
+        // هدف منفی هم تنظیم‌نشده حساب می‌شود، نه تقسیم بر منفی.
+        assertFalse(FinanceCalculator.goalProgress(-5L, 10L).isSet)
+    }
+
+    @Test
+    fun goalProgress_halfReachedExceededAndLoss() {
+        val half = FinanceCalculator.goalProgress(1_000_000L, 500_000L)
+        assertTrue(half.isSet)
+        assertFalse(half.isReached)
+        assertEquals(0.5f, half.fraction, 0.001f)
+        assertEquals(50.0, half.percent, 0.001)
+        assertEquals(500_000L, half.remainingToman)
+
+        val reached = FinanceCalculator.goalProgress(1_000_000L, 1_000_000L)
+        assertTrue(reached.isReached)
+        assertEquals(1f, reached.fraction, 0.001f)
+        assertEquals(0L, reached.remainingToman)
+
+        // بیشتر از هدف: درصد واقعی بالای ۱۰۰ می‌ماند ولی نوار پر است
+        // و مانده منفی نمی‌شود.
+        val exceeded = FinanceCalculator.goalProgress(1_000_000L, 1_500_000L)
+        assertTrue(exceeded.isReached)
+        assertEquals(150.0, exceeded.percent, 0.001)
+        assertEquals(1f, exceeded.fraction, 0.001f)
+        assertEquals(0L, exceeded.remainingToman)
+
+        // زیان ماه: درصد منفی، نوار خالی و مانده بیشتر از خود هدف.
+        val loss = FinanceCalculator.goalProgress(1_000_000L, -200_000L)
+        assertFalse(loss.isReached)
+        assertEquals(-20.0, loss.percent, 0.001)
+        assertEquals(0f, loss.fraction, 0.001f)
+        assertEquals(1_200_000L, loss.remainingToman)
+    }
+
+    @Test
+    fun monthlyGoalProgress_basisIsCurrentJalaliMonthNetProfit() {
+        val now = jalali(1405, 10, 15)
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1, total = 1_000_000, issuedAt = jalali(1405, 10, 5)),
+                // فاکتور ماه قبل در مبنای هدف این ماه نمی‌آید.
+                invoice(id = 2, total = 9_000_000, issuedAt = jalali(1405, 9, 5)),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, at = jalali(1405, 10, 6)),
+            ),
+        )
+        val progress = FinanceCalculator.monthlyGoalProgress(
+            data = data,
+            goalToman = 1_000_000L,
+            now = now,
+            zone = zone,
+        )
+        assertEquals(700_000L, progress.currentMonthNetProfitToman)
+        assertEquals(70.0, progress.percent, 0.001)
+        assertEquals(300_000L, progress.remainingToman)
+    }
+
+    @Test
+    fun formatGoalPercent_persianOneDecimal() {
+        assertEquals("۷۰٫۰٪", FinanceCalculator.formatGoalPercent(70.0))
+        assertEquals("-۲۰٫۰٪", FinanceCalculator.formatGoalPercent(-20.0))
+        assertEquals("۰٫۰٪", FinanceCalculator.formatGoalPercent(-0.01))
+        assertEquals("—", FinanceCalculator.formatGoalPercent(Double.NaN))
     }
 }

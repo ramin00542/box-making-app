@@ -393,7 +393,11 @@ fun WorkshopPhotoField(
                     .height(220.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(WorkshopColors.Surface2)
-                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                    .border(
+                        1.dp,
+                        WorkshopColors.Line.copy(alpha = 0.4f),
+                        RoundedCornerShape(24.dp),
+                    )
                     .semantics {
                         role = Role.Button
                         contentDescription = "$label؛ برای بزرگ‌دیدن بزن"
@@ -413,7 +417,11 @@ fun WorkshopPhotoField(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
                     .background(WorkshopColors.Surface2)
-                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                    .border(
+                        1.dp,
+                        WorkshopColors.Line.copy(alpha = 0.4f),
+                        RoundedCornerShape(24.dp),
+                    )
                     .padding(horizontal = 16.dp, vertical = 18.dp),
             ) {
                 Text(

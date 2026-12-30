@@ -57,6 +57,11 @@ data class AppSettings(
     val workshopAddress: String = "",
     /** نمایش تلفن و نشانی کارگاه در پیش‌نمایش و چاپ فاکتور. */
     val showWorkshopContactOnInvoice: Boolean = true,
+    /**
+     * هدف سود خالص ماه جاری شمسی، به تومان صحیح ذخیره می‌شود و نمایشش
+     * با واحد جاری است. صفر یعنی هدف تنظیم نشده است.
+     */
+    val monthlyGoalToman: Long = 0,
 )
 
 /**

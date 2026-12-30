@@ -80,14 +80,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -155,9 +153,11 @@ fun WorkshopBackground(
 }
 
 /**
- * سربرگ فشرده و بدون کادر هر صفحه؛ کادر بزرگ گرادیانی قبلی حذف شد تا
- * بخش اصلی صفحه بزرگ‌تر شود و هر چهار تب و فرم و جزئیات یکدست باشند.
- * عنوان و زیرعنوان روی پس‌زمینه صفحه می‌نشینند و اقدام اختیاری کنارشان است.
+ * سربرگ مینیمال نمونه مرجع: عنوان کوچک وسط صفحه، زیرعنوان کم‌رنگ
+ * کوچک زیر آن و اقدام‌ها به صورت آیکون خطی در دایره ذغالی دو طرف.
+ * بدون کادر و بدون عنوان درشت؛ در فهرست‌ها دایره جستجو جای اقدام
+ * سمت چپ می‌نشیند و با بازشدن، عنوان با همان انیمیشن قبلی از پشت
+ * کادر مات جستجو خارج می‌شود.
  */
 @Composable
 fun CurvedHeader(
@@ -167,60 +167,80 @@ fun CurvedHeader(
     onBack: (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.HeaderHeight)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(WorkshopSizes.HeaderHeight),
     ) {
-        if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(WorkshopColors.Surface.copy(alpha = 0.88f))
-                    .border(1.dp, WorkshopColors.Line, CircleShape)
-                    .semantics { role = Role.Button }
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "برگرد",
-                    tint = WorkshopColors.Ink,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                // جای آیکون‌های دو طرف خالی می‌ماند تا عنوان دقیقاً
+                // وسط بماند و زیر دکمه برگشت یا اقدام نرود.
+                .padding(horizontal = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 21.sp,
-                    lineHeight = 25.sp,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 21.sp,
                 ),
                 color = WorkshopColors.Ink,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                     ),
                     color = WorkshopColors.Muted,
-                    maxLines = 1,
+                    // زیرعنوان بلند تا دو خط می‌آید و در ارتفاع ثابت
+                    // سربرگ جا می‌شود؛ بریده و ناقص دیده نمی‌شود.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .semantics { role = Role.Button }
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center,
+            ) {
+                // دایره ذغالی کوچک‌تر از هدف لمسی ۴۸ است؛ آیکون خطی
+                // مینیمال نمونه بدون حاشیه پررنگ.
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(WorkshopColors.Surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "برگرد",
+                        tint = WorkshopColors.Ink,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+        }
         if (action != null) {
-            Spacer(modifier = Modifier.width(10.dp))
-            action()
+            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                action()
+            }
         }
     }
 }
@@ -253,7 +273,11 @@ private fun Modifier.pressClickable(
         )
 }
 
-/** دکمه قرصی اصلی سبز؛ روی سربرگ تیره نسخه لیمویی روشن آن می‌آید. */
+/**
+ * دکمه بزرگ سبز نمونه مرجع؛ ارتفاع بیشتر و تمام‌عرض‌پذیر است تا در
+ * پایین فرم و کارت مثل نمونه یک دکمه اصلی پهن باشد. روی سربرگ تیره
+ * نسخه لیمویی روشن آن می‌آید.
+ */
 @Composable
 fun PrimaryPillButton(
     text: String,
@@ -277,13 +301,13 @@ fun PrimaryPillButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .height(WorkshopSizes.HeaderActionHeight)
+            .height(WorkshopSizes.PrimaryButtonHeight)
             .clip(RoundedCornerShape(50))
             .background(brush)
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +332,10 @@ fun PrimaryPillButton(
     }
 }
 
-/** دکمه قرصی فرعی با حاشیه خنثی. */
+/**
+ * دکمه قرصی فرعی ذغالی؛ همان فیلتر کشویی کوچک نمونه است: تخت، بدون
+ * حاشیه پررنگ، آیکون خطی کوچک و متن جمع‌وجور.
+ */
 @Composable
 fun GhostPillButton(
     text: String,
@@ -322,7 +349,7 @@ fun GhostPillButton(
             .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.Surface)
-            .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
+            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.45f), RoundedCornerShape(50))
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
@@ -334,9 +361,10 @@ fun GhostPillButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = WorkshopColors.KraftDeep,
+                    tint = WorkshopColors.Muted,
+                    modifier = Modifier.size(18.dp),
                 )
-                Spacer(modifier = Modifier.width(7.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = text,
@@ -350,7 +378,11 @@ fun GhostPillButton(
     }
 }
 
-/** دکمه قرصی خطر قرمز تخت. */
+/**
+ * دکمه خطر تخت ذغالی با متن و آیکون قرمز معنایی؛ نمونه مرجع دکمه
+ * قرمز پررنگ ندارد و هم‌ارتفاع دکمه اصلی است تا در ردیف اقدام‌ها
+ * کنار آن ناهم‌اندازه نشود.
+ */
 @Composable
 fun DangerPillButton(
     text: String,
@@ -361,24 +393,34 @@ fun DangerPillButton(
 ) {
     Box(
         modifier = modifier
-            .height(WorkshopSizes.HeaderActionHeight)
+            .height(WorkshopSizes.PrimaryButtonHeight)
             .clip(RoundedCornerShape(50))
-            .background(WorkshopColors.DangerGradient)
+            .background(WorkshopColors.Surface)
+            .border(
+                1.dp,
+                WorkshopColors.Danger.copy(alpha = 0.35f),
+                RoundedCornerShape(50),
+            )
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(imageVector = icon, contentDescription = null, tint = Color.White)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = WorkshopColors.Danger,
+                    modifier = Modifier.size(19.dp),
+                )
                 Spacer(modifier = Modifier.width(7.dp))
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
+                color = WorkshopColors.Danger,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -388,7 +430,9 @@ fun DangerPillButton(
 }
 
 /**
- * کارت منحنی سایه‌دار با خط برش خط‌چین بالا؛ شبیه برچسب روی قفسه در نسخه وب.
+ * کارت تخت ذغالی نمونه مرجع: شعاع بزرگ، بدون سایه و بدون خط تزئینی،
+ * فقط جدایی ملایم از مشکی خالص پس‌زمینه. پدینگ داخلی سخاوتمند است
+ * تا محتوا مثل نمونه از لبه کارت فاصله داشته باشد.
  */
 @Composable
 fun WorkshopCard(
@@ -399,9 +443,13 @@ fun WorkshopCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(WorkshopColors.CardGradient)
-            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
+            .background(WorkshopColors.Surface)
+            .border(
+                1.dp,
+                WorkshopColors.Line.copy(alpha = 0.35f),
+                RoundedCornerShape(WorkshopSizes.CardRadius),
+            )
             .then(
                 if (onClick != null) {
                     Modifier.semantics { role = Role.Button }.pressClickable { onClick() }
@@ -410,24 +458,8 @@ fun WorkshopCard(
                 },
             ),
     ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .padding(horizontal = 22.dp),
-        ) {
-            drawLine(
-                color = WorkshopColors.Kraft.copy(alpha = 0.5f),
-                start = Offset(0f, 3.dp.toPx()),
-                end = Offset(size.width, 3.dp.toPx()),
-                strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(
-                    floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
-                ),
-            )
-        }
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(WorkshopSizes.CardPadding),
             content = content,
         )
     }
@@ -447,17 +479,22 @@ fun PillSearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.SearchHeight)
-            .clip(RoundedCornerShape(24.dp))
-            .background(WorkshopColors.Surface.copy(alpha = 0.88f))
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
-            .padding(horizontal = 14.dp)
+            .clip(RoundedCornerShape(50))
+            .background(WorkshopColors.Surface)
+            .border(
+                1.dp,
+                WorkshopColors.Line.copy(alpha = 0.4f),
+                RoundedCornerShape(50),
+            )
+            .padding(horizontal = 16.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Filled.Search,
             contentDescription = null,
-            tint = WorkshopColors.KraftDeep,
+            tint = WorkshopColors.Muted,
+            modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.width(10.dp))
         Box(
@@ -505,20 +542,19 @@ fun PillSearchField(
     }
 }
 
-/** کد تیره قرصی روی کارت، مثل کد قالب و شماره فاکتور در نسخه وب. */
+/** کد قرصی کوچک روی کارت ذغالی؛ سبز لیمویی روی سطح دوم، بدون حاشیه. */
 @Composable
 fun CodePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF0A0A0A))
-            .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.55f), RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .background(WorkshopColors.Surface2)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFC8F542),
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.KraftDeep,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -526,7 +562,7 @@ fun CodePill(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** چیپ وضعیت با نقطه رنگی، مثل نشان وضعیت نسخه وب. */
+/** چیپ وضعیت کوچک با نقطه رنگی؛ وضعیت فقط به رنگ وابسته نیست و برچسب دارد. */
 @Composable
 fun StatusChip(
     text: String,
@@ -538,16 +574,16 @@ fun StatusChip(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(containerColor)
-            .padding(horizontal = 13.dp, vertical = 5.dp),
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(contentColor),
         )
-        Spacer(modifier = Modifier.width(7.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
@@ -559,51 +595,46 @@ fun StatusChip(
     }
 }
 
-/** برچسب اندازه‌گیری خط‌چین ابعاد و شمارها روی کارت. */
+/** برچسب اندازه‌گیری کوچک روی سطح دوم کارت، بدون حاشیه خط‌چین. */
 @Composable
 fun MeasurePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(WorkshopColors.KraftSoft)
-            .border(
-                1.5.dp,
-                WorkshopColors.Kraft.copy(alpha = 0.55f),
-                RoundedCornerShape(50),
-            )
-            .padding(horizontal = 15.dp, vertical = 5.dp),
+            .background(WorkshopColors.Surface2)
+            .padding(horizontal = 13.dp, vertical = 5.dp),
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.KraftDeep,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** آواتار مشتری با حرف اول نام روی سبز لیمویی. */
+/** آواتار دایره‌ای مشتری با حرف اول نام روی سبز لیمویی. */
 @Composable
 fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(58.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .size(54.dp)
+            .clip(CircleShape)
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name.trim().firstOrNull()?.toString() ?: "؟",
-            fontSize = 24.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
             color = WorkshopColors.HeaderButtonText,
         )
     }
 }
 
-/** حالت خالی با حاشیه خط‌چین سبز. */
+/** حالت خالی تخت ذغالی خیلی گرد، مثل کارت‌های نمونه و بدون تزئین. */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -618,23 +649,31 @@ fun EmptyState(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = WorkshopSizes.EmptyStateHeight)
-            .clip(RoundedCornerShape(32.dp))
-            .background(WorkshopColors.CardGradient)
+            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
+            .background(WorkshopColors.Surface)
             .border(
-                2.dp,
-                WorkshopColors.Kraft.copy(alpha = 0.45f),
-                RoundedCornerShape(32.dp),
+                1.dp,
+                WorkshopColors.Line.copy(alpha = 0.35f),
+                RoundedCornerShape(WorkshopSizes.CardRadius),
             )
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = WorkshopColors.Kraft,
-            )
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(WorkshopColors.Surface2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = WorkshopColors.KraftDeep,
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = title,
@@ -665,7 +704,11 @@ fun EmptyState(
     }
 }
 
-/** بخش فرم با عنوان قرصی گرادیانی، مثل fieldset و legend نسخه وب. */
+/**
+ * بخش فرم به زبان نمونه: کارت تخت ذغالی خیلی گرد و عنوان کوچک با
+ * نقطه سبز کنارش، به جای قرص گرادیانی قبلی. فرم‌ها و دیالوگ‌ها از
+ * همین مؤلفه‌ها یکدست می‌شوند.
+ */
 @Composable
 fun FormSection(
     title: String,
@@ -675,25 +718,33 @@ fun FormSection(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
             .background(WorkshopColors.Surface)
-            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.85f), RoundedCornerShape(28.dp)),
+            .border(
+                1.dp,
+                WorkshopColors.Line.copy(alpha = 0.35f),
+                RoundedCornerShape(WorkshopSizes.CardRadius),
+            ),
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(WorkshopColors.KraftGradient)
-                    .padding(horizontal = 16.dp, vertical = 5.dp),
-            ) {
+        Column(modifier = Modifier.padding(WorkshopSizes.CardPadding)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(WorkshopColors.Kraft),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
-                    color = WorkshopColors.OnKraft,
+                    color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = content,
@@ -724,11 +775,12 @@ fun WorkshopTextField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.Ink,
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
         )
         OutlinedTextField(
             value = value,
@@ -768,12 +820,14 @@ fun WorkshopTextField(
             ),
             singleLine = singleLine,
             minLines = minLines,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = WorkshopColors.Surface,
-                unfocusedContainerColor = WorkshopColors.Surface,
-                errorContainerColor = WorkshopColors.Surface,
-                disabledContainerColor = WorkshopColors.Surface2,
+                // فیلد نمونه روی کارت ذغالی یک پله روشن‌تر است و حاشیه
+                // پررنگ ندارد؛ فوکوس با خط سبز مشخص می‌شود.
+                focusedContainerColor = WorkshopColors.Surface2,
+                unfocusedContainerColor = WorkshopColors.Surface2,
+                errorContainerColor = WorkshopColors.Surface2,
+                disabledContainerColor = WorkshopColors.Surface,
                 focusedTextColor = WorkshopColors.Ink,
                 unfocusedTextColor = WorkshopColors.Ink,
                 errorTextColor = WorkshopColors.Ink,
@@ -781,7 +835,7 @@ fun WorkshopTextField(
                 cursorColor = WorkshopColors.KraftDeep,
                 errorCursorColor = WorkshopColors.Danger,
                 focusedBorderColor = WorkshopColors.Kraft,
-                unfocusedBorderColor = WorkshopColors.Line,
+                unfocusedBorderColor = Color.Transparent,
                 errorBorderColor = WorkshopColors.Danger,
                 disabledBorderColor = WorkshopColors.Line,
             ),
@@ -857,7 +911,7 @@ fun WorkshopDropdown(
         targetValue = when {
             error != null -> WorkshopColors.Danger
             sheetOpen -> WorkshopColors.Kraft
-            else -> WorkshopColors.Line
+            else -> Color.Transparent
         },
         animationSpec = WorkshopMotion.sectionSpec(),
         label = "dropdownBorder",
@@ -865,19 +919,20 @@ fun WorkshopDropdown(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.Ink,
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(WorkshopSizes.FieldHeight)
                 .clip(RoundedCornerShape(20.dp))
-                .background(WorkshopColors.Surface)
-                .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
+                .background(WorkshopColors.Surface2)
+                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
                 .semantics {
                     role = Role.Button
                     contentDescription = "$label: $selectedText"
@@ -900,8 +955,10 @@ fun WorkshopDropdown(
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = "انتخاب $label",
-                tint = WorkshopColors.KraftDeep,
-                modifier = Modifier.rotate(chevronRotation),
+                tint = WorkshopColors.Muted,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(chevronRotation),
             )
         }
         Box(
@@ -933,7 +990,7 @@ fun WorkshopDropdown(
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = WorkshopColors.Surface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
             dragHandle = {
@@ -954,7 +1011,7 @@ fun WorkshopDropdown(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -973,22 +1030,13 @@ fun WorkshopDropdown(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(60.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(
                                     if (selected) {
                                         WorkshopColors.KraftSoft
                                     } else {
                                         WorkshopColors.Surface2
                                     },
-                                )
-                                .border(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) {
-                                        WorkshopColors.Kraft
-                                    } else {
-                                        WorkshopColors.Line
-                                    },
-                                    shape = RoundedCornerShape(22.dp),
                                 )
                                 .semantics {
                                     role = Role.Button
@@ -1038,14 +1086,14 @@ fun WorkshopDropdown(
     }
 }
 
-/** ردیف جزئیات با خط جداکننده خط‌چین، مثل پنل جزئیات نسخه وب. */
+/** ردیف جزئیات جدولی نمونه؛ برچسب کم‌رنگ و مقدار پررنگ با خط مویی. */
 @Composable
 fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 9.dp),
+                .padding(vertical = 11.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -1078,7 +1126,7 @@ fun DetailRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 9.dp),
+                .padding(vertical = 11.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1094,27 +1142,24 @@ fun DetailRow(
     }
 }
 
-/** خط جداکننده خط‌چین. */
+/**
+ * خط جداکننده مویی و ساده جدول‌های نمونه. نام تاریخی آن مانده تا
+ * فراخوانی‌های موجود نشکنند، ولی دیگر خط‌چین نیست.
+ */
 @Composable
 fun DashedDivider(modifier: Modifier = Modifier) {
-    Canvas(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(2.dp),
-    ) {
-        drawLine(
-            color = WorkshopColors.Line,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(
-                floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
-            ),
-        )
-    }
+            .height(1.dp)
+            .background(WorkshopColors.Line.copy(alpha = 0.55f)),
+    )
 }
 
-/** چیپ خلاصه بالای فهرست فاکتورها؛ نسخه تیره برای مانده کل است. */
+/**
+ * چیپ خلاصه بالای فهرست‌ها؛ نسخه تأکیدی آن قرص سبز نمونه با متن
+ * مشکی است و نسخه عادی ذغالی تخت، هر دو بدون حاشیه پررنگ.
+ */
 @Composable
 fun SummaryChip(
     text: String,
@@ -1125,19 +1170,14 @@ fun SummaryChip(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
-                if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
+                if (emphasized) WorkshopColors.Kraft else WorkshopColors.Surface,
             )
-            .border(
-                1.dp,
-                WorkshopColors.Line,
-                RoundedCornerShape(50),
-            )
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (emphasized) Color(0xFFC8F542) else WorkshopColors.Ink,
+            color = if (emphasized) WorkshopColors.OnKraft else WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1145,19 +1185,22 @@ fun SummaryChip(
     }
 }
 
-/** عنوان بخش داخل صفحه، مثل «قالب‌های این مشتری». */
+/** عنوان کوچک بخش داخل صفحه، مثل عنوان‌های مینیمال نمونه. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = WorkshopColors.Ink,
         fontWeight = FontWeight.ExtraBold,
-        modifier = modifier.padding(horizontal = 6.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
     )
 }
 
-/** گفت‌وگوی تأیید حذف با گوشه‌های منحنی. */
+/**
+ * گفت‌وگوی تأیید به زبان نمونه: کارت ذغالی خیلی گرد، عنوان کوچک و
+ * اقدام‌ها متنی مینیمال؛ حذف قرمز معنایی و نگه‌داشتن کم‌رنگ است.
+ */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -1168,13 +1211,14 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(WorkshopSizes.CardRadius),
         containerColor = WorkshopColors.Surface,
         titleContentColor = WorkshopColors.Ink,
         textContentColor = WorkshopColors.Muted,
         title = {
             Text(
                 text = title,
+                style = MaterialTheme.typography.titleMedium,
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -1182,12 +1226,16 @@ fun ConfirmDialog(
         text = { Text(text = message, color = WorkshopColors.Muted) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = confirmText, color = WorkshopColors.Danger)
+                Text(
+                    text = confirmText,
+                    color = WorkshopColors.Danger,
+                    fontWeight = FontWeight.ExtraBold,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "نه، نگه دار", color = WorkshopColors.KraftDeep)
+                Text(text = "نه، نگه دار", color = WorkshopColors.Muted)
             }
         },
     )
@@ -1355,9 +1403,13 @@ fun CollapsibleSearchField(
                 .align(Alignment.CenterEnd)
                 .width(animatedWidth)
                 .height(WorkshopSizes.SearchHeight)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(50))
                 .background(WorkshopColors.Surface)
-                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                .border(
+                    1.dp,
+                    WorkshopColors.Line.copy(alpha = 0.4f),
+                    RoundedCornerShape(50),
+                )
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
                     if (!expanded) {
@@ -1386,7 +1438,6 @@ fun CollapsibleSearchField(
                     .then(
                         if (expanded) {
                             Modifier
-                                .background(WorkshopColors.Surface2)
                                 .semantics {
                                     role = Role.Button
                                     contentDescription = if (value.isNotEmpty()) {
@@ -1413,7 +1464,7 @@ fun CollapsibleSearchField(
                     color = if (expanded) {
                         WorkshopColors.Muted
                     } else {
-                        WorkshopColors.KraftDeep
+                        WorkshopColors.Ink
                     },
                 )
             }
@@ -1483,11 +1534,9 @@ fun FloatingAddButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .size(60.dp)
-            .shadow(10.dp, CircleShape)
+            .size(58.dp)
             .clip(CircleShape)
             .background(WorkshopColors.KraftGradient)
-            .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.6f), CircleShape)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -1499,7 +1548,7 @@ fun FloatingAddButton(
             imageVector = Icons.Filled.Add,
             contentDescription = null,
             tint = WorkshopColors.OnKraft,
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(28.dp),
         )
     }
 }
@@ -1709,7 +1758,6 @@ fun WorkshopListScaffold(
                         title = title,
                         subtitle = subtitle,
                         modifier = Modifier
-                            .padding(end = 62.dp)
                             .graphicsLayer {
                                 translationX = -searchProgress * headerTravelPx
                                 alpha = 1f - searchProgress
@@ -1753,7 +1801,7 @@ fun WorkshopListScaffold(
                 testTag = actionTestTag,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 8.dp),
+                    .padding(end = WorkshopSizes.ScreenPadding, bottom = 10.dp),
             )
         }
     }
@@ -1766,10 +1814,12 @@ data class BottomNavItem(
 )
 
 /**
- * ناوبری پایین شناور و قرصی با نشان فعال بزرگ که با انیمیشن فنری بین
- * گزینه‌ها می‌لغزد؛ الهام از نرمی و نشان روشن ناوبری Carbon، با رنگ و
- * هویت مشکی و سبز لیمویی کارگاه. در راست‌چین اولین گزینه سمت راست است،
- * پس جای نشان از راست حساب می‌شود.
+ * ناوبری پایین شناور تیره نمونه مرجع: قرص ذغالی روی مشکی خالص،
+ * آیکون خطی و برچسب کوچک خوانا؛ تب فعال سبز لیمویی با نقطه زیر آن
+ * است و قرص پررنگ قبلی را ندارد. در هر دو تم تیره می‌ماند تا مثل
+ * نمونه از صفحه جدا دیده شود. رنگ آیکون و برچسب با موقعیت پیوسته
+ * pager تدریجی عوض می‌شود تا حین کشیدن انگشت با صفحه هم‌گام باشد.
+ * در راست‌چین اولین گزینه سمت راست است.
  */
 @Composable
 fun FloatingBottomNav(
@@ -1777,98 +1827,88 @@ fun FloatingBottomNav(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    // موقعیت پیوسته pager تب‌ها (مثلاً ۱٫۴ یعنی بین تب دوم و سوم)؛ نشان
-    // مستقیم و بدون انیمیشن جدا از همین موقعیت می‌آید تا حین کشیدن
-    // انگشت و حین انیمیشن کلیک دقیقاً با صفحه هم‌گام باشد و نپرد.
+    // موقعیت پیوسته pager تب‌ها (مثلاً ۱٫۴ یعنی بین تب دوم و سوم)؛
+    // رنگ تب فعال مستقیم و بدون انیمیشن جدا از همین موقعیت می‌آید تا
+    // حین کشیدن انگشت و حین انیمیشن کلیک دقیقاً با صفحه هم‌گام باشد.
     pagerPosition: Float = selectedIndex.toFloat(),
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight),
-        shape = RoundedCornerShape(26.dp),
-        color = Color(0xFF0A0A0A).copy(alpha = 0.97f),
+        shape = RoundedCornerShape(50),
+        color = Color(0xFF141414),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color.White.copy(alpha = 0.08f),
+        ),
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp),
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val gap = 4.dp
-            val itemWidth = (maxWidth - gap * (items.size - 1)) / items.size
-            // ردیف در راست‌چین از راست چیده می‌شود: گزینه اول سمت راست و
-            // گزینه آخر سمت چپ است. جای نشان فیزیکی از لبه چپ حساب و با
-            // absoluteOffset اعمال می‌شود تا آینه‌شدن خودکار offset در
-            // راست‌چین آن را دوباره برعکس نکند.
-            val physicalPosition = (items.size - 1) - pagerPosition
-            val indicatorOffset = (itemWidth + gap) * physicalPosition
-            Box(
-                modifier = Modifier
-                    .align(AbsoluteAlignment.TopLeft)
-                    .absoluteOffset(x = indicatorOffset)
-                    .width(itemWidth)
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(WorkshopColors.KraftGradient),
-            )
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                items.forEachIndexed { index, item ->
-                    val selected = index == selectedIndex
-                    // نزدیکی این تب به موقعیت پیوسته pager: رنگ و اندازه
-                    // آیکون تدریجی و هم‌گام با حرکت صفحه عوض می‌شوند.
-                    val closeness =
-                        (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
-                    val contentColor = androidx.compose.ui.graphics.lerp(
-                        Color(0xFFB8BDB0),
-                        WorkshopColors.OnKraft,
-                        closeness,
-                    )
-                    val iconScale = 1f + 0.14f * closeness
-                    Column(
+            items.forEachIndexed { index, item ->
+                val selected = index == selectedIndex
+                // نزدیکی این تب به موقعیت پیوسته pager: سبز شدن آیکون
+                // و برچسب و نقطه زیر آن تدریجی و هم‌گام با صفحه است.
+                val closeness =
+                    (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
+                val contentColor = androidx.compose.ui.graphics.lerp(
+                    Color(0xFFA8A8A0),
+                    Color(0xFFC8F542),
+                    closeness,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(50))
+                        .semantics {
+                            role = Role.Tab
+                            this.selected = selected
+                        }
+                        .pressClickable { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = contentColor,
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(20.dp))
-                            .semantics {
-                                role = Role.Tab
-                                this.selected = selected
-                            }
-                            .pressClickable { onSelect(index) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier
-                                // با پنج تب آیکون و برچسب کمی کوچک‌تر
-                                // می‌شوند تا ناوبری شلوغ و ریز نشود.
-                                .size(if (items.size > 4) 19.dp else 20.dp)
-                                .scale(iconScale),
-                        )
-                        Spacer(modifier = Modifier.height(1.dp))
-                        Text(
-                            text = item.label,
-                            // برچسب انتخاب‌شده بزرگ نمی‌شود تا «حساب
-                            // کارگاه» در پنج تب بریده نشود؛ فقط رنگ و
-                            // وزن و آیکون وضعیت را نشان می‌دهند.
-                            fontSize = if (items.size > 4) 9.5.sp else 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = if (selected) {
-                                FontWeight.ExtraBold
-                            } else {
-                                FontWeight.Medium
-                            },
-                            color = contentColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                            // با پنج تب آیکون و برچسب کمی کوچک‌تر
+                            // می‌شوند تا هر پنج تب خوانا جا شوند.
+                            .size(if (items.size > 4) 21.dp else 22.dp)
+                            .scale(1f + 0.08f * closeness),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.label,
+                        // برچسب انتخاب‌شده بزرگ نمی‌شود تا «حساب
+                        // کارگاه» در پنج تب بریده نشود؛ فقط رنگ و وزن
+                        // و نقطه وضعیت را نشان می‌دهند.
+                        fontSize = if (items.size > 4) 9.5.sp else 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = if (selected) {
+                            FontWeight.ExtraBold
+                        } else {
+                            FontWeight.Medium
+                        },
+                        color = contentColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .alpha(closeness)
+                            .clip(CircleShape)
+                            .background(Color(0xFFC8F542)),
+                    )
                 }
             }
         }
@@ -1900,13 +1940,13 @@ fun SavePillButton(
     )
     Box(
         modifier = modifier
-            .height(WorkshopSizes.HeaderActionHeight)
+            .height(WorkshopSizes.PrimaryButtonHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.KraftGradient)
             .alpha(if (enabled || busy) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled && !busy) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -1968,19 +2008,19 @@ fun WorkshopSegmentedSelector(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.Ink,
+            style = MaterialTheme.typography.labelMedium,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
         )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(54.dp)
                 .clip(RoundedCornerShape(50))
                 .background(WorkshopColors.Surface2)
-                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
                 .padding(5.dp),
         ) {
             val gap = 4.dp
@@ -2063,7 +2103,7 @@ fun WorkshopSegmentedSelector(
     }
 }
 
-/** چیپ مانده با رقم‌های غلتان؛ برچسب و مبلغ کنار هم در یک قرص. */
+/** چیپ مانده با رقم‌های غلتان؛ نسخه تأکیدی قرص سبز نمونه است. */
 @Composable
 fun SummaryMoneyChip(
     label: String,
@@ -2076,13 +2116,12 @@ fun SummaryMoneyChip(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
-                if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
+                if (emphasized) WorkshopColors.Kraft else WorkshopColors.Surface,
             )
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val contentColor = if (emphasized) Color(0xFFC8F542) else WorkshopColors.Ink
+        val contentColor = if (emphasized) WorkshopColors.OnKraft else WorkshopColors.Ink
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,

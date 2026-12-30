@@ -20,10 +20,15 @@ data class Customer(
         get() = if (brand.isNullOrBlank()) name else "$name · $brand"
 }
 
-/** مشتری در فهرست، با شمار قالب‌هایش برای کارت. */
+/**
+ * مشتری در فهرست، با شمار قالب‌ها و مانده حسابش برای کارت.
+ * مانده همان [customerOpenRemaining] است: فقط فاکتور صادرشده یا
+ * مانده‌دار بدهی است و پیش‌فاکتور و پیش‌نویس حساب نمی‌شوند.
+ */
 data class CustomerListItem(
     val customer: Customer,
     val templateCount: Int,
+    val openRemaining: Long = 0,
 )
 
 /** خلاصه قالب مشتری برای صفحه جزئیات او. */

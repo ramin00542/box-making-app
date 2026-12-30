@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,25 +39,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianText
-import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
-import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
-import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
+import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
+import ir.ramin00542.boxmaking.feature.templates.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.templates.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.templates.presentation.StatusDotLabel
 
 @Composable
 fun TemplateDetailRoute(
@@ -122,27 +125,60 @@ fun TemplateDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CodePill(text = template.code)
-                TemplateStatusChip(status = template.status)
-                MeasurePill(
-                    text = template.dimensionsText?.let { "$it میلی‌متر" }
-                        ?: "ابعاد ثبت نشده",
+            // کارت قهرمان جزئیات: کد و نام بزرگ، وضعیت نقطه‌ای و
+            // شاخص‌های اصلی مثل KPI نمونه.
+            WorkshopCard {
+                Text(
+                    text = template.code,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                template.bladeType?.let { blade ->
-                    MeasurePill(text = "تیغه ${blade.label}")
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = template.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TemplateStatusDot(status = template.status)
+                    StarredTogglePill(
+                        isStarred = template.isStarred,
+                        enabled = !uiState.isBusy,
+                        onToggle = onToggleStarred,
+                    )
                 }
-                StarredTogglePill(
-                    isStarred = template.isStarred,
-                    enabled = !uiState.isBusy,
-                    onToggle = onToggleStarred,
-                )
+                Spacer(modifier = Modifier.height(18.dp))
+                KpiPanel {
+                    KpiGrid(
+                        items = listOf(
+                            "ابعاد" to (
+                                template.dimensionsText?.let { "$it میلی‌متر" }
+                                    ?: "ثبت نشده"
+                                ),
+                            "تیغه" to (template.bladeType?.label ?: "ثبت نشده"),
+                            "مشتری" to (
+                                template.customerLabel ?: template.customerName
+                                    ?: "بدون مشتری"
+                                ),
+                            "محل نگهداری" to (
+                                template.storageLocation ?: "ثبت نشده"
+                                ),
+                        ),
+                    )
+                }
             }
 
             uiState.actionError?.let { message ->
@@ -155,46 +191,46 @@ fun TemplateDetailScreen(
             }
 
             FormSection(title = "مشخصات قالب") {
-                DetailRow(label = "کد قالب", value = template.code)
-                DetailRow(label = "نام قالب", value = template.name)
-                DetailRow(
+                KpiRow(label = "کد قالب", value = template.code)
+                KpiRow(label = "نام قالب", value = template.name)
+                KpiRow(
                     label = "مشتری",
                     value = template.customerName ?: template.customerLabel
                         ?: "بدون مشتری",
                 )
-                DetailRow(label = "نوع جعبه", value = template.boxType)
-                DetailRow(label = "وضعیت", value = template.status.label)
+                KpiRow(label = "نوع جعبه", value = template.boxType)
+                KpiRow(label = "وضعیت", value = template.status.label)
             }
 
             FormSection(title = "تیغ به تیغ قالب") {
-                DetailRow(
+                KpiRow(
                     label = "طول",
                     value = template.lengthMm.mmText(),
                 )
-                DetailRow(
+                KpiRow(
                     label = "عرض",
                     value = template.widthMm.mmText(),
                 )
-                DetailRow(
+                KpiRow(
                     label = "ارتفاع",
                     value = template.heightMm.mmText(),
                 )
-                DetailRow(
+                KpiRow(
                     label = "نوع تیغه",
                     value = template.bladeType?.label ?: "ثبت نشده",
                 )
             }
 
             FormSection(title = "اندازه ورق") {
-                DetailRow(
+                KpiRow(
                     label = "عرض ورق",
                     value = template.sheetWidthMm.mmText(),
                 )
-                DetailRow(
+                KpiRow(
                     label = "طول ورق",
                     value = template.sheetHeightMm.mmText(),
                 )
-                DetailRow(
+                KpiRow(
                     label = "تعداد در هر ورق",
                     value = template.perSheet?.toPersianText() ?: "ثبت نشده",
                 )
@@ -206,36 +242,36 @@ fun TemplateDetailScreen(
             ) {
                 FormSection(title = "جنس و چاپ") {
                     if (!template.material.isNullOrBlank()) {
-                        DetailRow(label = "جنس مقوا یا کارتن", value = template.material)
+                        KpiRow(label = "جنس مقوا یا کارتن", value = template.material)
                     }
                     if (template.thicknessMm != null) {
-                        DetailRow(
+                        KpiRow(
                             label = "ضخامت",
                             value = template.thicknessMm.mmText(),
                         )
                     }
                     if (!template.printCoating.isNullOrBlank()) {
-                        DetailRow(label = "چاپ و روکش", value = template.printCoating)
+                        KpiRow(label = "چاپ و روکش", value = template.printCoating)
                     }
                 }
             }
 
             FormSection(title = "نگهداری و ساخت") {
-                DetailRow(
+                KpiRow(
                     label = "محل نگهداری",
                     value = template.storageLocation ?: "ثبت نشده",
                 )
-                DetailRow(
+                KpiRow(
                     label = "تاریخ ساخت",
                     value = template.madeAt?.let { formatPersianDate(it) }
                         ?: "ثبت نشده",
                 )
-                DetailRow(
+                KpiRow(
                     label = "سازنده قالب",
                     value = template.maker ?: "ثبت نشده",
                 )
                 if (template.madeCost != null) {
-                    DetailRow(label = "هزینه ساخت") {
+                    KpiRow(label = "هزینه ساخت") {
                         RollingMoneyText(
                             amountToman = template.madeCost,
                             unit = LocalCurrencyUnit.current,
@@ -244,22 +280,22 @@ fun TemplateDetailScreen(
                         )
                     }
                 } else {
-                    DetailRow(label = "هزینه ساخت", value = "ثبت نشده")
+                    KpiRow(label = "هزینه ساخت", value = "ثبت نشده")
                 }
-                DetailRow(
+                KpiRow(
                     label = "تعداد دفعات استفاده",
                     value = template.usageCount.toPersianText(),
                 )
                 if (template.lastUsedAt != null) {
-                    DetailRow(
+                    KpiRow(
                         label = "آخرین استفاده",
                         value = formatPersianDate(template.lastUsedAt),
                     )
                 }
                 if (!template.tags.isNullOrBlank()) {
-                    DetailRow(label = "برچسب‌ها", value = template.tags)
+                    KpiRow(label = "برچسب‌ها", value = template.tags)
                 }
-                DetailRow(
+                KpiRow(
                     label = "تاریخ ثبت در برنامه",
                     value = formatPersianDate(template.createdAt),
                 )
@@ -289,19 +325,20 @@ fun TemplateDetailScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryPillButton(
                     text = "ویرایش قالب",
                     onClick = onEdit,
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Edit,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 DangerPillButton(
                     text = "حذف",
                     onClick = { showDeleteConfirm = true },
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Delete,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -338,15 +375,16 @@ private fun Double?.mmText(): String {
     return "$text میلی‌متر"
 }
 
+/** وضعیت قالب با نقطه و برچسب، به زبان نمونه. */
 @Composable
-private fun TemplateStatusChip(status: TemplateStatus) {
-    val (container, content) = when (status) {
-        TemplateStatus.ACTIVE -> WorkshopColors.OkSoft to WorkshopColors.Ok
-        TemplateStatus.REPAIR -> WorkshopColors.WarnSoft to WorkshopColors.Warn
-        TemplateStatus.ARCHIVED -> WorkshopColors.NeutralSoft to WorkshopColors.Muted
-        TemplateStatus.LOST -> WorkshopColors.DangerSoft to WorkshopColors.Danger
+private fun TemplateStatusDot(status: TemplateStatus) {
+    val color = when (status) {
+        TemplateStatus.ACTIVE -> WorkshopColors.Ok
+        TemplateStatus.REPAIR -> WorkshopColors.Warn
+        TemplateStatus.ARCHIVED -> WorkshopColors.Muted
+        TemplateStatus.LOST -> WorkshopColors.Danger
     }
-    StatusChip(text = status.label, containerColor = container, contentColor = content)
+    StatusDotLabel(text = status.label, color = color)
 }
 
 /** قرص ستاره قالب در جزئیات؛ زدن آن ستاره را روشن یا خاموش می‌کند. */

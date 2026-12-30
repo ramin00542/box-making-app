@@ -1,11 +1,17 @@
 package ir.ramin00542.boxmaking.feature.finance
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -15,6 +21,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListScreen
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListTestTags
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceUiState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +66,13 @@ class FinanceListScreenTest {
             data = data,
             range = range,
             summary = FinanceCalculator.summary(data, range),
+            comparison = FinanceCalculator.periodComparison(data, range),
+            // سود خالص ماه جاری ۷۰۰ هزار از هدف ۱ میلیون است: ۷۰٪.
+            monthlyGoal = FinanceCalculator.monthlyGoalProgress(
+                data = data,
+                goalToman = 1_000_000,
+                now = now,
+            ),
             categoryShares = FinanceCalculator.categoryShares(data, range),
             monthlyPoints = FinanceCalculator.monthlyPoints(data, now),
             invoiceProfits = FinanceCalculator.invoiceProfits(data),
@@ -68,9 +82,11 @@ class FinanceListScreenTest {
     }
 
     @Test
-    fun financeTabShowsSummaryProfitAndExpense() {
+    fun financeTabShowsDashboardKpiGoalDonutAndExpense() {
         var addClicked = false
         var openedExpense = 0L
+        var selectedPeriod: FinancePeriod? = null
+        var savedGoalToman: Long? = null
         val state = sampleState()
         composeRule.setContent {
             BoxMakingTheme {
@@ -80,22 +96,49 @@ class FinanceListScreenTest {
                     onSearchQueryChange = {},
                     onAddExpense = { addClicked = true },
                     onOpenExpense = { openedExpense = it },
+                    onPeriodChange = { selectedPeriod = it },
+                    onMonthlyGoalChange = { savedGoalToman = it },
                 )
             }
         }
         composeRule.onNodeWithText("حساب کارگاه").assertIsDisplayed()
-        // چیپ فیلترها اول ردیف دوره‌هاست و سمت راست دیده می‌شود.
-        val filtersLeft = composeRule.onNodeWithText("فیلترها")
-            .fetchSemanticsNode().boundsInRoot.left
-        val todayLeft = composeRule.onNodeWithText("امروز")
-            .fetchSemanticsNode().boundsInRoot.left
-        assertTrue(filtersLeft > todayLeft)
-        composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY).performScrollTo().assertIsDisplayed()
+        // فیلتر دوره و فیلترها کشویی کوچک کنار هم‌اند؛ دوره از برگه
+        // پایینی عوض می‌شود و رفتار قبلی حفظ شده است.
+        composeRule.onNodeWithText("دوره: این ماه").assertIsDisplayed()
+        composeRule.onNodeWithText("فیلترها").assertIsDisplayed()
+        composeRule.onNodeWithText("دوره: این ماه").performClick()
+        composeRule.onNodeWithText("امروز").assertIsDisplayed()
+        composeRule.onNodeWithText("امروز").performClick()
+        assertEquals(FinancePeriod.TODAY, selectedPeriod)
+
+        // کارت KPI جدولی بالای داشبورد با چهار شاخص و وضعیتشان؛ دوره
+        // قبل صفر است پس سه شاخص مبنای مقایسه ندارند و دریافتی هر دو
+        // دوره صفر و بدون تغییر است.
+        composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY)
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("سود خالص دوره").assertIsDisplayed()
+        composeRule.onNodeWithText("فروش در دوره").assertIsDisplayed()
+        composeRule.onNodeWithText("کل خرج‌ها").assertIsDisplayed()
         composeRule.onNodeWithText("دریافتی ثبت‌شده در دوره").assertIsDisplayed()
+        composeRule.onAllNodesWithText("بدون مبنای مقایسه").assertCountEquals(3)
+        composeRule.onNodeWithText("بدون تغییر").assertIsDisplayed()
+        // مانده طلب و خرج عمومی از خلاصه حذف نشده‌اند.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(
+                hasText("کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)"),
+            )
+        composeRule.onNodeWithText(
+            "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
+        ).assertIsDisplayed()
+
+        // نمودار ماهانه تعاملی در کارت بزرگ خودش می‌ماند.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(
+                hasText("نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص"),
+            )
         composeRule.onNodeWithText(
             "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص",
-        ).performScrollTo().assertIsDisplayed()
+        ).assertIsDisplayed()
         // برچسب ماه قدیمی سمت راست و ماه تازه سمت چپ است، زیر ستون
         // خودش؛ برعکس نیست.
         val oldestLeft = composeRule
@@ -105,17 +148,56 @@ class FinanceListScreenTest {
             .onNodeWithText(state.monthlyPoints.last().label)
             .fetchSemanticsNode().boundsInRoot.left
         assertTrue(oldestLeft > newestLeft)
-        // نمودار تعاملی است و ماه جاری پیش‌فرض انتخاب و جزئیاتش دیده می‌شود.
         composeRule.onNodeWithText(
             "روی ماه‌ها بکش یا بزن تا فروش و خرج و سود همان ماه را ببینی.",
         ).assertIsDisplayed()
         composeRule.onNodeWithText(
             "ماه ${state.monthlyPoints.last().label}",
         ).assertIsDisplayed()
+
+        // کارت هدف ماهانه با مبنای دقیق سود خالص ماه جاری شمسی، درصد
+        // بزرگ و مبلغ باقی‌مانده.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(hasText("هدف سود خالص ماه جاری شمسی"))
+        composeRule.onNodeWithText("هدف سود خالص ماه جاری شمسی")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("۷۰٫۰٪").assertIsDisplayed()
+        composeRule.onNodeWithText("مانده تا هدف", substring = true)
+            .assertIsDisplayed()
+        // ویرایش هدف با دیالوگ مبلغ؛ ذخیره به تومان برمی‌گردد.
+        composeRule.onNodeWithText("ویرایش هدف").performClick()
+        composeRule.onNodeWithText("هدف سود خالص ماهانه").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("مبلغ هدف (تومان)")
+            .performTextReplacement("2000000")
+        composeRule.onNodeWithText("ذخیره هدف").performClick()
+        assertEquals(2_000_000L, savedGoalToman)
+
+        // دونات سهم دسته‌های خرج با کل خرج دوره.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(
+                hasText("سهم دسته‌های خرج از کل خرج‌های", substring = true),
+            )
         composeRule.onNodeWithText(
             "سهم دسته‌های خرج از کل خرج‌های",
             substring = true,
-        ).performScrollTo().assertIsDisplayed()
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("کل خرج‌های دوره").assertIsDisplayed()
+
+        // دکمه بزرگ تمام‌عرض اشتراک‌گذاری گزارش.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(hasText("اشتراک‌گذاری گزارش"))
+        composeRule.onNodeWithText("اشتراک‌گذاری گزارش").assertIsDisplayed()
+
+        // کارت خرج تازه: مبلغ بزرگ، ردیف شاخص/مقدار و وضعیت پرداخت.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToNode(hasText("خرید مقوا"))
+        composeRule.onNodeWithText("خرید مقوا").assertIsDisplayed()
+        composeRule.onNodeWithText("مبلغ خرج").assertIsDisplayed()
+        composeRule.onNodeWithText("پرداخت‌شده").assertIsDisplayed()
+        composeRule.onNodeWithText("روش پرداخت").assertIsDisplayed()
+        composeRule.onNodeWithText("خرید مقوا").performClick()
+        assertEquals(1L, openedExpense)
+
         composeRule.onNodeWithTag(FinanceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
         // جستجوی جمع‌شونده مثل بقیه تب‌ها باز می‌شود و عنوان کنار می‌رود.

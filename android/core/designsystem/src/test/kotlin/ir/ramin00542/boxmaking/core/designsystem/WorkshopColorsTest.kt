@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import ir.ramin00542.boxmaking.core.designsystem.component.donutSliceColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,6 +42,7 @@ class WorkshopColorsTest {
             "وضعیت هشدار" to (WorkshopColors.Warn to WorkshopColors.WarnSoft),
             "وضعیت خطر" to (WorkshopColors.Danger to WorkshopColors.DangerSoft),
             "متن روی چیپ خنثی" to (WorkshopColors.Ink to WorkshopColors.NeutralSoft),
+            "سبز اصلی روی کارت" to (WorkshopColors.Kraft to WorkshopColors.Surface),
         )
         pairs.forEach { (name, pair) ->
             val ratio = contrast(pair.first, pair.second)
@@ -62,5 +64,23 @@ class WorkshopColorsTest {
         assertEquals(Color(0xFFF7F7F2), WorkshopColors.Bg)
         assertEquals(Color(0xFF4D7C0F), WorkshopColors.Kraft)
         assertReadablePairs()
+    }
+
+    @Test
+    fun `رنگ برش‌های دونات روی کارت هر دو تم خوانا است`() {
+        listOf(true, false).forEach { dark ->
+            WorkshopColors.applyPalette(dark = dark)
+            donutSliceColors().forEach { color ->
+                val ratio = contrast(color, WorkshopColors.Surface)
+                assertTrue(
+                    "رنگ دونات در تم ${if (dark) "تیره" else "روشن"} خوانا نیست: $ratio",
+                    ratio >= 3.0,
+                )
+            }
+            // تب فعال و غیرفعال ناوبری شناور تیره در هر دو تم خوانا می‌مانند.
+            val navBackground = Color(0xFF141414)
+            assertTrue(contrast(Color(0xFFC8F542), navBackground) >= 4.5)
+            assertTrue(contrast(Color(0xFFA8A8A0), navBackground) >= 4.5)
+        }
     }
 }

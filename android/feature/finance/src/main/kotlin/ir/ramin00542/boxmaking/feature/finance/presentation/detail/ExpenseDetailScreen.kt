@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,16 +37,21 @@ import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
-import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
+import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 
 @Composable
 fun ExpenseDetailRoute(
@@ -112,17 +122,65 @@ fun ExpenseDetailScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            FormSection(title = "مشخصات خرج") {
-                DetailRow(label = "عنوان", value = expense.title)
-                DetailRow(label = "مبلغ") {
-                    RollingMoneyText(
-                        amountToman = expense.amount,
-                        unit = LocalCurrencyUnit.current,
-                        color = WorkshopColors.Danger,
+            // کارت اصلی جزئیات مثل کارت خرج داشبورد: آیکون دسته،
+            // وضعیت پرداخت با نقطه و برچسب، مبلغ بزرگ و ردیف‌های
+            // شاخص/مقدار.
+            val (statusText, statusContainer, statusContent) =
+                expenseDetailPaymentStatus(expense)
+            WorkshopCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpenseCategoryIcon(
+                        categoryName = expense.categoryName,
+                        size = 52.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = expense.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = WorkshopColors.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = expense.categoryName + " · " +
+                                formatPersianDate(expense.expenseAt),
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusChip(
+                        text = statusText,
+                        containerColor = statusContainer,
+                        contentColor = statusContent,
                     )
                 }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "مبلغ خرج",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                RollingMoneyText(
+                    amountToman = expense.amount,
+                    unit = LocalCurrencyUnit.current,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = WorkshopColors.Danger,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                DetailRow(label = "عنوان", value = expense.title)
                 DetailRow(label = "دسته خرج", value = expense.categoryName)
                 DetailRow(
                     label = "تاریخ خرج",
@@ -150,7 +208,9 @@ fun ExpenseDetailScreen(
                     DetailRow(label = "یادداشت", value = expense.notes)
                 }
             }
-            FormSection(title = "اتصال مستقیم") {
+            WorkshopCard {
+                SectionTitle(text = "اتصال مستقیم")
+                Spacer(modifier = Modifier.height(8.dp))
                 DetailRow(
                     label = "فاکتور",
                     value = expense.invoiceNumber?.let {
@@ -166,6 +226,7 @@ fun ExpenseDetailScreen(
                     value = expense.templateName ?: "بدون اتصال مستقیم",
                 )
                 if (expense.isGeneral) {
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "خرج عمومی کارگاه است و در سود خالص دوره " +
                             "حساب می‌شود، نه سود یک سفارش مشخص.",
@@ -173,7 +234,9 @@ fun ExpenseDetailScreen(
                     )
                 }
             }
-            FormSection(title = "عکس رسید") {
+            WorkshopCard {
+                SectionTitle(text = "عکس رسید")
+                Spacer(modifier = Modifier.height(12.dp))
                 WorkshopPhotoField(
                     label = "عکس رسید",
                     photoPath = expense.receiptPhotoPath,
@@ -186,26 +249,66 @@ fun ExpenseDetailScreen(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DangerPillButton(
-                text = "حذف",
-                icon = Icons.Filled.Delete,
-                enabled = !uiState.isBusy,
-                onClick = { showDeleteConfirm = true },
-                modifier = Modifier.weight(1f),
-            )
             PrimaryPillButton(
                 text = "ویرایش خرج",
                 icon = Icons.Filled.Edit,
                 enabled = !uiState.isBusy,
                 onClick = onEdit,
-                modifier = Modifier.weight(1.4f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            )
+            DangerPillButton(
+                text = "حذف خرج",
+                icon = Icons.Filled.Delete,
+                enabled = !uiState.isBusy,
+                onClick = { showDeleteConfirm = true },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/**
+ * وضعیت پرداخت خرج در جزئیات، همان منطق کارت خرج داشبورد: نقدی و
+ * کارت‌به‌کارت پرداخت‌شده است و چک بر اساس سررسیدش سنجیده می‌شود.
+ */
+private fun expenseDetailPaymentStatus(
+    expense: Expense,
+): Triple<String, Color, Color> {
+    if (expense.paymentType != ExpensePaymentType.CHECK) {
+        return Triple("پرداخت‌شده", WorkshopColors.OkSoft, WorkshopColors.Ok)
+    }
+    val dueAt = expense.checkDueAt
+        ?: return Triple("چک ثبت‌شده", WorkshopColors.WarnSoft, WorkshopColors.Warn)
+    val todayStart = FinanceCalculator.startOfDayMillis(
+        System.currentTimeMillis(),
+    )
+    val tomorrowStart = FinanceCalculator.customRange(
+        todayStart,
+        todayStart,
+    ).endMillis
+    return when {
+        dueAt < todayStart -> Triple(
+            "چک سررسیدگذشته",
+            WorkshopColors.DangerSoft,
+            WorkshopColors.Danger,
+        )
+        dueAt < tomorrowStart -> Triple(
+            "چک سررسید امروز",
+            WorkshopColors.WarnSoft,
+            WorkshopColors.Warn,
+        )
+        else -> Triple(
+            "چک پیش‌رو",
+            WorkshopColors.WarnSoft,
+            WorkshopColors.Warn,
+        )
     }
 }

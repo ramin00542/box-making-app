@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,12 +48,10 @@ import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
-import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.SegmentedProgressBar
 import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
 import ir.ramin00542.boxmaking.core.designsystem.component.paymentAmountChips
@@ -79,6 +77,10 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
+import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 
 @Composable
 fun InvoiceDetailRoute(
@@ -176,30 +178,116 @@ fun InvoiceDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            // کارت قهرمان سند: شماره و مشتری بزرگ، وضعیت‌های نقطه‌ای
+            // و شاخص‌های تاریخ/سررسید/جمع/مانده مثل KPI نمونه.
+            WorkshopCard {
+                Text(
+                    text = "${invoice.type.label} ${invoice.number.toPersianDigits()}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = invoice.displayCustomer,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StatusDotLabel(
+                        text = invoice.status.label,
+                        color = when (invoice.status) {
+                            InvoiceStatus.PAID -> WorkshopColors.Ok
+                            InvoiceStatus.CANCELLED -> WorkshopColors.Danger
+                            InvoiceStatus.DRAFT -> WorkshopColors.Muted
+                            else -> WorkshopColors.Warn
+                        },
+                    )
+                    StatusDotLabel(
+                        text = invoice.deliveryStatus.label,
+                        color = if (
+                            invoice.deliveryStatus == DeliveryStatus.SENT
+                        ) {
+                            WorkshopColors.Ok
+                        } else {
+                            WorkshopColors.Muted
+                        },
+                    )
+                    if (invoice.isOverdue(System.currentTimeMillis())) {
+                        StatusDotLabel(
+                            text = "سررسید گذشته",
+                            color = WorkshopColors.Danger,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                KpiPanel {
+                    KpiRow(
+                        label = "تاریخ صدور",
+                        value = formatPersianDate(invoice.issuedAt),
+                    )
+                    KpiRow(
+                        label = "سررسید",
+                        value = invoice.dueAt?.let { formatPersianDate(it) }
+                            ?: "ثبت نشده",
+                    )
+                    KpiRow(label = "جمع کل") {
+                        RollingMoneyText(
+                            amountToman = invoice.total,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    KpiRow(label = "مانده") {
+                        RollingMoneyText(
+                            amountToman = invoice.remaining,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (invoice.remaining > 0) {
+                                WorkshopColors.Warn
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+
             FormSection(title = "مشخصات سند") {
                 val workshopName = LocalWorkshopName.current
                 if (workshopName.isNotBlank()) {
-                    DetailRow(label = "کارگاه", value = workshopName)
+                    KpiRow(label = "کارگاه", value = workshopName)
                 }
-                DetailRow(label = "مشتری", value = invoice.displayCustomer)
-                DetailRow(
+                KpiRow(label = "مشتری", value = invoice.displayCustomer)
+                KpiRow(
                     label = "تاریخ صدور",
                     value = formatPersianDate(invoice.issuedAt),
                 )
-                DetailRow(
+                KpiRow(
                     label = "تاریخ سررسید",
                     value = invoice.dueAt?.let { formatPersianDate(it) } ?: "ندارد",
                 )
                 invoice.issuedConfirmedAt?.let { confirmedAt ->
-                    DetailRow(
+                    KpiRow(
                         label = "تاریخ تأیید صدور",
                         value = formatPersianDate(confirmedAt),
                     )
                 }
-                DetailRow(label = "وضعیت ارسال") {
+                KpiRow(label = "وضعیت ارسال") {
                     InvoiceDeliveryChip(status = invoice.deliveryStatus)
                 }
                 GhostPillButton(
@@ -218,12 +306,13 @@ fun InvoiceDetailScreen(
                         )
                     },
                     enabled = !uiState.isBusy,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (!invoice.printNotes.isNullOrBlank()) {
-                    DetailRow(label = "توضیحات چاپی", value = invoice.printNotes)
+                    KpiRow(label = "توضیحات چاپی", value = invoice.printNotes)
                 }
                 if (!invoice.notes.isNullOrBlank()) {
-                    DetailRow(
+                    KpiRow(
                         label = "یادداشت داخلی (در چاپ دیده نمی‌شود)",
                         value = invoice.notes,
                     )
@@ -231,54 +320,61 @@ fun InvoiceDetailScreen(
                 GhostPillButton(
                     text = "پیش‌نمایش فاکتور",
                     onClick = { showPreview = true },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            SectionTitle(text = "ردیف‌های سند")
+            MinimalSectionLabel(text = "ردیف‌های سند")
             invoice.items.forEach { item ->
                 WorkshopCard {
                     Text(
                         text = item.description,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = WorkshopColors.Ink,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${item.quantity.toPersianText()} ${item.unit} × " +
-                                "${item.unitPrice.toMoneyText(LocalCurrencyUnit.current)}" +
-                                if (item.unitDiscountValue > 0) {
-                                    " − تخفیف واحد " + when (item.unitDiscountMode) {
-                                        UnitDiscountMode.AMOUNT ->
-                                            item.unitDiscountAmount.toMoneyText(
-                                                LocalCurrencyUnit.current,
-                                            )
-                                        UnitDiscountMode.PERCENT ->
-                                            "${(item.unitDiscountValue / 100.0)
-                                                .toPersianMeasureText()}٪"
-                                    }
-                                } else {
-                                    ""
+                    Spacer(modifier = Modifier.height(14.dp))
+                    KpiPanel {
+                        KpiRow(
+                            label = "تعداد",
+                            value = "${item.quantity.toPersianText()} ${item.unit}",
+                        )
+                        KpiRow(
+                            label = "فی",
+                            value = item.unitPrice.toMoneyText(
+                                LocalCurrencyUnit.current,
+                            ),
+                        )
+                        if (item.unitDiscountValue > 0) {
+                            KpiRow(
+                                label = "تخفیف واحد",
+                                value = when (item.unitDiscountMode) {
+                                    UnitDiscountMode.AMOUNT ->
+                                        item.unitDiscountAmount.toMoneyText(
+                                            LocalCurrencyUnit.current,
+                                        )
+                                    UnitDiscountMode.PERCENT ->
+                                        "${(item.unitDiscountValue / 100.0)
+                                            .toPersianMeasureText()}٪"
                                 },
-                            color = WorkshopColors.Muted,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        RollingMoneyText(
-                            amountToman = item.lineTotal,
-                            unit = LocalCurrencyUnit.current,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                            )
+                        }
+                        KpiRow(label = "جمع ردیف") {
+                            RollingMoneyText(
+                                amountToman = item.lineTotal,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                 }
             }
 
             FormSection(title = "مبلغ‌ها") {
-                DetailRow(label = "جمع ردیف‌ها") {
+                KpiRow(label = "جمع ردیف‌ها") {
                     RollingMoneyText(
                         amountToman = invoice.subtotal,
                         unit = LocalCurrencyUnit.current,
@@ -287,7 +383,7 @@ fun InvoiceDetailScreen(
                     )
                 }
                 if (invoice.surchargeBasisPoints > 0 || invoice.surchargeAmount > 0) {
-                    DetailRow(
+                    KpiRow(
                         label = "درصد اضافه " +
                             "(${invoice.surchargePercent.toPersianMeasureText()}٪)",
                     ) {
@@ -300,7 +396,7 @@ fun InvoiceDetailScreen(
                     }
                 }
                 if (invoice.discount > 0) {
-                    DetailRow(label = "تخفیف") {
+                    KpiRow(label = "تخفیف") {
                         RollingMoneyText(
                             amountToman = invoice.discount,
                             unit = LocalCurrencyUnit.current,
@@ -310,7 +406,7 @@ fun InvoiceDetailScreen(
                     }
                 }
                 if (invoice.extraFee > 0) {
-                    DetailRow(
+                    KpiRow(
                         label = invoice.extraFeeLabel
                             ?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
                     ) {
@@ -323,7 +419,7 @@ fun InvoiceDetailScreen(
                     }
                 }
                 if (invoice.vatEnabled && invoice.vatAmount > 0) {
-                    DetailRow(
+                    KpiRow(
                         label = "مالیات بر ارزش افزوده (" +
                             "${invoice.vatPercent.toPersianMeasureText()}٪)",
                     ) {
@@ -335,7 +431,7 @@ fun InvoiceDetailScreen(
                         )
                     }
                 }
-                DetailRow(label = "جمع کل") {
+                KpiRow(label = "جمع کل") {
                     RollingMoneyText(
                         amountToman = invoice.total,
                         unit = LocalCurrencyUnit.current,
@@ -343,7 +439,7 @@ fun InvoiceDetailScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(label = "پرداخت‌شده") {
+                KpiRow(label = "پرداخت‌شده") {
                     RollingMoneyText(
                         amountToman = invoice.paidAmount,
                         unit = LocalCurrencyUnit.current,
@@ -354,7 +450,7 @@ fun InvoiceDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             if (invoice.remaining > 0) {
                                 WorkshopColors.Warn.copy(alpha = 0.16f)
@@ -362,8 +458,8 @@ fun InvoiceDetailScreen(
                                 WorkshopColors.Ok.copy(alpha = 0.16f)
                             },
                         )
-                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(text = "مانده فاکتور", fontWeight = FontWeight.ExtraBold)
@@ -426,7 +522,7 @@ fun InvoiceDetailScreen(
 
             uiState.profit?.let { profit ->
                 FormSection(title = "سود این فاکتور") {
-                    DetailRow(label = "فروش") {
+                    KpiRow(label = "فروش") {
                         RollingMoneyText(
                             amountToman = profit.sales,
                             unit = LocalCurrencyUnit.current,
@@ -434,7 +530,7 @@ fun InvoiceDetailScreen(
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    DetailRow(label = "خرج وصل‌شده به فاکتور") {
+                    KpiRow(label = "خرج وصل‌شده به فاکتور") {
                         RollingMoneyText(
                             amountToman = profit.expenses,
                             unit = LocalCurrencyUnit.current,
@@ -442,7 +538,7 @@ fun InvoiceDetailScreen(
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    DetailRow(label = "سود ناخالص") {
+                    KpiRow(label = "سود ناخالص") {
                         RollingMoneyText(
                             amountToman = profit.profit,
                             unit = LocalCurrencyUnit.current,
@@ -455,13 +551,13 @@ fun InvoiceDetailScreen(
                             },
                         )
                     }
-                    DetailRow(
+                    KpiRow(
                         label = "درصد سود از فروش",
                         value = FinanceCalculator.formatProfitPercent(
                             profit.profitPercentBasisPoints,
                         ),
                     )
-                    DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
+                    KpiRow(label = "دریافتی ثبت‌شده تا امروز") {
                         RollingMoneyText(
                             amountToman = profit.received,
                             unit = LocalCurrencyUnit.current,
@@ -558,13 +654,13 @@ fun InvoiceDetailScreen(
                             )
                         },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(
                             text = "ثبت پرداخت",
                             onClick = onRecordPayment,
                             enabled = !uiState.isBusy,
                             icon = Icons.Filled.Check,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         GhostPillButton(
                             text = "تسویه کامل",
@@ -580,25 +676,27 @@ fun InvoiceDetailScreen(
                                 showMarkPaidConfirm = true
                             },
                             enabled = !uiState.isBusy,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
 
-            SectionTitle(text = "کارهای سند")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MinimalSectionLabel(text = "کارهای سند")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryPillButton(
                     text = "ویرایش فاکتور",
                     onClick = onEdit,
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Edit,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 DangerPillButton(
                     text = "حذف",
                     onClick = { showDeleteConfirm = true },
                     enabled = !uiState.isBusy,
                     icon = Icons.Filled.Delete,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             uiState.actionError?.let { actionError ->
@@ -786,11 +884,11 @@ private fun PaymentRow(payment: InvoicePayment) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(WorkshopColors.Surface2)
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(18.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

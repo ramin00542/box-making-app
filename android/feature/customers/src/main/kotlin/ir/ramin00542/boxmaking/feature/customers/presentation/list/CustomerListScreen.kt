@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,12 +35,17 @@ import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
-import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
+import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
+import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
+import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
 
 object CustomerListTestTags {
     const val SEARCH_FIELD = "customer_search_field"
@@ -137,8 +142,9 @@ fun CustomerListScreen(
                     end = WorkshopSizes.ScreenPadding,
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                item { MinimalSectionLabel(text = "همه مشتری‌ها") }
                 items(uiState.customers, key = { it.customer.id }) { item ->
                     CustomerCard(item = item, onClick = { onOpenCustomer(item.customer.id) })
                 }
@@ -147,43 +153,67 @@ fun CustomerListScreen(
     }
 }
 
-/** کارت مشتری نسخه وب: آواتار حرف اول، برند، تماس و شمار قالب‌ها. */
+/**
+ * کارت مشتری به زبان نمونه: نام بزرگ کنار آواتار گرد و شاخص‌های
+ * برند، موبایل، قالب‌ها و مانده حساب با رقم غلتان در کارت داخلی
+ * گرد؛ وضعیت مانده با نقطه و برچسب مشخص است.
+ */
 @Composable
 private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
     val customer = item.customer
+    val hasBalance = item.openRemaining > 0
     WorkshopCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CustomerAvatar(name = customer.name)
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = customer.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = customer.brand ?: "بدون برند",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = WorkshopColors.Muted,
+                Spacer(modifier = Modifier.height(6.dp))
+                StatusDotLabel(
+                    text = if (hasBalance) "مانده دارد" else "بدون مانده",
+                    color = if (hasBalance) {
+                        WorkshopColors.Warn
+                    } else {
+                        WorkshopColors.Ok
+                    },
                 )
             }
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = null,
-                tint = WorkshopColors.Kraft.copy(alpha = 0.75f),
-            )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = (customer.mobile ?: customer.phone)?.toPersianDigits()
-                ?: "شماره تماس ثبت نشده",
-            style = MaterialTheme.typography.bodyMedium,
-            color = WorkshopColors.Muted,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        MeasurePill(text = "${item.templateCount.toPersianText()} قالب برش")
+        Spacer(modifier = Modifier.height(18.dp))
+        KpiPanel {
+            KpiRow(label = "برند", value = customer.brand ?: "بدون برند")
+            KpiRow(
+                label = "موبایل",
+                value = (customer.mobile ?: customer.phone)?.toPersianDigits()
+                    ?: "ثبت نشده",
+            )
+            KpiRow(
+                label = "قالب‌ها",
+                value = "${item.templateCount.toPersianText()} قالب برش",
+            )
+            KpiRow(label = "مانده حساب") {
+                RollingMoneyText(
+                    amountToman = item.openRemaining,
+                    unit = LocalCurrencyUnit.current,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (hasBalance) {
+                        WorkshopColors.Warn
+                    } else {
+                        WorkshopColors.Ok
+                    },
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
     }
 }

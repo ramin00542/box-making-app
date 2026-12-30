@@ -49,6 +49,9 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.getString(KEY_WORKSHOP_ADDRESS, "").orEmpty(),
         showWorkshopContactOnInvoice =
             preferences.getBoolean(KEY_SHOW_WORKSHOP_CONTACT, true),
+        // هدف منفی معنا ندارد؛ مقدار خراب یا قدیمی صفر (تنظیم‌نشده) می‌شود.
+        monthlyGoalToman =
+            preferences.getLong(KEY_MONTHLY_GOAL, 0L).coerceAtLeast(0L),
     )
 
     override fun update(transform: (AppSettings) -> AppSettings) {
@@ -66,6 +69,7 @@ class SettingsRepositoryImpl @Inject constructor(
                     KEY_SHOW_WORKSHOP_CONTACT,
                     next.showWorkshopContactOnInvoice,
                 )
+                .putLong(KEY_MONTHLY_GOAL, next.monthlyGoalToman.coerceAtLeast(0L))
                 .apply()
             next
         }
@@ -81,6 +85,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_WORKSHOP_PHONE = "workshop_phone"
         const val KEY_WORKSHOP_ADDRESS = "workshop_address"
         const val KEY_SHOW_WORKSHOP_CONTACT = "show_workshop_contact_on_invoice"
+        const val KEY_MONTHLY_GOAL = "monthly_goal_toman"
     }
 }
 

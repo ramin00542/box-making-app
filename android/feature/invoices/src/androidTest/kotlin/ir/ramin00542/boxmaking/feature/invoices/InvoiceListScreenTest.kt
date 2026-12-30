@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
@@ -58,7 +59,12 @@ class InvoiceListScreenTest {
             }
         }
         composeRule.onNodeWithText("فاکتورها").assertIsDisplayed()
-        composeRule.onNodeWithText("فاکتور · فروشگاه نمونه").assertIsDisplayed()
+        // کارت تازه: شماره و مشتری بزرگ و شاخص‌های KPI جدا هستند.
+        composeRule.onNodeWithText("فاکتور ۱۰۰۱").assertIsDisplayed()
+        composeRule.onNodeWithText("فروشگاه نمونه").assertIsDisplayed()
+        composeRule.onNodeWithText("جمع کل").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("مانده").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("۳۳٪ پرداخت‌شده").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(InvoiceListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(InvoiceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)

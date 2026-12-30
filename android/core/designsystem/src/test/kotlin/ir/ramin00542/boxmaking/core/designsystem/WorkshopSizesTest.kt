@@ -14,7 +14,20 @@ class WorkshopSizesTest {
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
         assertEquals(58.dp, WorkshopSizes.BottomNavHeight)
         assertEquals(50.dp, WorkshopSizes.SearchHeight)
-        assertEquals(76.dp, WorkshopSizes.ListBottomPadding)
+        // بازطراحی نمونه مرجع: ناوبری شناور پایین‌تر می‌نشیند و
+        // پدینگ پایین فهرست برای دکمه + بیشتر شد.
+        assertEquals(88.dp, WorkshopSizes.ListBottomPadding)
         assertEquals(48.dp, WorkshopSizes.HeaderActionHeight)
+    }
+
+    @Test
+    fun `توکن‌های بازطراحی نمونه کارت گرد و دکمه بزرگ و فاصله سخاوتمند است`() {
+        assertEquals(20.dp, WorkshopSizes.ScreenPadding)
+        assertEquals(28.dp, WorkshopSizes.CardRadius)
+        assertEquals(22.dp, WorkshopSizes.CardPadding)
+        assertEquals(58.dp, WorkshopSizes.PrimaryButtonHeight)
+        assertTrue(WorkshopSizes.PrimaryButtonHeight > WorkshopSizes.HeaderActionHeight)
+        assertTrue(WorkshopSizes.CardGap >= 14.dp)
+        assertTrue(WorkshopSizes.SectionGap >= 12.dp)
     }
 }

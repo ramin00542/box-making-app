@@ -3,18 +3,20 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,12 +38,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** یک چیپ مبلغ آماده؛ مبلغ همیشه تومان ذخیره‌شده است و نمایش با واحد جاری. */
 data class AmountChipOption(
@@ -134,12 +144,7 @@ fun AmountChipsRow(
                 modifier = Modifier
                     .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(WorkshopColors.KraftSoft)
-                    .border(
-                        1.dp,
-                        WorkshopColors.Kraft.copy(alpha = 0.55f),
-                        RoundedCornerShape(50),
-                    )
+                    .background(WorkshopColors.Surface2)
                     .semantics {
                         role = Role.Button
                         contentDescription = "مبلغ آماده $text"
@@ -150,8 +155,8 @@ fun AmountChipsRow(
             ) {
                 Text(
                     text = text,
-                    color = WorkshopColors.KraftDeep,
-                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.Ink,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
@@ -161,9 +166,10 @@ fun AmountChipsRow(
 }
 
 /**
- * نوار پیشرفت بخش‌بخش: چند خانه جدا که به ترتیب پر می‌شوند؛ خانه
- * مرزی نیمه‌پر دیده می‌شود تا درصد واقعی گم نشود. در راست‌چین از
- * راست پر می‌شود و حرکتش با منحنی Carbon است.
+ * نوار پیشرفت بخش‌بخش ریز نمونه مرجع: خانه‌های باریک گرد سبز و
+ * خاکستری که به ترتیب پر می‌شوند؛ خانه مرزی نیمه‌پر دیده می‌شود تا
+ * درصد واقعی گم نشود. در راست‌چین از راست پر می‌شود و حرکتش با
+ * منحنی Carbon است. API قبلی حفظ شده است.
  */
 @Composable
 fun SegmentedProgressBar(
@@ -181,9 +187,9 @@ fun SegmentedProgressBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(12.dp)
+            .height(9.dp)
             .semantics { this.contentDescription = contentDescription },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         repeat(segments) { index ->
             val fill = (animated * segments - index).coerceIn(0f, 1f)
@@ -191,9 +197,8 @@ fun SegmentedProgressBar(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(WorkshopColors.Surface2)
-                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(4.dp)),
+                    .clip(RoundedCornerShape(50))
+                    .background(WorkshopColors.Surface2),
             ) {
                 if (fill > 0f) {
                     Box(
@@ -224,8 +229,7 @@ fun ExpenseCategoryIcon(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(WorkshopColors.KraftSoft)
-            .border(1.dp, WorkshopColors.Kraft.copy(alpha = 0.45f), CircleShape)
+            .background(WorkshopColors.Surface2)
             .semantics { contentDescription = "دسته خرج $categoryName" },
         contentAlignment = Alignment.Center,
     ) {
@@ -381,6 +385,499 @@ fun ExpenseCategoryIcon(
                     // نشان عمومی دسته تازه یا سایر
                     circle(0.50f, 0.50f, 0.34f)
                     circle(0.50f, 0.50f, 0.07f)
+                }
+            }
+        }
+    }
+}
+
+/** درصد فارسی با حداکثر یک رقم اعشار؛ صفر اضافی اعشار حذف می‌شود. */
+fun persianPercentText(valuePercent: Double): String {
+    if (!valuePercent.isFinite()) return "—"
+    val formatted = String.format(Locale.ROOT, "%.1f", abs(valuePercent))
+        .removeSuffix(".0")
+    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
+    val persian = formatted.map { ch ->
+        when {
+            ch.isDigit() -> persianDigits[ch - '0']
+            ch == '.' -> '٫'
+            else -> ch
+        }
+    }.joinToString("")
+    return "$persian٪"
+}
+
+/**
+ * متن تغییر درصدی شاخص: علامت مثبت و منفی و رقم فارسی؛ وقتی مبنای
+ * مقایسه نیست (null یا نامعتبر) خط تیره می‌آید تا عدد ساختگی ساخته
+ * نشود.
+ */
+fun kpiChangeText(changePercent: Double?): String {
+    if (changePercent == null || !changePercent.isFinite()) return "—"
+    val sign = when {
+        changePercent > 0.0 -> "+"
+        changePercent < 0.0 -> "−"
+        else -> ""
+    }
+    return sign + persianPercentText(changePercent)
+}
+
+/**
+ * کسر پیشرفت هدف از ورودی کارت هدف؛ بخش مالی کسر صفر تا یک می‌فرستد
+ * و مقدار بزرگ‌تر از یک درصد صفر تا صد حساب می‌شود تا هیچ‌کدام نوار
+ * را اشتباه پر نکنند.
+ */
+fun goalFraction(percent: Float): Float = when {
+    !percent.isFinite() -> 0f
+    percent <= 1f -> percent.coerceIn(0f, 1f)
+    else -> (percent / 100f).coerceIn(0f, 1f)
+}
+
+/** تعداد خانه پر نوار هدف از درصد صفر تا صد؛ برای نوار حدود چهل‌خانه‌ای نمونه. */
+fun goalFilledSegments(percent: Float, segments: Int = 40): Int {
+    if (segments <= 0 || !percent.isFinite()) return 0
+    return (percent.coerceIn(0f, 100f) / 100f * segments).roundToInt()
+        .coerceIn(0, segments)
+}
+
+/**
+ * سهم هر برش دونات از جمع برش‌های مثبت؛ مبلغ منفی سهم نمی‌گیرد و
+ * جمع صفر یعنی همه سهم‌ها صفرند تا دونات خالی و خاکستری بماند.
+ */
+fun donutShares(slices: List<DonutSlice>): List<Float> {
+    val total = slices.sumOf { it.valueToman.coerceAtLeast(0L) }
+    if (total <= 0L) return slices.map { 0f }
+    return slices.map { slice ->
+        slice.valueToman.coerceAtLeast(0L).toFloat() / total.toFloat()
+    }
+}
+
+/**
+ * رنگ برش‌های دونات در خانواده سبز و خاکستری و نارنجی معنایی پالت
+ * جاری؛ در هر دو تم روی کارت خوانا می‌مانند و راهنما برچسب و سهم را
+ * هم دارد تا معنا فقط به رنگ وابسته نباشد.
+ */
+internal fun donutSliceColors(): List<Color> = listOf(
+    WorkshopColors.Kraft,
+    WorkshopColors.Ok,
+    WorkshopColors.Warn,
+    WorkshopColors.Muted,
+    WorkshopColors.Danger,
+    WorkshopColors.KraftDeep,
+)
+
+/** یک شاخص جدول مالی؛ مبلغ تومان ذخیره‌شده و تغییر درصدی نسبت به دوره قبل. */
+data class KpiMetric(
+    val label: String,
+    val valueToman: Long,
+    val changePercent: Double?,
+    val statusLabel: String,
+    val statusPositive: Boolean?,
+)
+
+/**
+ * کارت جدول شاخص‌های مالی نمونه مرجع: ردیف‌های شاخص و مقدار و تغییر
+ * و وضعیت روی کارت تخت ذغالی خیلی گرد، با خط مویی بین ردیف‌ها. مبلغ
+ * با رقم غلتان و واحد جاری کاربر می‌آید، تغییر درصدی فارسی با علامت
+ * و رنگ سبز و قرمز است و وقتی مبنای مقایسه نیست خط تیره دارد.
+ * مثبت یا منفی بودن وضعیت را بخش مالی تعیین می‌کند، چون برای خرج
+ * افزایش عدد خوب نیست ولی برای سود خوب است.
+ */
+@Composable
+fun KpiTableCard(
+    title: String,
+    subtitle: String,
+    metrics: List<KpiMetric>,
+    modifier: Modifier = Modifier,
+) {
+    val unit = LocalCurrencyUnit.current
+    WorkshopCard(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.height(18.dp))
+        if (metrics.isEmpty()) {
+            Text(
+                text = "شاخصی برای این دوره نیست.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = WorkshopColors.Muted,
+            )
+            return@WorkshopCard
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KpiHeaderCell(text = "شاخص", modifier = Modifier.weight(0.95f))
+            KpiHeaderCell(text = "مقدار", modifier = Modifier.weight(1.55f))
+            KpiHeaderCell(text = "تغییر", modifier = Modifier.weight(0.65f))
+            KpiHeaderCell(text = "وضعیت", modifier = Modifier.weight(0.75f))
+        }
+        metrics.forEach { metric ->
+            Spacer(modifier = Modifier.height(10.dp))
+            DashedDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = metric.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .padding(end = 6.dp),
+                )
+                Box(modifier = Modifier.weight(1.55f)) {
+                    RollingMoneyText(
+                        amountToman = metric.valueToman,
+                        unit = unit,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = WorkshopColors.Ink,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                val change = metric.changePercent
+                Text(
+                    text = kpiChangeText(change),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when {
+                        change == null || !change.isFinite() || change == 0.0 ->
+                            WorkshopColors.Muted
+                        change > 0.0 -> WorkshopColors.Ok
+                        else -> WorkshopColors.Danger
+                    },
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(0.65f),
+                )
+                Row(
+                    modifier = Modifier.weight(0.75f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val statusColor = when (metric.statusPositive) {
+                        true -> WorkshopColors.Ok
+                        false -> WorkshopColors.Danger
+                        null -> WorkshopColors.Muted
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(statusColor),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = metric.statusLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 11.5.sp,
+                        ),
+                        color = statusColor,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** سرستون کوچک و کم‌رنگ جدول شاخص‌ها. */
+@Composable
+private fun KpiHeaderCell(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+        color = WorkshopColors.Muted,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = modifier,
+    )
+}
+
+/**
+ * کارت پیشرفت هدف نمونه مرجع: درصد بزرگ، نوار بخش‌بخش ریز حدود
+ * چهل خانه سبز و خاکستری با حرکت Carbon، مانده و پیام و دکمه کوچک
+ * ویرایش هدف. [percent] کسر صفر تا یک است (مقدار بزرگ‌تر از یک
+ * درصد صفر تا صد حساب می‌شود) و برچسب آماده‌اش جدا می‌آید تا
+ * قالب‌بندی عدد دست بخش مالی بماند.
+ */
+@Composable
+fun GoalProgressCard(
+    title: String,
+    percent: Float,
+    percentLabel: String,
+    remainingLabel: String,
+    message: String,
+    onEditGoal: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = goalFraction(percent)
+    WorkshopCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(WorkshopColors.Surface2)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "ویرایش هدف"
+                    }
+                    .clickable { onEditGoal() }
+                    .padding(horizontal = 15.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "ویرایش هدف",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = percentLabel,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 36.sp,
+                    lineHeight = 44.sp,
+                ),
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+            if (remainingLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = remainingLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 7.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        SegmentedProgressBar(
+            fraction = fraction,
+            segments = 40,
+            filledColor = WorkshopColors.Kraft,
+            contentDescription = "پیشرفت هدف $percentLabel",
+        )
+        if (message.isNotBlank()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = WorkshopColors.Muted,
+            )
+        }
+    }
+}
+
+/** یک برش دونات؛ مبلغ تومان ذخیره‌شده و سهمش از جمع برش‌ها حساب می‌شود. */
+data class DonutSlice(
+    val label: String,
+    val valueToman: Long,
+)
+
+/**
+ * کارت دونات نمونه مرجع با رسم Canvas خود برنامه و بدون کتابخانه
+ * تازه: حلقه بخش‌بخش با عدد کل وسط و راهنمای دسته‌ها با سهم درصدی
+ * کنار آن. جمع و برچسب کل آماده از بخش مالی می‌آید تا واحد پول و
+ * قالب عدد همان‌جا تعیین شود.
+ */
+@Composable
+fun DonutChartCard(
+    title: String,
+    totalLabel: String,
+    totalValueLabel: String,
+    slices: List<DonutSlice>,
+    modifier: Modifier = Modifier,
+) {
+    val shares = donutShares(slices)
+    val colors = donutSliceColors()
+    val trackColor = WorkshopColors.Surface2
+    val summary = slices.mapIndexed { index, slice ->
+        "${slice.label} ${persianPercentText(shares[index] * 100.0)}"
+    }.joinToString("، ")
+    WorkshopCard(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(148.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .size(148.dp)
+                        .semantics {
+                            contentDescription = if (summary.isBlank()) {
+                                "$title: داده‌ای نیست"
+                            } else {
+                                "$title: $summary"
+                            }
+                        },
+                ) {
+                    val strokeWidth = 22.dp.toPx()
+                    val inset = strokeWidth / 2f
+                    val arcSize = Size(
+                        width = size.width - strokeWidth,
+                        height = size.height - strokeWidth,
+                    )
+                    val topLeft = Offset(inset, inset)
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth),
+                    )
+                    var startAngle = -90f
+                    val visibleSlices = shares.count { it > 0f }
+                    shares.forEachIndexed { index, share ->
+                        if (share <= 0f) return@forEachIndexed
+                        val fullSweep = share * 360f
+                        // فاصله باریک بین برش‌ها مثل نمونه؛ برش تنها
+                        // حلقه کامل می‌ماند و فاصله ندارد.
+                        val gap = if (visibleSlices > 1) 3f else 0f
+                        val sweep = (fullSweep - gap).coerceAtLeast(1f)
+                        drawArc(
+                            color = colors[index % colors.size],
+                            startAngle = startAngle + gap / 2f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(
+                                width = strokeWidth,
+                                cap = StrokeCap.Round,
+                            ),
+                        )
+                        startAngle += fullSweep
+                    }
+                }
+                Column(
+                    modifier = Modifier.padding(horizontal = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = totalLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 11.sp,
+                        ),
+                        color = WorkshopColors.Muted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = totalValueLabel,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                        ),
+                        color = WorkshopColors.Ink,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(18.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                if (slices.isEmpty()) {
+                    Text(
+                        text = "داده‌ای برای این دوره نیست.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = WorkshopColors.Muted,
+                    )
+                }
+                slices.forEachIndexed { index, slice ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(colors[index % colors.size]),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = slice.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = persianPercentText(shares[index] * 100.0),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

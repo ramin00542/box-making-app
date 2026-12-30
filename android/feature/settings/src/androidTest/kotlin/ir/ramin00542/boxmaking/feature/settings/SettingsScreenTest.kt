@@ -1,8 +1,11 @@
 package ir.ramin00542.boxmaking.feature.settings
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsScreen
@@ -29,8 +32,12 @@ class SettingsScreenTest {
             }
         }
         composeRule.onNodeWithText("تنظیمات").assertIsDisplayed()
-        composeRule.onNodeWithText("نام کارگاه").assertIsDisplayed()
-        composeRule.onNodeWithText("تم برنامه").assertIsDisplayed()
-        composeRule.onNodeWithText("واحد پول").assertIsDisplayed()
+        // کارت خلاصه KPI بالای تنظیمات و وضعیت تم با نقطه و برچسب.
+        composeRule.onNodeWithText("کارگاه جعبه‌سازی").assertIsDisplayed()
+        composeRule.onNodeWithText("تم سیستم").assertIsDisplayed()
+        composeRule.onNodeWithText("نام کارگاه").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("تم برنامه").performScrollTo().assertIsDisplayed()
+        // «واحد پول» هم در خلاصه KPI است و هم برچسب انتخاب‌گر.
+        composeRule.onAllNodesWithText("واحد پول").assertCountEquals(2)
     }
 }
