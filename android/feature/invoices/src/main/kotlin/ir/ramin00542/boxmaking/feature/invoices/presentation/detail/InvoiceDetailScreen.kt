@@ -546,13 +546,14 @@ fun InvoiceDetailScreen(
                     // چیپ مبلغ آماده: مانده کامل، نصف مانده و مبلغ‌های
                     // گرد کوچک‌تر از مانده؛ با واحد جاری در فیلد نوشته
                     // می‌شود و از مانده بیشتر نمی‌شود.
+                    val paymentCurrencyUnit = LocalCurrencyUnit.current
                     AmountChipsRow(
                         options = paymentAmountChips(invoice.remaining),
-                        unit = LocalCurrencyUnit.current,
+                        unit = paymentCurrencyUnit,
                         onPick = { amountToman ->
                             onPaymentTextChange(
                                 amountToman.toMoneyInputText(
-                                    LocalCurrencyUnit.current,
+                                    paymentCurrencyUnit,
                                 ),
                             )
                         },
