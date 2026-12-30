@@ -149,18 +149,18 @@ val LocalWorkshopName = staticCompositionLocalOf { "" }
  * بلندتر هیچ کادری را بزرگ نکند.
  */
 object WorkshopSizes {
-    val ScreenPadding = 14.dp
-    val HeaderHeight = 88.dp
-    val HeaderVerticalPadding = 6.dp
-    val HeaderActionWidth = 118.dp
-    val HeaderActionHeight = 46.dp
-    val SearchHeight = 56.dp
-    val SectionGap = 10.dp
-    val CardGap = 12.dp
+    val ScreenPadding = 12.dp
+    val HeaderHeight = 68.dp
+    val HeaderVerticalPadding = 4.dp
+    val HeaderActionWidth = 108.dp
+    val HeaderActionHeight = 42.dp
+    val SearchHeight = 50.dp
+    val SectionGap = 8.dp
+    val CardGap = 10.dp
     val EmptyStateHeight = 224.dp
-    val BottomNavHeight = 68.dp
-    val BottomNavHorizontalPadding = 12.dp
-    val BottomNavBottomPadding = 8.dp
+    val BottomNavHeight = 58.dp
+    val BottomNavHorizontalPadding = 10.dp
+    val BottomNavBottomPadding = 6.dp
     val FieldHeight = 60.dp
 }
 
