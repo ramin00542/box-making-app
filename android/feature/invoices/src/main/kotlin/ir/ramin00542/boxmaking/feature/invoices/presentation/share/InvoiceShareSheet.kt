@@ -45,16 +45,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
-import ir.ramin00542.boxmaking.core.common.ThemeMode
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.invoiceShareText
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.isSystemInDarkTheme
 
 /**
  * برگه انتخاب مدل ارسال سند: متن، عکس PNG، PDF و فایل اکسل CSV.
@@ -71,15 +70,10 @@ fun InvoiceShareSheet(
     currencyUnit: CurrencyUnit,
     onDismiss: () -> Unit,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val systemDark = isSystemInDarkTheme()
-    val darkTheme = when (settings.themeMode) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
     var busyFormat by remember { mutableStateOf<InvoiceShareFormat?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
     // کلید ارسال متن همراه فایل؛ انتخاب کاربر ماندگار ذخیره می‌شود و
@@ -100,7 +94,7 @@ fun InvoiceShareSheet(
                 )
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    invoiceShareText(invoice, settings, currencyUnit),
+                    invoiceShareText(invoice, settings, currencyUnit, customerInfo),
                 )
             }
             context.startActivity(
@@ -122,16 +116,17 @@ fun InvoiceShareSheet(
                             invoice = invoice,
                             settings = settings,
                             currencyUnit = currencyUnit,
-                            darkTheme = darkTheme,
+                            customerInfo = customerInfo,
                         )
                         InvoiceShareFormat.PDF -> InvoiceDocumentRenderer.renderPdf(
                             context = context,
                             invoice = invoice,
                             settings = settings,
                             currencyUnit = currencyUnit,
+                            customerInfo = customerInfo,
                         )
                         InvoiceShareFormat.CSV ->
-                            invoiceCsvText(invoice, settings, currencyUnit)
+                            invoiceCsvText(invoice, settings, currencyUnit, customerInfo)
                                 .toByteArray(Charsets.UTF_8)
                         InvoiceShareFormat.TEXT -> error("مدل متنی فایل ندارد")
                     }
@@ -163,6 +158,7 @@ fun InvoiceShareSheet(
                                 invoice,
                                 settings,
                                 currencyUnit,
+                                customerInfo,
                             ),
                         )
                     }

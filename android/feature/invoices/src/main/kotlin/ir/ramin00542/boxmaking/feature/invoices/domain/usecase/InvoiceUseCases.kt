@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -38,6 +39,15 @@ class ObserveInvoiceUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
     operator fun invoke(id: Long): Flow<Invoice?> = repository.observeInvoice(id)
+}
+
+class ObserveInvoiceCustomerExportInfoUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    operator fun invoke(
+        customerId: Long?,
+    ): Flow<InvoiceCustomerExportInfo> =
+        repository.observeCustomerExportInfo(customerId)
 }
 
 class GetInvoiceUseCase @Inject constructor(

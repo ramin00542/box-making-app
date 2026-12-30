@@ -15,6 +15,7 @@ import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -29,6 +30,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.AddQuickCustomerU
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.GetInvoiceUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerExportInfoUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerOptionsUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceTemplateOptionsUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceResult
@@ -39,6 +41,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -181,6 +186,8 @@ class InvoiceEditViewModel @Inject constructor(
     private val saveInvoice: SaveInvoiceUseCase,
     private val suggestNextNumber: SuggestNextInvoiceNumberUseCase,
     observeCustomerOptions: ObserveInvoiceCustomerOptionsUseCase,
+    private val observeCustomerExportInfo:
+        ObserveInvoiceCustomerExportInfoUseCase,
     observeTemplateOptions: ObserveInvoiceTemplateOptionsUseCase,
     private val addQuickCustomer: AddQuickCustomerUseCase,
     private val settingsRepository: SettingsRepository,
@@ -222,6 +229,24 @@ class InvoiceEditViewModel @Inject constructor(
 
     private var initialState: InvoiceEditUiState? =
         if (invoiceId == 0L) _uiState.value else null
+
+    /**
+     * نشانی و مانده کل حساب مشتری انتخاب‌شده فرم برای پیش‌نمایش و
+     * خروجی؛ مانده از فاکتورهای صادرشده ثبت‌شده همان مشتری است.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val customerExportInfo: StateFlow<InvoiceCustomerExportInfo> =
+        _uiState
+            .map { it.customerId }
+            .distinctUntilChanged()
+            .flatMapLatest { customerId ->
+                observeCustomerExportInfo(customerId)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = InvoiceCustomerExportInfo(),
+            )
 
     val customerOptions: StateFlow<List<InvoiceCustomerOption>> =
         observeCustomerOptions().stateIn(

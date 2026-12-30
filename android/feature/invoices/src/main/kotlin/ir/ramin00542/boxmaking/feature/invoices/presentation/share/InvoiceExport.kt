@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.core.common.toDisplayMoneyValue
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import java.util.Calendar
 
@@ -99,6 +100,112 @@ fun invoiceExportDateText(millis: Long): String {
         jalali.year.toPersianText()
 }
 
+/**
+ * پانویس ثابت سند خروجی با متن خود برنامه؛ نام و تبلیغ هیچ سایت یا
+ * برنامه دیگری در سند کاربر نمی‌آید.
+ */
+const val INVOICE_DOCUMENT_FOOTER: String =
+    "این سند با برنامه مدیریت کارگاه جعبه‌سازی ساخته شده است؛ " +
+        "مسئولیت درستی اطلاعات و محتوای سند بر عهده صادرکننده است."
+
+/** برچسب مانده کل مشتری با مبنای روشن؛ با مانده همین سند یکی نیست. */
+const val CUSTOMER_TOTAL_REMAINING_LABEL: String =
+    "مانده کل حساب مشتری (همه فاکتورهای صادرشده)"
+
+/** عدد مبلغ جدول سند با رقم فارسی و جداکننده هزارگان، بدون نام واحد. */
+fun invoiceMoneyNumberText(
+    amountToman: Long,
+    currencyUnit: CurrencyUnit,
+): String = amountToman.toDisplayMoneyValue(currencyUnit).toPersianText()
+
+/** یک ردیف جدول اقلام سند خروجی؛ مبلغ‌ها تومان صحیح‌اند. */
+data class InvoiceTableRow(
+    val number: Int,
+    val description: String,
+    val unitPriceToman: Long,
+    val quantity: Int,
+    val unit: String,
+    /** تخفیف کل همین ردیف: تخفیف هر واحد × تعداد. */
+    val discountToman: Long,
+    val lineTotalToman: Long,
+)
+
+/**
+ * ردیف‌های جدول اقلام از ردیف‌های سند؛ ستون تخفیف جمع تخفیف همان
+ * ردیف است تا با فی و مقدار و قیمت کل بخواند:
+ * قیمت کل = مقدار × فی − تخفیف ردیف. سرریز اشباع می‌شود.
+ */
+fun invoiceTableRows(invoice: Invoice): List<InvoiceTableRow> =
+    invoice.items.mapIndexed { index, item ->
+        val discount = try {
+            Math.multiplyExact(
+                item.quantity.toLong(),
+                item.unitDiscountAmount,
+            )
+        } catch (e: ArithmeticException) {
+            Long.MAX_VALUE
+        }
+        InvoiceTableRow(
+            number = index + 1,
+            description = item.description,
+            unitPriceToman = item.unitPrice,
+            quantity = item.quantity,
+            unit = item.unit,
+            discountToman = discount,
+            lineTotalToman = item.lineTotal,
+        )
+    }
+
+/** یک ردیف جدول جمع‌های سند خروجی؛ مبلغ تومان صحیح است. */
+data class InvoiceTotalsRow(
+    val label: String,
+    val amountToman: Long,
+    val emphasized: Boolean = false,
+)
+
+/**
+ * ردیف‌های جمع سند به همان ترتیب محاسبه: جمع اقلام، درصد اضافه،
+ * تخفیف، هزینه اضافی، مالیات، مبلغ کل برجسته، پرداخت‌شده و مانده
+ * همین سند. ردیف صفرِ اختیاری‌ها نمی‌آید تا جدول شلوغ نشود.
+ */
+fun invoiceTotalsRows(invoice: Invoice): List<InvoiceTotalsRow> {
+    val rows = mutableListOf<InvoiceTotalsRow>()
+    rows += InvoiceTotalsRow("جمع اقلام", invoice.subtotal)
+    if (invoice.surchargeAmount > 0) {
+        rows += InvoiceTotalsRow(
+            "درصد اضافه (${invoice.surchargePercent.toPersianMeasureText()}٪)",
+            invoice.surchargeAmount,
+        )
+    }
+    if (invoice.discount > 0) {
+        rows += InvoiceTotalsRow("تخفیف", invoice.discount)
+    }
+    if (invoice.extraFee > 0) {
+        rows += InvoiceTotalsRow(
+            invoice.extraFeeLabel?.takeIf { it.isNotBlank() }
+                ?: "هزینه اضافی",
+            invoice.extraFee,
+        )
+    }
+    if (invoice.vatEnabled && invoice.vatAmount > 0) {
+        rows += InvoiceTotalsRow(
+            "مالیات بر ارزش افزوده " +
+                "(${invoice.vatPercent.toPersianMeasureText()}٪)",
+            invoice.vatAmount,
+        )
+    }
+    rows += InvoiceTotalsRow("مبلغ کل", invoice.total, emphasized = true)
+    if (invoice.paidAmount > 0) {
+        rows += InvoiceTotalsRow("پرداخت‌شده", invoice.paidAmount)
+    }
+    rows += InvoiceTotalsRow(
+        "مانده همین سند",
+        invoice.remaining,
+        emphasized = true,
+    )
+    return rows
+}
+
 /** توضیحات چاپی مؤثر سند؛ یادداشت داخلی هرگز در خروجی نمی‌آید. */
 fun invoicePrintNotes(invoice: Invoice, settings: AppSettings): String? =
     invoice.printNotes?.takeIf { it.isNotBlank() }
@@ -113,6 +220,7 @@ fun invoiceCsvText(
     invoice: Invoice,
     settings: AppSettings,
     currencyUnit: CurrencyUnit,
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ): String {
     val unit = currencyUnit.label
     fun money(amountToman: Long): String =
@@ -133,6 +241,9 @@ fun invoiceCsvText(
     rows += listOf("سند", invoiceDocumentTitle(invoice))
     rows += listOf("شماره سند", invoice.number)
     rows += listOf("مشتری", invoice.displayCustomer)
+    customerInfo.address?.takeIf { it.isNotBlank() }?.let { address ->
+        rows += listOf("نشانی مشتری", address)
+    }
     rows += listOf("تاریخ صدور", invoiceExportDateText(invoice.issuedAt))
     invoice.dueAt?.let { dueAt ->
         rows += listOf("تاریخ سررسید", invoiceExportDateText(dueAt))
@@ -190,7 +301,10 @@ fun invoiceCsvText(
     if (invoice.paidAmount > 0) {
         rows += listOf("پرداخت‌شده", money(invoice.paidAmount))
     }
-    rows += listOf("مانده", money(invoice.remaining))
+    rows += listOf("مانده همین سند", money(invoice.remaining))
+    customerInfo.totalRemainingToman?.let { totalRemaining ->
+        rows += listOf(CUSTOMER_TOTAL_REMAINING_LABEL, money(totalRemaining))
+    }
     invoicePrintNotes(invoice, settings)?.let { notes ->
         rows.add(emptyList())
         rows += listOf("توضیحات", notes)

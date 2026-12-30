@@ -12,11 +12,13 @@ import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerExportInfoUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentResult
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentUseCase
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -58,6 +63,8 @@ data class InvoiceDetailUiState(
 class InvoiceDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeInvoice: ObserveInvoiceUseCase,
+    private val observeCustomerExportInfo:
+        ObserveInvoiceCustomerExportInfoUseCase,
     private val recordPayment: RecordPaymentUseCase,
     private val markPaid: MarkInvoicePaidUseCase,
     private val setStatus: SetInvoiceStatusUseCase,
@@ -75,6 +82,24 @@ class InvoiceDetailViewModel @Inject constructor(
 
     /** تنظیمات کارگاه برای سربرگ پیش‌نمایش فاکتور. */
     val settings: StateFlow<AppSettings> = settingsRepository.settings
+
+    /**
+     * نشانی و مانده کل حساب مشتری سند برای پیش‌نمایش و خروجی؛ با عوض
+     * شدن مشتری سند دوباره خوانده می‌شود.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val customerExportInfo: StateFlow<InvoiceCustomerExportInfo> =
+        observeInvoice(invoiceId)
+            .map { it?.customerId }
+            .distinctUntilChanged()
+            .flatMapLatest { customerId ->
+                observeCustomerExportInfo(customerId)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = InvoiceCustomerExportInfo(),
+            )
 
     private val local = MutableStateFlow(InvoiceDetailUiState(isLoading = false))
 

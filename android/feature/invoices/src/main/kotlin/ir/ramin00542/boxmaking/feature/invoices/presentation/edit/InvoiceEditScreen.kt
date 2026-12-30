@@ -73,6 +73,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
@@ -91,6 +92,8 @@ fun InvoiceEditRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customerOptions by viewModel.customerOptions.collectAsStateWithLifecycle()
+    val customerExportInfo by viewModel.customerExportInfo
+        .collectAsStateWithLifecycle()
     val templateOptions by viewModel.templateOptions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isSaved) {
@@ -121,6 +124,7 @@ fun InvoiceEditRoute(
         onClearNewForm = viewModel::clearNewForm,
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,
+        customerInfo = customerExportInfo,
         onBack = onBack,
     )
 }
@@ -147,6 +151,7 @@ fun InvoiceEditScreen(
     onAddQuickCustomer: (String) -> Unit = {},
     onClearNewForm: () -> Unit = {},
     onShareTextWithFileChange: (Boolean) -> Unit = {},
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
     onBack: () -> Unit,
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
@@ -161,6 +166,7 @@ fun InvoiceEditScreen(
             currencyUnit = uiState.currencyUnit,
             onDismiss = { showPreview = false },
             onShareTextWithFileChange = onShareTextWithFileChange,
+            customerInfo = customerInfo,
         )
     }
     if (showCustomerPicker) {

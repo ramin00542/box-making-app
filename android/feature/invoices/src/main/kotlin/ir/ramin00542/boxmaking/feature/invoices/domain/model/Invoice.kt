@@ -235,9 +235,21 @@ data class InvoiceCustomerOption(
     val name: String,
     val brand: String?,
     val mobile: String? = null,
+    val address: String? = null,
 ) {
     val label: String get() = if (brand.isNullOrBlank()) name else "$name · $brand"
 }
+
+/**
+ * اطلاعات مشتری برای خروجی سند: نشانی و مانده کل حساب او.
+ * مانده کل فقط فاکتورهای صادرشده و مانده‌دار همان مشتری است؛
+ * پیش‌فاکتور و پیش‌نویس و لغوشده در آن نیست و با مانده همین سند
+ * یکی نیست. null یعنی مشتری ثبت‌شده‌ای وصل نیست یا داده‌ای نیست.
+ */
+data class InvoiceCustomerExportInfo(
+    val address: String? = null,
+    val totalRemainingToman: Long? = null,
+)
 
 /** گزینه انتخاب قالب در ردیف فاکتور؛ شرح از نام و ابعاد پر می‌شود. */
 data class InvoiceTemplateOption(

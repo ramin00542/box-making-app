@@ -10,6 +10,7 @@ import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.invoiceShareText
@@ -56,16 +57,30 @@ class InvoicePreviewTest {
                     settings = settings,
                     currencyUnit = CurrencyUnit.TOMAN,
                     onDismiss = {},
+                    customerInfo = InvoiceCustomerExportInfo(
+                        address = "نشانی مشتری نمونه",
+                        totalRemainingToman = 2_000_000,
+                    ),
                 )
             }
         }
         composeRule.onNodeWithText("کارگاه نمونه").assertIsDisplayed()
+        composeRule.onNodeWithText("نشانی: نشانی مشتری نمونه")
+            .assertIsDisplayed()
+        // جدول اقلام ستونی مدل نمونه است.
+        composeRule.onNodeWithText("اقلام").assertIsDisplayed()
+        composeRule.onNodeWithText("فی (تومان)").assertIsDisplayed()
+        composeRule.onNodeWithText("مقدار").assertIsDisplayed()
+        composeRule.onNodeWithText("قیمت کل (تومان)").assertIsDisplayed()
         composeRule.onNodeWithText("تلفن: ۰۹۱۲۱۱۱۱۱۱۱").assertIsDisplayed()
         composeRule.onNodeWithText("نشانی: نشانی نمونه").assertIsDisplayed()
         composeRule.onNodeWithText("توضیحات چاپی نمونه")
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithText("یادداشت داخلی محرمانه").assertDoesNotExist()
+        composeRule.onNodeWithText(
+            "مانده کل حساب مشتری (همه فاکتورهای صادرشده)",
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test

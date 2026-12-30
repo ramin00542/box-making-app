@@ -15,6 +15,7 @@ import ir.ramin00542.boxmaking.feature.invoices.data.mapper.toDomain
 import ir.ramin00542.boxmaking.feature.invoices.data.mapper.toEntity
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -26,6 +27,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** پیاده‌سازی محلی Repository فاکتور با Room؛ آفلاین و روی گوشی. */
@@ -310,6 +313,25 @@ class InvoiceRepositoryImpl @Inject constructor(
             ) > 0
         }
 
+    override fun observeCustomerExportInfo(
+        customerId: Long?,
+    ): Flow<InvoiceCustomerExportInfo> {
+        if (customerId == null) return flowOf(InvoiceCustomerExportInfo())
+        return combine(
+            customerDao.observeById(customerId),
+            invoiceDao.observeCustomerOpenRemaining(customerId),
+        ) { customer, totalRemaining ->
+            if (customer == null) {
+                InvoiceCustomerExportInfo()
+            } else {
+                InvoiceCustomerExportInfo(
+                    address = customer.address?.takeIf { it.isNotBlank() },
+                    totalRemainingToman = totalRemaining,
+                )
+            }
+        }
+    }
+
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =
         customerDao.observeOptions().map { customers ->
             customers.map {
@@ -318,6 +340,7 @@ class InvoiceRepositoryImpl @Inject constructor(
                     name = it.name,
                     brand = it.brand,
                     mobile = it.mobile,
+                    address = it.address,
                 )
             }
         }

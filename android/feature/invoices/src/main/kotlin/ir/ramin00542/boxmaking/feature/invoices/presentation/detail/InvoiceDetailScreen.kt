@@ -69,6 +69,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -93,6 +94,8 @@ fun InvoiceDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val customerExportInfo by viewModel.customerExportInfo
+        .collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isDeleted) {
         if (uiState.isDeleted) onBack()
     }
@@ -115,6 +118,7 @@ fun InvoiceDetailRoute(
         settings = settings,
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,
+        customerInfo = customerExportInfo,
     )
 }
 
@@ -138,6 +142,7 @@ fun InvoiceDetailScreen(
     onReceiptPhotoPathChange: (String?) -> Unit = {},
     settings: AppSettings,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
@@ -153,6 +158,7 @@ fun InvoiceDetailScreen(
             currencyUnit = LocalCurrencyUnit.current,
             onDismiss = { showPreview = false },
             onShareTextWithFileChange = onShareTextWithFileChange,
+            customerInfo = customerInfo,
         )
     }
     if (showShareSheet && uiState.invoice != null) {
@@ -162,6 +168,7 @@ fun InvoiceDetailScreen(
             currencyUnit = LocalCurrencyUnit.current,
             onDismiss = { showShareSheet = false },
             onShareTextWithFileChange = onShareTextWithFileChange,
+            customerInfo = customerInfo,
         )
     }
     val invoice = uiState.invoice

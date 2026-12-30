@@ -120,6 +120,19 @@ interface InvoiceDao {
     )
     fun observeOpenRemaining(): Flow<Long>
 
+    /**
+     * مانده کل حساب یک مشتری برای خروجی سند: فقط فاکتور صادرشده و
+     * مانده‌دار خودش؛ پیش‌فاکتور و پیش‌نویس و لغوشده حساب نمی‌شوند.
+     */
+    @Query(
+        """
+        SELECT IFNULL(SUM(total - paidAmount), 0) FROM invoices
+        WHERE customerId = :customerId
+            AND type = 'invoice' AND status IN ('issued', 'partial')
+        """,
+    )
+    fun observeCustomerOpenRemaining(customerId: Long): Flow<Long>
+
     /** دفتر پرداخت یک سند، از قدیمی‌ترین پرداخت. */
     @Query(
         "SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId " +

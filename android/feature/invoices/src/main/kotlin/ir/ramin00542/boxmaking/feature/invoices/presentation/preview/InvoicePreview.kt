@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,32 +25,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
-import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
-import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
-import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
-import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.CUSTOMER_TOTAL_REMAINING_LABEL
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.INVOICE_DOCUMENT_FOOTER
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareSheet
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceDocumentTitle
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceMoneyNumberText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoicePrintNotes
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTableRows
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTotalsRows
+
+// پالت برگه سند؛ همیشه روشن و چاپی است و تم برنامه خرابش نمی‌کند.
+private object DocumentPaper {
+    val Bg = Color(0xFFFFFFFF)
+    val HeaderBand = Color(0xFFF3EEDD)
+    val CustomerBar = Color(0xFFF8F4E6)
+    val TableHeader = Color(0xFFE9E4CC)
+    val TotalBand = Color(0xFFE9E4CC)
+    val Olive = Color(0xFF5F6F1F)
+    val OliveStrip = Color(0xFF6B7A2A)
+    val Ink = Color(0xFF1A1A14)
+    val Muted = Color(0xFF5C5C50)
+    val Line = Color(0xFFCFC8A8)
+}
 
 /**
- * پیش‌نمایش تمیز سند شبیه برگه فاکتور؛ یادداشت داخلی هرگز اینجا نمی‌آید و
- * فقط توضیحات چاپی دیده می‌شود. دکمه اشتراک‌گذاری برگه انتخاب مدل ارسال
+ * پیش‌نمایش سند به مدل برگه جدولی خروجی: سربرگ کرمی و زیتونی با عنوان
+ * وسط و مشخصات کارگاه و تاریخ و شماره، نوار مشتری با نشانی، جدول
+ * اقلام ستونی، توضیحات چاپی جدا، جدول جمع‌ها با مبلغ کل برجسته،
+ * مانده کل حساب مشتری و پانویس خود برنامه. برگه همیشه روشن است تا
+ * در تم تیره هم همان چیزی دیده شود که مشتری می‌گیرد. یادداشت داخلی
+ * هرگز اینجا نمی‌آید. دکمه اشتراک‌گذاری برگه انتخاب مدل ارسال
  * (متن، عکس، PDF و فایل اکسل) را باز می‌کند.
  */
 @Composable
@@ -59,6 +83,7 @@ fun InvoicePreviewDialog(
     currencyUnit: CurrencyUnit,
     onDismiss: () -> Unit,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ) {
     var showShareSheet by remember { mutableStateOf(false) }
     if (showShareSheet) {
@@ -68,6 +93,7 @@ fun InvoicePreviewDialog(
             currencyUnit = currencyUnit,
             onDismiss = { showShareSheet = false },
             onShareTextWithFileChange = onShareTextWithFileChange,
+            customerInfo = customerInfo,
         )
     }
     Dialog(
@@ -90,160 +116,81 @@ fun InvoicePreviewDialog(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(WorkshopColors.Surface)
-                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(32.dp))
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .background(DocumentPaper.Bg)
+                    .border(
+                        1.dp,
+                        DocumentPaper.Line,
+                        androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                    )
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (settings.workshopName.isNotBlank()) {
-                    Text(
-                        text = settings.workshopName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WorkshopColors.KraftDeep,
-                    )
-                }
-                if (settings.showWorkshopContactOnInvoice) {
-                    if (settings.workshopPhone.isNotBlank()) {
-                        Text(
-                            text = "تلفن: ${settings.workshopPhone.toPersianDigits()}",
-                            color = WorkshopColors.Muted,
-                        )
-                    }
-                    if (settings.workshopAddress.isNotBlank()) {
-                        Text(
-                            text = "نشانی: ${settings.workshopAddress}",
-                            color = WorkshopColors.Muted,
-                        )
-                    }
-                }
-                DashedDivider()
-                KpiRow(
-                    label = "شماره سند",
-                    value = invoice.number.toPersianDigits(),
-                )
-                KpiRow(label = "مشتری", value = invoice.displayCustomer)
-                KpiRow(
-                    label = "تاریخ صدور",
-                    value = formatPersianDate(invoice.issuedAt),
-                )
-                invoice.dueAt?.let { dueAt ->
-                    KpiRow(
-                        label = "تاریخ سررسید",
-                        value = formatPersianDate(dueAt),
-                    )
-                }
-                KpiRow(label = "وضعیت سند", value = invoice.status.label)
-                KpiRow(
-                    label = "وضعیت ارسال",
-                    value = invoice.deliveryStatus.label,
-                )
-                DashedDivider()
+                DocumentHeader(invoice, settings)
+                DocumentCustomerBar(invoice, customerInfo)
                 Text(
-                    text = "ردیف‌ها",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = "وضعیت سند: ${invoice.status.label} · " +
+                        "وضعیت ارسال: ${invoice.deliveryStatus.label}",
+                    color = DocumentPaper.Muted,
+                    fontSize = 11.sp,
                 )
-                invoice.items.forEachIndexed { index, item ->
+                DocumentItemsTable(invoice, currencyUnit)
+                // سند قدیمی بدون توضیحات چاپی، توضیحات پیش‌فرض تنظیمات
+                // را در پیش‌نمایش می‌بیند؛ روی خود سند ذخیره نمی‌شود.
+                invoicePrintNotes(invoice, settings)?.let { notes ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(WorkshopColors.Surface2)
-                            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .border(0.8.dp, DocumentPaper.Line)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "${(index + 1).toPersianText()}. ${item.description}",
+                            text = "توضیحات",
+                            color = DocumentPaper.Olive,
                             fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
                         )
                         Text(
-                            text = "${item.quantity.toPersianText()} ${item.unit} × " +
-                                item.unitPrice.toMoneyText(currencyUnit),
-                            color = WorkshopColors.Muted,
+                            text = notes,
+                            color = DocumentPaper.Ink,
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp,
                         )
-                        if (item.unitDiscountValue > 0) {
-                            Text(
-                                text = "تخفیف واحد: " + when (item.unitDiscountMode) {
-                                    UnitDiscountMode.AMOUNT ->
-                                        item.unitDiscountAmount
-                                            .toMoneyText(currencyUnit)
-                                    UnitDiscountMode.PERCENT ->
-                                        "${(item.unitDiscountValue / 100.0)
-                                            .toPersianMeasureText()}٪ (" +
-                                            item.unitDiscountAmount
-                                                .toMoneyText(currencyUnit) + ")"
-                                },
-                                color = WorkshopColors.Muted,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(text = "جمع ردیف", color = WorkshopColors.Muted)
-                            RollingMoneyText(
-                                amountToman = item.lineTotal,
-                                unit = currencyUnit,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
                     }
                 }
-                DashedDivider()
-                PreviewMoneyRow("جمع ردیف‌ها", invoice.subtotal, currencyUnit)
-                if (invoice.surchargeAmount > 0) {
-                    PreviewMoneyRow(
-                        "درصد اضافه (${invoice.surchargePercent
-                            .toPersianMeasureText()}٪)",
-                        invoice.surchargeAmount,
-                        currencyUnit,
-                    )
+                DocumentTotalsTable(invoice, currencyUnit)
+                customerInfo.totalRemainingToman?.let { totalRemaining ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = CUSTOMER_TOTAL_REMAINING_LABEL,
+                            color = DocumentPaper.Ink,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = totalRemaining.toMoneyText(currencyUnit),
+                            color = DocumentPaper.Olive,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                        )
+                    }
                 }
-                if (invoice.discount > 0) {
-                    PreviewMoneyRow("تخفیف", invoice.discount, currencyUnit)
-                }
-                if (invoice.extraFee > 0) {
-                    PreviewMoneyRow(
-                        invoice.extraFeeLabel?.takeIf { it.isNotBlank() }
-                            ?: "هزینه اضافی",
-                        invoice.extraFee,
-                        currencyUnit,
-                    )
-                }
-                if (invoice.vatEnabled && invoice.vatAmount > 0) {
-                    PreviewMoneyRow(
-                        "مالیات بر ارزش افزوده (${invoice.vatPercent
-                            .toPersianMeasureText()}٪)",
-                        invoice.vatAmount,
-                        currencyUnit,
-                    )
-                }
-                PreviewMoneyRow("جمع کل", invoice.total, currencyUnit, bold = true)
-                if (invoice.paidAmount > 0) {
-                    PreviewMoneyRow(
-                        "پرداخت‌شده",
-                        invoice.paidAmount,
-                        currencyUnit,
-                    )
-                }
-                PreviewMoneyRow("مانده", invoice.remaining, currencyUnit, bold = true)
-                // سند قدیمی بدون توضیحات چاپی، توضیحات پیش‌فرض تنظیمات
-                // را در پیش‌نمایش می‌بیند؛ روی خود سند ذخیره نمی‌شود.
-                val previewNotes = invoicePrintNotes(invoice, settings)
-                if (previewNotes != null) {
-                    DashedDivider()
-                    Text(
-                        text = "توضیحات",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(text = previewNotes, color = WorkshopColors.Muted)
-                }
+                Text(
+                    text = INVOICE_DOCUMENT_FOOTER,
+                    color = DocumentPaper.Muted,
+                    fontSize = 10.5.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Spacer(modifier = Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -263,19 +210,279 @@ fun InvoicePreviewDialog(
 }
 
 @Composable
-private fun PreviewMoneyRow(
-    label: String,
-    amountToman: Long,
-    currencyUnit: CurrencyUnit,
+private fun DocumentHeader(invoice: Invoice, settings: AppSettings) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DocumentPaper.HeaderBand),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .background(DocumentPaper.OliveStrip),
+        )
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = invoiceDocumentTitle(invoice),
+                color = DocumentPaper.Ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1.2f),
+                ) {
+                    if (settings.workshopName.isNotBlank()) {
+                        // جای لوگوی کارگاه: دایره زیتونی با حرف اول نام.
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(DocumentPaper.Olive),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = settings.workshopName.trim().take(1),
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (settings.workshopName.isNotBlank()) {
+                            Text(
+                                text = settings.workshopName,
+                                color = DocumentPaper.Ink,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                            )
+                        }
+                        if (settings.showWorkshopContactOnInvoice) {
+                            if (settings.workshopAddress.isNotBlank()) {
+                                Text(
+                                    text = "نشانی: ${settings.workshopAddress}",
+                                    color = DocumentPaper.Muted,
+                                    fontSize = 11.5.sp,
+                                )
+                            }
+                            if (settings.workshopPhone.isNotBlank()) {
+                                Text(
+                                    text = "تلفن: " +
+                                        settings.workshopPhone.toPersianDigits(),
+                                    color = DocumentPaper.Muted,
+                                    fontSize = 11.5.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    Text(
+                        text = "تاریخ: ${formatPersianDate(invoice.issuedAt)}",
+                        color = DocumentPaper.Ink,
+                        fontSize = 11.5.sp,
+                    )
+                    Text(
+                        text = "شماره ${invoice.type.label}: " +
+                            invoice.number.toPersianDigits(),
+                        color = DocumentPaper.Ink,
+                        fontSize = 11.5.sp,
+                    )
+                    invoice.dueAt?.let { dueAt ->
+                        Text(
+                            text = "سررسید: ${formatPersianDate(dueAt)}",
+                            color = DocumentPaper.Ink,
+                            fontSize = 11.5.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentCustomerBar(
+    invoice: Invoice,
+    customerInfo: InvoiceCustomerExportInfo,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DocumentPaper.CustomerBar)
+            .border(0.8.dp, DocumentPaper.Line)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "مشتری",
+                color = DocumentPaper.Olive,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.5.sp,
+            )
+            Text(
+                text = invoice.displayCustomer,
+                color = DocumentPaper.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.5.sp,
+            )
+        }
+        customerInfo.address?.takeIf { it.isNotBlank() }?.let { address ->
+            Text(
+                text = "نشانی: $address",
+                color = DocumentPaper.Muted,
+                fontSize = 11.5.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DocumentItemsTable(invoice: Invoice, currencyUnit: CurrencyUnit) {
+    val unit = currencyUnit.label
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(DocumentPaper.TableHeader),
+        ) {
+            TableCell("اقلام", 3.4f, header = true)
+            TableCell("فی ($unit)", 1.65f, header = true)
+            TableCell("مقدار", 1.4f, header = true)
+            TableCell("تخفیف ($unit)", 1.4f, header = true)
+            TableCell("قیمت کل ($unit)", 1.55f, header = true)
+        }
+        invoiceTableRows(invoice).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TableCell(
+                    "${row.number.toPersianText()}. ${row.description}",
+                    3.4f,
+                    alignStart = true,
+                    bold = true,
+                )
+                TableCell(
+                    invoiceMoneyNumberText(row.unitPriceToman, currencyUnit),
+                    1.65f,
+                )
+                TableCell(
+                    "${row.quantity.toPersianText()} ${row.unit}",
+                    1.4f,
+                )
+                TableCell(
+                    if (row.discountToman > 0) {
+                        invoiceMoneyNumberText(
+                            row.discountToman,
+                            currencyUnit,
+                        )
+                    } else {
+                        "–"
+                    },
+                    1.4f,
+                )
+                TableCell(
+                    invoiceMoneyNumberText(row.lineTotalToman, currencyUnit),
+                    1.55f,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TableCell(
+    text: String,
+    weight: Float,
+    header: Boolean = false,
+    alignStart: Boolean = false,
     bold: Boolean = false,
 ) {
-    KpiRow(label = label) {
-        RollingMoneyText(
-            amountToman = amountToman,
-            unit = currencyUnit,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Bold,
+    Box(
+        modifier = Modifier
+            .weight(weight)
+            .border(0.8.dp, DocumentPaper.Line)
+            .padding(horizontal = 7.dp, vertical = 8.dp),
+        contentAlignment = if (alignStart) {
+            Alignment.CenterStart
+        } else {
+            Alignment.Center
+        },
+    ) {
+        Text(
+            text = text,
+            color = DocumentPaper.Ink,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            fontWeight = if (header || bold) {
+                FontWeight.ExtraBold
+            } else {
+                FontWeight.Normal
+            },
+            textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun DocumentTotalsTable(invoice: Invoice, currencyUnit: CurrencyUnit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        invoiceTotalsRows(invoice).forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (row.emphasized) {
+                            DocumentPaper.TotalBand
+                        } else {
+                            DocumentPaper.Bg
+                        },
+                    )
+                    .border(0.8.dp, DocumentPaper.Line)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = row.label,
+                    color = DocumentPaper.Ink,
+                    fontSize = if (row.emphasized) 13.5.sp else 12.5.sp,
+                    fontWeight = if (row.emphasized) {
+                        FontWeight.ExtraBold
+                    } else {
+                        FontWeight.Normal
+                    },
+                )
+                Text(
+                    text = row.amountToman.toMoneyText(currencyUnit),
+                    color = if (row.emphasized) {
+                        DocumentPaper.Olive
+                    } else {
+                        DocumentPaper.Ink
+                    },
+                    fontSize = if (row.emphasized) 14.sp else 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
     }
 }
 
@@ -284,6 +491,7 @@ fun invoiceShareText(
     invoice: Invoice,
     settings: AppSettings,
     currencyUnit: CurrencyUnit,
+    customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ): String = buildString {
     if (settings.workshopName.isNotBlank()) appendLine(settings.workshopName)
     if (settings.showWorkshopContactOnInvoice) {
@@ -295,49 +503,46 @@ fun invoiceShareText(
         }
     }
     appendLine(
-        "${invoice.type.label} شماره ${invoice.number.toPersianDigits()}",
+        "${invoiceDocumentTitle(invoice)} شماره " +
+            invoice.number.toPersianDigits(),
     )
     appendLine("مشتری: ${invoice.displayCustomer}")
+    customerInfo.address?.takeIf { it.isNotBlank() }?.let { address ->
+        appendLine("نشانی مشتری: $address")
+    }
     appendLine("تاریخ صدور: ${formatPersianDate(invoice.issuedAt)}")
+    invoice.dueAt?.let { dueAt ->
+        appendLine("تاریخ سررسید: ${formatPersianDate(dueAt)}")
+    }
     appendLine("وضعیت ارسال: ${invoice.deliveryStatus.label}")
     appendLine()
-    invoice.items.forEachIndexed { index, item ->
+    invoiceTableRows(invoice).forEach { row ->
         appendLine(
-            "${(index + 1).toPersianText()}. ${item.description} — " +
-                "${item.quantity.toPersianText()} ${item.unit} × " +
-                "${item.unitPrice.toMoneyText(currencyUnit)} = " +
-                item.lineTotal.toMoneyText(currencyUnit),
+            "${row.number.toPersianText()}. ${row.description} — " +
+                "${row.quantity.toPersianText()} ${row.unit} × " +
+                "${row.unitPriceToman.toMoneyText(currencyUnit)}" +
+                if (row.discountToman > 0) {
+                    " − تخفیف ${row.discountToman.toMoneyText(currencyUnit)}"
+                } else {
+                    ""
+                } +
+                " = ${row.lineTotalToman.toMoneyText(currencyUnit)}",
         )
     }
     appendLine()
-    appendLine("جمع ردیف‌ها: ${invoice.subtotal.toMoneyText(currencyUnit)}")
-    if (invoice.surchargeAmount > 0) {
+    invoiceTotalsRows(invoice).forEach { row ->
+        appendLine("${row.label}: ${row.amountToman.toMoneyText(currencyUnit)}")
+    }
+    customerInfo.totalRemainingToman?.let { totalRemaining ->
         appendLine(
-            "درصد اضافه: ${invoice.surchargeAmount.toMoneyText(currencyUnit)}",
+            "$CUSTOMER_TOTAL_REMAINING_LABEL: " +
+                totalRemaining.toMoneyText(currencyUnit),
         )
     }
-    if (invoice.discount > 0) {
-        appendLine("تخفیف: ${invoice.discount.toMoneyText(currencyUnit)}")
-    }
-    if (invoice.extraFee > 0) {
-        appendLine(
-            "${invoice.extraFeeLabel?.takeIf { it.isNotBlank() } ?: "هزینه اضافی"}: " +
-                invoice.extraFee.toMoneyText(currencyUnit),
-        )
-    }
-    if (invoice.vatEnabled && invoice.vatAmount > 0) {
-        appendLine(
-            "مالیات بر ارزش افزوده: ${invoice.vatAmount.toMoneyText(currencyUnit)}",
-        )
-    }
-    appendLine("جمع کل: ${invoice.total.toMoneyText(currencyUnit)}")
-    if (invoice.paidAmount > 0) {
-        appendLine("پرداخت‌شده: ${invoice.paidAmount.toMoneyText(currencyUnit)}")
-    }
-    appendLine("مانده: ${invoice.remaining.toMoneyText(currencyUnit)}")
-    val shareNotes = invoicePrintNotes(invoice, settings)
-    if (shareNotes != null) {
+    invoicePrintNotes(invoice, settings)?.let { notes ->
         appendLine()
-        appendLine("توضیحات: $shareNotes")
+        appendLine("توضیحات: $notes")
     }
+    appendLine()
+    appendLine(INVOICE_DOCUMENT_FOOTER)
 }.trim()

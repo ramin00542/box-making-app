@@ -5,6 +5,7 @@ import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
 import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
@@ -120,6 +121,11 @@ private class FakeInvoiceRepository : InvoiceRepository {
         return true
     }
     override suspend fun setReceiptPhotoPath(id: Long, photoPath: String?) = true
+    override fun observeCustomerExportInfo(
+        customerId: Long?,
+    ): Flow<InvoiceCustomerExportInfo> =
+        flowOf(InvoiceCustomerExportInfo())
+
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =
         flowOf(emptyList())
     override fun observeTemplateOptions(): Flow<List<InvoiceTemplateOption>> =

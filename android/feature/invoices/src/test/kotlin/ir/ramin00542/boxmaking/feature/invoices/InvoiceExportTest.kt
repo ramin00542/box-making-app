@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.invoices
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -10,7 +11,12 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareF
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceCsvText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceDocumentTitle
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceShareFileName
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.CUSTOMER_TOTAL_REMAINING_LABEL
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.INVOICE_DOCUMENT_FOOTER
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceMoneyNumberText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceShareIncludesText
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTableRows
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTotalsRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -79,9 +85,102 @@ class InvoiceExportTest {
         assertTrue(csv.contains("مالیات بر ارزش افزوده (۱۰٪),98000"))
         assertTrue(csv.contains("جمع کل,1078000"))
         assertTrue(csv.contains("پرداخت‌شده,78000"))
-        assertTrue(csv.contains("مانده,1000000"))
+        assertTrue(csv.contains("مانده همین سند,1000000"))
         assertTrue(csv.contains("توضیحات,توضیحات چاپی نمونه"))
         assertFalse(csv.contains("یادداشت داخلی محرمانه"))
+    }
+
+    @Test
+    fun tableRowsMatchSampleColumnsAndMath() {
+        val rows = invoiceTableRows(proforma)
+        assertEquals(2, rows.size)
+        // ردیف اول: ۱۰ × ۱۰۰٬۰۰۰ − تخفیف ردیف ۱۰۰٬۰۰۰ = ۹۰۰٬۰۰۰.
+        assertEquals(1, rows[0].number)
+        assertEquals(100_000L, rows[0].unitPriceToman)
+        assertEquals(10, rows[0].quantity)
+        assertEquals("عدد", rows[0].unit)
+        assertEquals(100_000L, rows[0].discountToman)
+        assertEquals(900_000L, rows[0].lineTotalToman)
+        assertEquals(
+            rows[0].quantity * rows[0].unitPriceToman -
+                rows[0].discountToman,
+            rows[0].lineTotalToman,
+        )
+        // ردیف بدون تخفیف، تخفیف صفر دارد و در جدول خط تیره می‌شود.
+        assertEquals(0L, rows[1].discountToman)
+        assertEquals(100_000L, rows[1].lineTotalToman)
+        // عدد جدول فارسی و گروه‌بندی‌شده و با واحد انتخابی است.
+        assertEquals(
+            "۹۲۵٬۰۰۰٬۰۰۰",
+            invoiceMoneyNumberText(92_500_000, CurrencyUnit.RIAL),
+        )
+    }
+
+    @Test
+    fun totalsRowsFollowCalculationOrderAndEmphasizeTotal() {
+        val rows = invoiceTotalsRows(
+            proforma.copy(
+                surchargeBasisPoints = 1_000,
+                surchargeAmount = 100_000,
+            ),
+        )
+        assertEquals(
+            listOf(
+                "جمع اقلام",
+                "درصد اضافه (۱۰٪)",
+                "تخفیف",
+                "بسته‌بندی",
+                "مالیات بر ارزش افزوده (۱۰٪)",
+                "مبلغ کل",
+                "پرداخت‌شده",
+                "مانده همین سند",
+            ),
+            rows.map { it.label },
+        )
+        assertEquals(1_000_000L, rows.first().amountToman)
+        val total = rows.first { it.label == "مبلغ کل" }
+        assertEquals(1_078_000L, total.amountToman)
+        assertTrue(total.emphasized)
+        assertTrue(rows.last().emphasized)
+        // ردیف اختیاری صفر نمی‌آید.
+        val plain = invoiceTotalsRows(
+            proforma.copy(
+                discount = 0,
+                extraFee = 0,
+                vatEnabled = false,
+                vatAmount = 0,
+                paidAmount = 0,
+            ),
+        )
+        assertEquals(
+            listOf("جمع اقلام", "مبلغ کل", "مانده همین سند"),
+            plain.map { it.label },
+        )
+    }
+
+    @Test
+    fun csvHasCustomerAddressAndTotalBalanceWithoutInternalNotes() {
+        val csv = invoiceCsvText(
+            proforma,
+            settings,
+            CurrencyUnit.TOMAN,
+            InvoiceCustomerExportInfo(
+                address = "نشانی مشتری نمونه",
+                totalRemainingToman = 551_608_000,
+            ),
+        )
+        assertTrue(csv.contains("نشانی مشتری,نشانی مشتری نمونه"))
+        assertTrue(
+            csv.contains(
+                "$CUSTOMER_TOTAL_REMAINING_LABEL,551608000",
+            ),
+        )
+        // مانده کل مشتری با مانده همین سند یکی نیست و هر دو جدا هستند.
+        assertTrue(csv.contains("مانده همین سند,1000000"))
+        assertFalse(csv.contains("یادداشت داخلی محرمانه"))
+        // پانویس سند متن خود برنامه است و نام سایت دیگری ندارد.
+        assertTrue(INVOICE_DOCUMENT_FOOTER.contains("صادرکننده"))
+        assertFalse(INVOICE_DOCUMENT_FOOTER.contains("کسب"))
     }
 
     @Test

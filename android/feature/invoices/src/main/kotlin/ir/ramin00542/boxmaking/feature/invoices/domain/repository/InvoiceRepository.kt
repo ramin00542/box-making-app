@@ -2,6 +2,7 @@ package ir.ramin00542.boxmaking.feature.invoices.domain.repository
 
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -87,6 +88,15 @@ interface InvoiceRepository {
 
     /** مسیر عکس رسید را عوض می‌کند؛ null یعنی حذف عکس. */
     suspend fun setReceiptPhotoPath(id: Long, photoPath: String?): Boolean
+
+    /**
+     * نشانی و مانده کل حساب مشتری وصل‌شده برای خروجی سند؛ مشتری
+     * ثبت‌نشده یا حذف‌شده اطلاعات خالی می‌دهد و خروجی بدون آن بخش
+     * ساخته می‌شود.
+     */
+    fun observeCustomerExportInfo(
+        customerId: Long?,
+    ): Flow<InvoiceCustomerExportInfo>
 
     fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>>
 
