@@ -18,6 +18,7 @@ import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_2_3
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_3_4
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_4_5
 import javax.inject.Singleton
 
 @Module
@@ -33,7 +34,7 @@ object DatabaseModule {
             BoxMakingDatabase.NAME,
         )
             // مهاجرت واقعی تا داده قالب‌های نسخه ۱ کاربر پاک نشود.
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .addCallback(
                 object : RoomDatabase.Callback() {
                     // نصب تازه: شمارنده شماره سند از مقدار پایه شروع می‌شود

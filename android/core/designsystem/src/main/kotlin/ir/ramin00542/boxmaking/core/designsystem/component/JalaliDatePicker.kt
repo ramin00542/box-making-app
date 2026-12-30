@@ -340,26 +340,87 @@ private fun JalaliCalendarSheet(
             }
         }
         Spacer(modifier = Modifier.height(14.dp))
+        // انتخاب سریع؛ در راست‌چین دیروز سمت راست و فردا سمت چپ است تا
+        // ترتیب زمانی از راست به چپ خوانده شود.
+        val todayLocal = remember { LocalDate.now() }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                PrimaryPillButton(
-                    text = "امروز",
-                    onClick = { onSelect(jalaliToMillis(today)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (allowClear) {
-                Box(modifier = Modifier.weight(1f)) {
-                    GhostPillButton(
-                        text = "پاک‌کردن",
-                        onClick = { onSelect(null) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            QuickDateChip(
+                text = "دیروز",
+                emphasized = false,
+                onClick = {
+                    onSelect(jalaliToMillis(todayLocal.minusDays(1).toJalali()))
+                },
+                modifier = Modifier.weight(1f),
+            )
+            QuickDateChip(
+                text = "امروز",
+                emphasized = true,
+                onClick = { onSelect(jalaliToMillis(today)) },
+                modifier = Modifier.weight(1f),
+            )
+            QuickDateChip(
+                text = "فردا",
+                emphasized = false,
+                onClick = {
+                    onSelect(jalaliToMillis(todayLocal.plusDays(1).toJalali()))
+                },
+                modifier = Modifier.weight(1f),
+            )
         }
+        if (allowClear) {
+            Spacer(modifier = Modifier.height(10.dp))
+            GhostPillButton(
+                text = "پاک‌کردن",
+                onClick = { onSelect(null) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** تبدیل تاریخ میلادی به شمسی برای چیپ‌های انتخاب سریع. */
+private fun LocalDate.toJalali(): JalaliDate =
+    JalaliCalendar.fromGregorian(year, monthValue, dayOfMonth)
+
+/** چیپ انتخاب سریع تاریخ؛ «امروز» با گرادیان طلایی برجسته است. */
+@Composable
+private fun QuickDateChip(
+    text: String,
+    emphasized: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (emphasized) {
+                    Modifier.background(WorkshopColors.KraftGradient)
+                } else {
+                    Modifier
+                        .background(WorkshopColors.Surface)
+                        .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                },
+            )
+            .semantics {
+                role = Role.Button
+                contentDescription = text
+            }
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (emphasized) WorkshopColors.OnKraft else WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

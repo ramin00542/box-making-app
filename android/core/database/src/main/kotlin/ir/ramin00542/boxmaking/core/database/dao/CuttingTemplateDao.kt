@@ -92,6 +92,13 @@ interface CuttingTemplateDao {
     )
     suspend fun setPhotoPath(id: Long, photoPath: String?, updatedAt: Long): Int
 
+    /** فقط ستاره قالب را عوض می‌کند تا ویرایش هم‌زمان بقیه فیلدها نپرد. */
+    @Query(
+        "UPDATE cutting_templates SET isStarred = :isStarred, " +
+            "updatedAt = :updatedAt WHERE id = :id",
+    )
+    suspend fun setStarred(id: Long, isStarred: Boolean, updatedAt: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CuttingTemplateEntity): Long
 

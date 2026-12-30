@@ -14,6 +14,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.MAX_SURCHARGE_BASIS_POINTS
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.nextInvoiceNumber
@@ -21,6 +22,9 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePerce
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceEditUiState
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceItemRowState
+import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceQuickFilter
+import ir.ramin00542.boxmaking.feature.invoices.presentation.list.filterByQuickFilter
+import ir.ramin00542.boxmaking.feature.invoices.presentation.list.matchesQuickFilter
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.surchargeBasisPointsToText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.moveInvoiceRow
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
@@ -120,6 +124,12 @@ private class FakeInvoiceRepository : InvoiceRepository {
         flowOf(emptyList())
     override fun observeTemplateOptions(): Flow<List<InvoiceTemplateOption>> =
         flowOf(emptyList())
+    override suspend fun addQuickCustomer(name: String): InvoiceCustomerOption? =
+        if (name.isBlank()) {
+            null
+        } else {
+            InvoiceCustomerOption(id = 42, name = name, brand = null)
+        }
 }
 
 class InvoiceLogicTest {
@@ -559,4 +569,233 @@ class InvoiceLogicTest {
         assertEquals(1_025_000L, state.total)
         assertEquals(825_000L, state.remaining)
     }
+
+    @Test
+    fun `quick filter matches unpaid not sent proforma and cancelled`() {
+        fun item(
+            id: Long,
+            type: InvoiceType = InvoiceType.INVOICE,
+            status: InvoiceStatus = InvoiceStatus.ISSUED,
+            total: Long = 1_000_000,
+            paidAmount: Long = 0,
+            deliveryStatus: DeliveryStatus = DeliveryStatus.NOT_SENT,
+        ) = InvoiceListItem(
+            invoice = Invoice(
+                id = id,
+                number = id.toString(),
+                type = type,
+                status = status,
+                total = total,
+                paidAmount = paidAmount,
+                deliveryStatus = deliveryStatus,
+            ),
+            itemCount = 1,
+        )
+
+        val issuedUnpaid = item(1)
+        val partialUnpaid = item(
+            2,
+            status = InvoiceStatus.PARTIAL,
+            paidAmount = 400_000,
+            deliveryStatus = DeliveryStatus.SENT,
+        )
+        val paid = item(
+            3,
+            status = InvoiceStatus.PAID,
+            paidAmount = 1_000_000,
+            deliveryStatus = DeliveryStatus.SENT,
+        )
+        val draft = item(4, status = InvoiceStatus.DRAFT)
+        val proforma = item(5, type = InvoiceType.PROFORMA)
+        val cancelled = item(6, status = InvoiceStatus.CANCELLED)
+        val all = listOf(issuedUnpaid, partialUnpaid, paid, draft, proforma, cancelled)
+
+        fun ids(filter: InvoiceQuickFilter) =
+            all.filterByQuickFilter(filter).map { it.invoice.id }
+
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), ids(InvoiceQuickFilter.ALL))
+        // پرداخت نشده: فقط فاکتور صادرشده/مانده‌دار با مانده؛ پیش‌نویس،
+        // پیش‌فاکتور، تسویه‌شده و لغوشده نمی‌آیند.
+        assertEquals(listOf(1L, 2L), ids(InvoiceQuickFilter.UNPAID))
+        // ارسال نشده: لغوشده نمی‌آید، بقیه ارسال‌نشده‌ها می‌آیند.
+        assertEquals(listOf(1L, 4L, 5L), ids(InvoiceQuickFilter.NOT_SENT))
+        assertEquals(listOf(5L), ids(InvoiceQuickFilter.PROFORMA))
+        assertEquals(listOf(6L), ids(InvoiceQuickFilter.CANCELLED))
+
+        // مانده صفر با وضعیت صادرشده پرداخت‌نشده حساب نمی‌شود.
+        assertEquals(
+            false,
+            item(7, paidAmount = 1_000_000).invoice
+                .matchesQuickFilter(InvoiceQuickFilter.UNPAID),
+        )
+    }
+    @Test
+    fun `unit discount amount and percent change line total`() {
+        val amount = InvoiceItem(
+            description = "جعبه",
+            quantity = 10,
+            unitPrice = 100_000,
+            unit = "کارتن",
+            unitDiscountMode = UnitDiscountMode.AMOUNT,
+            unitDiscountValue = 5_000,
+        )
+        assertEquals(5_000L, amount.unitDiscountAmount)
+        assertEquals(950_000L, amount.lineTotal)
+
+        val percent = amount.copy(
+            unitDiscountMode = UnitDiscountMode.PERCENT,
+            unitDiscountValue = 1_000, // ۱۰ درصد
+        )
+        assertEquals(10_000L, percent.unitDiscountAmount)
+        assertEquals(900_000L, percent.lineTotal)
+
+        // درصد روی فی نیم به بالا گرد می‌شود: ۷٫۵ درصدِ ۹۹۹ می‌شود ۷۵.
+        val odd = InvoiceItem(
+            description = "جعبه",
+            quantity = 1,
+            unitPrice = 999,
+            unitDiscountMode = UnitDiscountMode.PERCENT,
+            unitDiscountValue = 750,
+        )
+        assertEquals(75L, odd.unitDiscountAmount)
+        assertEquals(924L, odd.lineTotal)
+    }
+
+    @Test
+    fun `full calculation order with surcharge discount fee and vat`() {
+        // مثال عددی: ۱۰ کارتن × ۱۰۰٬۰۰۰ با تخفیف واحد ۱۰٪ می‌شود ۹۰۰٬۰۰۰؛
+        // درصد اضافه ۱۰٪ می‌شود ۹۰٬۰۰۰؛ تخفیف کل ۴۰٬۰۰۰ کم و هزینه
+        // اضافی ۵۰٬۰۰۰ اضافه می‌شود؛ مبنای مالیات ۱٬۰۰۰٬۰۰۰ و مالیات
+        // ۱۰٪ می‌شود ۱۰۰٬۰۰۰؛ جمع کل ۱٬۱۰۰٬۰۰۰ تومان.
+        val item = InvoiceItem(
+            description = "جعبه",
+            quantity = 10,
+            unitPrice = 100_000,
+            unit = "کارتن",
+            unitDiscountMode = UnitDiscountMode.PERCENT,
+            unitDiscountValue = 1_000,
+        )
+        val totals = computeTotals(
+            items = listOf(item),
+            discount = 40_000,
+            paidAmount = 100_000,
+            surchargeBasisPoints = 1_000,
+            extraFee = 50_000,
+            vatEnabled = true,
+            vatBasisPoints = 1_000,
+        )
+        assertEquals(900_000L, totals.subtotal)
+        assertEquals(90_000L, totals.surchargeAmount)
+        assertEquals(50_000L, totals.extraFee)
+        assertEquals(1_000_000L, totals.vatBase)
+        assertEquals(100_000L, totals.vatAmount)
+        assertEquals(1_100_000L, totals.total)
+        assertEquals(1_000_000L, totals.remaining)
+        assertEquals(false, totals.overflow)
+    }
+
+    @Test
+    fun `vat off and extra fee only`() {
+        val totals = computeTotals(
+            items = items,
+            discount = 0,
+            paidAmount = 0,
+            extraFee = 200_000,
+            vatEnabled = false,
+            vatBasisPoints = 1_000,
+        )
+        assertEquals(0L, totals.vatAmount)
+        assertEquals(9_700_000L, totals.total)
+
+        // مالیات روشن با درصد صفر هم مبلغی اضافه نمی‌کند.
+        val zeroVat = computeTotals(
+            items = items,
+            discount = 0,
+            paidAmount = 0,
+            vatEnabled = true,
+            vatBasisPoints = 0,
+        )
+        assertEquals(0L, zeroVat.vatAmount)
+        assertEquals(9_500_000L, zeroVat.total)
+    }
+
+    @Test
+    fun `unit discount and vat validation errors`() {
+        val tooMuchAmount = invoiceWith(
+            invoiceItems = listOf(
+                InvoiceItem(
+                    description = "جعبه",
+                    quantity = 1,
+                    unitPrice = 1_000,
+                    unitDiscountMode = UnitDiscountMode.AMOUNT,
+                    unitDiscountValue = 1_001,
+                ),
+            ),
+        )
+        assertTrue("item-0" in InvoiceValidator.validate(tooMuchAmount))
+
+        val tooMuchPercent = invoiceWith(
+            invoiceItems = listOf(
+                InvoiceItem(
+                    description = "جعبه",
+                    quantity = 1,
+                    unitPrice = 1_000,
+                    unitDiscountMode = UnitDiscountMode.PERCENT,
+                    unitDiscountValue = 10_001,
+                ),
+            ),
+        )
+        assertTrue("item-0" in InvoiceValidator.validate(tooMuchPercent))
+
+        val negative = invoiceWith(
+            invoiceItems = listOf(
+                InvoiceItem(
+                    description = "جعبه",
+                    quantity = 1,
+                    unitPrice = 1_000,
+                    unitDiscountValue = -1,
+                ),
+            ),
+        )
+        assertTrue("item-0" in InvoiceValidator.validate(negative))
+
+        val badVat = invoiceWith().copy(
+            vatEnabled = true,
+            vatBasisPoints = 10_001,
+        )
+        assertTrue("vat" in InvoiceValidator.validate(badVat))
+
+        val negativeFee = invoiceWith().copy(extraFee = -1)
+        assertTrue("extraFee" in InvoiceValidator.validate(negativeFee))
+    }
+
+    @Test
+    fun `huge amounts overflow safely with vat and fee`() {
+        val huge = listOf(
+            InvoiceItem(
+                description = "جعبه",
+                quantity = Int.MAX_VALUE,
+                unitPrice = Long.MAX_VALUE / 2,
+            ),
+        )
+        val totals = computeTotals(
+            items = huge,
+            discount = 0,
+            paidAmount = 0,
+            extraFee = Long.MAX_VALUE / 2,
+            vatEnabled = true,
+            vatBasisPoints = 1_000,
+        )
+        assertTrue(totals.overflow)
+        assertEquals(Long.MAX_VALUE, totals.total)
+        assertTrue(
+            "form" in InvoiceValidator.validate(
+                invoiceWith(invoiceItems = huge).copy(
+                    extraFee = Long.MAX_VALUE / 2,
+                    vatEnabled = true,
+                ),
+            ),
+        )
+    }
+
 }

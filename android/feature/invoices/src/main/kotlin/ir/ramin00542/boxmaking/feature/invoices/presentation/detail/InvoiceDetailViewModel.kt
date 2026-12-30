@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
@@ -65,6 +66,9 @@ class InvoiceDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     val invoiceId: Long = savedStateHandle.get<Long>(ARG_INVOICE_ID) ?: 0L
+
+    /** تنظیمات کارگاه برای سربرگ پیش‌نمایش فاکتور. */
+    val settings: StateFlow<AppSettings> = settingsRepository.settings
 
     private val local = MutableStateFlow(InvoiceDetailUiState(isLoading = false))
 

@@ -8,6 +8,7 @@ import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTempla
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplatePhotoPathUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,14 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
         val existing = items.value.firstOrNull { it.id == id } ?: return false
         items.value = items.value.map {
             if (it.id == id) existing.copy(photoPath = photoPath) else it
+        }
+        return true
+    }
+
+    override suspend fun setTemplateStarred(id: Long, isStarred: Boolean): Boolean {
+        if (items.value.none { it.id == id }) return false
+        items.value = items.value.map {
+            if (it.id == id) it.copy(isStarred = isStarred) else it
         }
         return true
     }
@@ -151,5 +160,35 @@ class SaveTemplateUseCaseTest {
 
         assertTrue(SetTemplatePhotoPathUseCase(repository)(saved.id, null))
         assertEquals(null, repository.getTemplate(saved.id)?.photoPath)
+    }
+
+    @Test
+    fun `starred flag can be set and cleared separately`() = runTest {
+        val repository = FakeTemplateRepository()
+        val saved = (SaveTemplateUseCase(repository)(validTemplate())
+            as SaveTemplateResult.Success).template
+        assertEquals(false, saved.isStarred)
+
+        assertTrue(SetTemplateStarredUseCase(repository)(saved.id, true))
+        assertEquals(true, repository.getTemplate(saved.id)?.isStarred)
+
+        assertTrue(SetTemplateStarredUseCase(repository)(saved.id, false))
+        assertEquals(false, repository.getTemplate(saved.id)?.isStarred)
+
+        // قالب ناموجود false برمی‌گرداند، نه خطا.
+        assertEquals(false, SetTemplateStarredUseCase(repository)(999L, true))
+    }
+
+    @Test
+    fun `editing a starred template keeps its star`() = runTest {
+        val repository = FakeTemplateRepository()
+        val saved = (SaveTemplateUseCase(repository)(
+            validTemplate().copy(isStarred = true),
+        ) as SaveTemplateResult.Success).template
+
+        val edited = (SaveTemplateUseCase(repository)(
+            saved.copy(name = "نام تازه"),
+        ) as SaveTemplateResult.Success).template
+        assertEquals(true, edited.isStarred)
     }
 }

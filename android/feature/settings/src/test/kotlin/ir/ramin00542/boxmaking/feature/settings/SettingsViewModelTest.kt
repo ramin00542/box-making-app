@@ -8,6 +8,8 @@ import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsViewModelTest {
@@ -32,5 +34,25 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(CurrencyUnit.RIAL, settings.currencyUnit)
         assertEquals("کارگاه نمونه", settings.workshopName)
+    }
+
+    @Test
+    fun `توضیحات پیش‌فرض و تماس کارگاه و کلید نمایش روی فاکتور ذخیره می‌شود`() {
+        val viewModel = SettingsViewModel(FakeSettingsRepository())
+
+        // پیش‌فرض: تماس کارگاه روی فاکتور نشان داده می‌شود.
+        assertTrue(viewModel.settings.value.showWorkshopContactOnInvoice)
+        assertEquals("", viewModel.settings.value.defaultInvoiceNotes)
+
+        viewModel.setDefaultInvoiceNotes("پرداخت نقدی هنگام تحویل")
+        viewModel.setWorkshopPhone("۰۲۱۱۲۳۴۵۶۷۸")
+        viewModel.setWorkshopAddress("تهران، خیابان نمونه، پلاک ۱")
+        viewModel.setShowWorkshopContactOnInvoice(false)
+
+        val settings = viewModel.settings.value
+        assertEquals("پرداخت نقدی هنگام تحویل", settings.defaultInvoiceNotes)
+        assertEquals("۰۲۱۱۲۳۴۵۶۷۸", settings.workshopPhone)
+        assertEquals("تهران، خیابان نمونه، پلاک ۱", settings.workshopAddress)
+        assertFalse(settings.showWorkshopContactOnInvoice)
     }
 }

@@ -60,7 +60,31 @@ enum class DeliveryStatus(val value: String, val label: String) {
     }
 }
 
-/** ردیف کالا یا خدمت فاکتور با اتصال اختیاری به قالب برش. */
+/** حالت تخفیف واحد هر ردیف: مبلغ ثابت یا درصد از فی. */
+enum class UnitDiscountMode(val value: String, val label: String) {
+    AMOUNT("amount", "مبلغ"),
+    PERCENT("percent", "درصد"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): UnitDiscountMode =
+            entries.firstOrNull { it.value == value } ?: AMOUNT
+    }
+}
+
+/** واحدهای اندازه‌گیری آماده ردیف فاکتور؛ متن سفارشی هم مجاز است. */
+val INVOICE_ITEM_UNITS: List<String> = listOf(
+    "عدد", "کارتن", "بسته", "برگ", "رول", "ست", "کیلوگرم",
+)
+
+/**
+ * ردیف کالا یا خدمت فاکتور با اتصال اختیاری به قالب برش.
+ *
+ * تخفیف واحد: در حالت مبلغ، [unitDiscountValue] تومان از فی کم می‌شود و
+ * در حالت درصد، واحد یک‌صدم درصد است (۱۰ درصد یعنی 1000) و مبلغش روی فی
+ * با گرد کردن نیم به بالا حساب می‌شود. فرمول ردیف:
+ * تعداد × (فی − تخفیف واحد).
+ */
 data class InvoiceItem(
     val id: Long = 0,
     val templateId: Long? = null,
@@ -68,10 +92,35 @@ data class InvoiceItem(
     val description: String,
     val quantity: Int,
     val unitPrice: Long,
+    val unit: String = "عدد",
+    val unitDiscountMode: UnitDiscountMode = UnitDiscountMode.AMOUNT,
+    val unitDiscountValue: Long = 0,
 ) {
+    /** تخفیف هر واحد به تومان؛ درصد روی فی و نیم به بالا گرد می‌شود. */
+    val unitDiscountAmount: Long
+        get() = when (unitDiscountMode) {
+            UnitDiscountMode.AMOUNT -> unitDiscountValue.coerceAtLeast(0)
+            UnitDiscountMode.PERCENT -> {
+                val basisPoints = unitDiscountValue.coerceIn(0, 10_000)
+                if (unitPrice <= 0 || basisPoints == 0L) {
+                    0
+                } else {
+                    ((BigInteger.valueOf(unitPrice) *
+                        BigInteger.valueOf(basisPoints) +
+                        BigInteger.valueOf(5_000)) /
+                        BigInteger.valueOf(10_000))
+                        .coerceAtMost(BigInteger.valueOf(Long.MAX_VALUE))
+                        .toLong()
+                }
+            }
+        }
+
+    /** فی پس از تخفیف واحد؛ منفی نمی‌شود. */
+    val netUnitPrice: Long get() = maxOf(0L, unitPrice - unitDiscountAmount)
+
     val lineTotal: Long
         get() = try {
-            Math.multiplyExact(quantity.toLong(), unitPrice)
+            Math.multiplyExact(quantity.toLong(), netUnitPrice)
         } catch (e: ArithmeticException) {
             Long.MAX_VALUE
         }
@@ -134,6 +183,18 @@ data class Invoice(
     val lastPaymentAt: Long? = null,
     val lastPaymentCheckNumber: String? = null,
     val lastPaymentCheckDueAt: Long? = null,
+    /** هزینه اضافی جدا (مثل بسته‌بندی یا ارسال) به تومان صحیح. */
+    val extraFee: Long = 0,
+    /** عنوان هزینه اضافی؛ خالی یعنی همان «هزینه اضافی». */
+    val extraFeeLabel: String? = null,
+    /** مالیات بر ارزش افزوده روشن است؟ پیش‌فرض خاموش. */
+    val vatEnabled: Boolean = false,
+    /** درصد مالیات بر حسب یک‌صدم درصد؛ ۱۰ درصد یعنی 1000. */
+    val vatBasisPoints: Int = DEFAULT_VAT_BASIS_POINTS,
+    /** مبلغ مالیات به تومان صحیح؛ از مبنای پس از تخفیف و هزینه اضافی. */
+    val vatAmount: Long = 0,
+    /** توضیحات چاپی سند؛ در پیش‌نمایش و چاپ دیده می‌شود. */
+    val printNotes: String? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
@@ -141,6 +202,9 @@ data class Invoice(
 
     /** درصد اضافه به صورت عدد درصدی، مثل 7.5 برای نمایش در فرم. */
     val surchargePercent: Double get() = surchargeBasisPoints / 100.0
+
+    /** درصد مالیات به صورت عدد درصدی، مثل 10.0 برای نمایش در فرم. */
+    val vatPercent: Double get() = vatBasisPoints / 100.0
 
     /** آخرین پرداخت از دفتر پرداخت؛ اگر دفتر خوانده نشده باشد null است. */
     val lastPayment: InvoicePayment?
@@ -170,6 +234,7 @@ data class InvoiceCustomerOption(
     val id: Long,
     val name: String,
     val brand: String?,
+    val mobile: String? = null,
 ) {
     val label: String get() = if (brand.isNullOrBlank()) name else "$name · $brand"
 }
@@ -180,6 +245,7 @@ data class InvoiceTemplateOption(
     val code: String,
     val name: String,
     val dimensionsText: String?,
+    val isStarred: Boolean = false,
 ) {
     val label: String get() = "$name ($code)"
     val description: String
@@ -193,20 +259,38 @@ data class InvoiceTemplateOption(
 /** بیشترین درصد اضافه مجاز: ۱۰۰۰ درصد. */
 const val MAX_SURCHARGE_BASIS_POINTS: Int = 100_000
 
+/** درصد پیش‌فرض مالیات بر ارزش افزوده: ۱۰ درصد. */
+const val DEFAULT_VAT_BASIS_POINTS: Int = 1_000
+
+/** بیشترین درصد مالیات مجاز: ۱۰۰ درصد. */
+const val MAX_VAT_BASIS_POINTS: Int = 10_000
+
 data class InvoiceTotals(
     val subtotal: Long,
     val surchargeAmount: Long,
     val total: Long,
     val remaining: Long,
+    /** هزینه اضافی (بسته‌بندی/ارسال) که در جمع کل آمده است. */
+    val extraFee: Long = 0,
+    /** مبنای مالیات: جمع پس از درصد اضافه و تخفیف کل، به‌علاوه هزینه اضافی. */
+    val vatBase: Long = 0,
+    /** مبلغ مالیات بر ارزش افزوده؛ خاموش یعنی صفر. */
+    val vatAmount: Long = 0,
     /** مبلغ‌ها از سقف Long گذشته‌اند و اعتبارسنجی باید خطا بدهد. */
     val overflow: Boolean = false,
 )
 
 /**
- * همه جمع‌ها فقط اینجا و از ردیف‌ها حساب می‌شوند؛ مثل نسخه وب.
+ * همه جمع‌ها فقط اینجا و از ردیف‌ها حساب می‌شوند.
  *
- * ترتیب محاسبه: جمع ردیف‌ها، بعد درصد اضافه روی جمع ردیف‌ها، بعد
- * کم‌کردن تخفیف. مبلغ درصد اضافه به تومان صحیح گرد می‌شود (نیم به بالا).
+ * ترتیب محاسبه شفاف و ثابت است:
+ * ۱) جمع ردیف‌ها (هر ردیف: تعداد × (فی − تخفیف واحد))؛
+ * ۲) درصد اضافه روی جمع ردیف‌ها؛
+ * ۳) کم‌کردن تخفیف کل؛
+ * ۴) افزودن هزینه اضافی (بسته‌بندی/ارسال)؛
+ * ۵) مالیات بر ارزش افزوده روی (جمع پس از تخفیف + هزینه اضافی)؛
+ * ۶) جمع کل = مبنای مالیات + مبلغ مالیات.
+ * مبلغ درصد اضافه و مالیات به تومان صحیح گرد می‌شوند (نیم به بالا).
  * محاسبه با BigInteger انجام می‌شود تا سرریز نکند؛ مبلغ بزرگ‌تر از سقف
  * Long روی سقف می‌ایستد و [InvoiceTotals.overflow] روشن می‌شود تا
  * اعتبارسنجی خطای روشن بدهد. درصد منفی یا بزرگ‌تر از سقف در محاسبه
@@ -217,26 +301,44 @@ fun computeTotals(
     discount: Long,
     paidAmount: Long,
     surchargeBasisPoints: Int = 0,
+    extraFee: Long = 0,
+    vatEnabled: Boolean = false,
+    vatBasisPoints: Int = DEFAULT_VAT_BASIS_POINTS,
 ): InvoiceTotals {
     val max = BigInteger.valueOf(Long.MAX_VALUE)
     var subtotal = BigInteger.ZERO
     for (item in items) {
         subtotal += BigInteger.valueOf(item.quantity.toLong()) *
-            BigInteger.valueOf(item.unitPrice)
+            BigInteger.valueOf(item.netUnitPrice)
     }
     val basisPoints = surchargeBasisPoints.coerceIn(0, MAX_SURCHARGE_BASIS_POINTS)
     val surchargeBase = if (subtotal.signum() < 0) BigInteger.ZERO else subtotal
     // گرد کردن نیم به بالا به تومان صحیح: (جمع × درصد + نیم مخرج) ÷ مخرج.
     val surcharge = (surchargeBase * BigInteger.valueOf(basisPoints.toLong()) +
         BigInteger.valueOf(5_000)) / BigInteger.valueOf(10_000)
-    val total = subtotal + surcharge - BigInteger.valueOf(discount)
+    val fee = BigInteger.valueOf(extraFee.coerceAtLeast(0))
+    // مبنای مالیات منفی نمی‌شود؛ تخفیف بزرگ‌تر از مبنا خطای اعتبارسنجی است.
+    val vatBase = (subtotal + surcharge - BigInteger.valueOf(discount) + fee)
+        .coerceAtLeast(BigInteger.ZERO)
+    val vat = if (vatEnabled) {
+        val vatBp = vatBasisPoints.coerceIn(0, MAX_VAT_BASIS_POINTS)
+        (vatBase * BigInteger.valueOf(vatBp.toLong()) +
+            BigInteger.valueOf(5_000)) / BigInteger.valueOf(10_000)
+    } else {
+        BigInteger.ZERO
+    }
+    val total = vatBase + vat
     val remaining = total - BigInteger.valueOf(paidAmount)
-    val overflow = subtotal > max || surcharge > max || total > max
+    val overflow = subtotal > max || surcharge > max || fee > max ||
+        vatBase > max || vat > max || total > max
     return InvoiceTotals(
         subtotal = subtotal.coerceIn(BigInteger.valueOf(Long.MIN_VALUE), max).toLong(),
         surchargeAmount = surcharge.coerceAtMost(max).toLong(),
         total = total.coerceIn(BigInteger.ZERO, max).toLong(),
         remaining = remaining.coerceIn(BigInteger.ZERO, max).toLong(),
+        extraFee = fee.coerceAtMost(max).toLong(),
+        vatBase = vatBase.coerceAtMost(max).toLong(),
+        vatAmount = vat.coerceAtMost(max).toLong(),
         overflow = overflow,
     )
 }
@@ -293,6 +395,15 @@ object InvoiceValidator {
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
         if (invoice.discount < 0) errors["discount"] = "تخفیف نمی‌تواند منفی باشد."
+        if (invoice.extraFee < 0) {
+            errors["extraFee"] = "هزینه اضافی نمی‌تواند منفی باشد."
+        }
+        when {
+            invoice.vatBasisPoints < 0 ->
+                errors["vat"] = "درصد مالیات نمی‌تواند منفی باشد."
+            invoice.vatBasisPoints > MAX_VAT_BASIS_POINTS ->
+                errors["vat"] = "درصد مالیات نمی‌تواند از ۱۰۰ درصد بیشتر باشد."
+        }
         if (invoice.paidAmount < 0) {
             errors["paidAmount"] = "پرداخت‌شده نمی‌تواند منفی باشد."
         }
@@ -314,6 +425,19 @@ object InvoiceValidator {
                 item.unitPrice < 0 ->
                     errors["item-$index"] =
                         "قیمت واحد ردیف ${index + 1} باید عدد صحیح تومان و نامنفی باشد."
+                item.unit.isBlank() ->
+                    errors["item-$index"] = "واحد ردیف ${index + 1} را وارد کن."
+                item.unitDiscountValue < 0 ->
+                    errors["item-$index"] =
+                        "تخفیف واحد ردیف ${index + 1} نمی‌تواند منفی باشد."
+                item.unitDiscountMode == UnitDiscountMode.PERCENT &&
+                    item.unitDiscountValue > 10_000 ->
+                    errors["item-$index"] =
+                        "درصد تخفیف واحد ردیف ${index + 1} نمی‌تواند از ۱۰۰ بیشتر باشد."
+                item.unitDiscountMode == UnitDiscountMode.AMOUNT &&
+                    item.unitDiscountValue > item.unitPrice ->
+                    errors["item-$index"] =
+                        "تخفیف واحد ردیف ${index + 1} نمی‌تواند از قیمت واحد بیشتر باشد."
             }
         }
         if (invoice.items.isEmpty()) {
@@ -325,22 +449,23 @@ object InvoiceValidator {
             invoice.discount,
             invoice.paidAmount,
             invoice.surchargeBasisPoints,
+            invoice.extraFee,
+            invoice.vatEnabled,
+            invoice.vatBasisPoints,
         )
         if (totals.overflow) {
             errors["form"] =
                 "مبلغ‌ها بیش از حد بزرگ‌اند و جمع فاکتور قابل محاسبه نیست."
         }
-        // تخفیف بعد از درصد اضافه کم می‌شود، پس سقفش جمع ردیف‌ها و درصد
-        // اضافه با هم است.
-        // مقایسه بدون جمع‌کردن تا سقف تخفیف خودش سرریز نکند.
+        // تخفیف بعد از درصد اضافه و پیش از هزینه اضافی کم می‌شود، پس
+        // سقفش جمع ردیف‌ها و درصد اضافه و هزینه اضافی با هم است تا مبنای
+        // مالیات منفی نشود. مقایسه بدون جمع‌کردن تا سقف تخفیف سرریز نکند.
         if (!totals.overflow && "discount" !in errors &&
-            invoice.discount - totals.surchargeAmount > totals.subtotal
+            invoice.discount - totals.surchargeAmount - totals.extraFee >
+            totals.subtotal
         ) {
-            errors["discount"] = if (invoice.surchargeBasisPoints > 0) {
-                "تخفیف نمی‌تواند از جمع ردیف‌ها و درصد اضافه بیشتر باشد."
-            } else {
-                "تخفیف نمی‌تواند از جمع ردیف‌ها بیشتر باشد."
-            }
+            errors["discount"] =
+                "تخفیف نمی‌تواند از جمع ردیف‌ها، درصد اضافه و هزینه اضافی بیشتر باشد."
         }
         if (!totals.overflow && "paidAmount" !in errors &&
             invoice.paidAmount > totals.total

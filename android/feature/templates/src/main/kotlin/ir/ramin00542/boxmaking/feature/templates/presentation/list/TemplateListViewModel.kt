@@ -6,14 +6,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveTemplatesUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,27 +23,54 @@ data class TemplateListUiState(
     val templates: List<CuttingTemplate> = emptyList(),
 )
 
+/** فیلتر «فقط ستاره‌دارها» روی نتیجه جستجو؛ جدا از ViewModel تا تست‌پذیر باشد. */
+internal fun filterStarredTemplates(
+    templates: List<CuttingTemplate>,
+    starredOnly: Boolean,
+): List<CuttingTemplate> =
+    if (starredOnly) templates.filter { it.isStarred } else templates
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TemplateListViewModel @Inject constructor(
     observeTemplates: ObserveTemplatesUseCase,
     private val deleteTemplate: DeleteTemplateUseCase,
+    private val setTemplateStarred: SetTemplateStarredUseCase,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val uiState: StateFlow<TemplateListUiState> = _searchQuery
-        .flatMapLatest { query -> observeTemplates(query) }
-        .map { templates -> TemplateListUiState(isLoading = false, templates = templates) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = TemplateListUiState(),
+    private val _starredOnly = MutableStateFlow(false)
+    val starredOnly: StateFlow<Boolean> = _starredOnly.asStateFlow()
+
+    val uiState: StateFlow<TemplateListUiState> = combine(
+        _searchQuery.flatMapLatest { query -> observeTemplates(query) },
+        _starredOnly,
+    ) { templates, starredOnly ->
+        TemplateListUiState(
+            isLoading = false,
+            templates = filterStarredTemplates(templates, starredOnly),
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TemplateListUiState(),
+    )
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
+    }
+
+    fun onStarredOnlyChange(starredOnly: Boolean) {
+        _starredOnly.value = starredOnly
+    }
+
+    /** ستاره کارت را برعکس می‌کند؛ فهرست زنده خودش به‌روز می‌شود. */
+    fun onToggleStarred(template: CuttingTemplate) {
+        viewModelScope.launch {
+            setTemplateStarred(template.id, !template.isStarred)
+        }
     }
 
     fun onDeleteTemplate(template: CuttingTemplate) {

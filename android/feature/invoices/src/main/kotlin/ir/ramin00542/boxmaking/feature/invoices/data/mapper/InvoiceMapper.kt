@@ -13,6 +13,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 
 /** تبدیل بین مدل دامنه و ردیف‌های Room. */
 fun InvoiceEntity.toDomain(
@@ -47,6 +48,12 @@ fun InvoiceEntity.toDomain(
     lastPaymentAt = lastPaymentAt,
     lastPaymentCheckNumber = lastPaymentCheckNumber,
     lastPaymentCheckDueAt = lastPaymentCheckDueAt,
+    extraFee = extraFee,
+    extraFeeLabel = extraFeeLabel,
+    vatEnabled = vatEnabled,
+    vatBasisPoints = vatBasisPoints,
+    vatAmount = vatAmount,
+    printNotes = printNotes,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -78,6 +85,12 @@ fun Invoice.toEntity(): InvoiceEntity = InvoiceEntity(
     lastPaymentAt = lastPaymentAt,
     lastPaymentCheckNumber = lastPaymentCheckNumber,
     lastPaymentCheckDueAt = lastPaymentCheckDueAt,
+    extraFee = extraFee,
+    extraFeeLabel = extraFeeLabel,
+    vatEnabled = vatEnabled,
+    vatBasisPoints = vatBasisPoints,
+    vatAmount = vatAmount,
+    printNotes = printNotes,
 )
 
 fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(
@@ -86,6 +99,9 @@ fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(
     description = description,
     quantity = quantity,
     unitPrice = unitPrice,
+    unit = unit,
+    unitDiscountMode = UnitDiscountMode.fromValue(unitDiscountMode),
+    unitDiscountValue = unitDiscountValue,
 )
 
 fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
@@ -98,6 +114,9 @@ fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
         unitPrice = unitPrice,
         lineTotal = lineTotal,
         sortOrder = sortOrder,
+        unit = unit,
+        unitDiscountMode = unitDiscountMode.value,
+        unitDiscountValue = unitDiscountValue,
     )
 
 fun InvoicePaymentEntity.toDomain(): InvoicePayment = InvoicePayment(

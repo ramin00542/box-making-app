@@ -62,6 +62,8 @@ data class CuttingTemplate(
     val tags: String? = null,
     /** مسیر عکس قالب؛ null یعنی عکس ندارد. */
     val photoPath: String? = null,
+    /** قالب ستاره‌دار کاربر برای دسترسی سریع و فیلتر «فقط ستاره‌دارها». */
+    val isStarred: Boolean = false,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {

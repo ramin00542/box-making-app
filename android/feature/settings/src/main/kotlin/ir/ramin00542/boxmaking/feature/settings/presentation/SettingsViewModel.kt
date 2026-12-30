@@ -28,4 +28,16 @@ class SettingsViewModel @Inject constructor(
 
     fun setDefaultBladeType(blade: BladeType?) =
         settingsRepository.update { it.copy(defaultBladeType = blade) }
+
+    fun setDefaultInvoiceNotes(notes: String) =
+        settingsRepository.update { it.copy(defaultInvoiceNotes = notes) }
+
+    fun setWorkshopPhone(phone: String) =
+        settingsRepository.update { it.copy(workshopPhone = phone) }
+
+    fun setWorkshopAddress(address: String) =
+        settingsRepository.update { it.copy(workshopAddress = address) }
+
+    fun setShowWorkshopContactOnInvoice(show: Boolean) =
+        settingsRepository.update { it.copy(showWorkshopContactOnInvoice = show) }
 }

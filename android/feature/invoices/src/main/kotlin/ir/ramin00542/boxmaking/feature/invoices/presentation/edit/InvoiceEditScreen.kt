@@ -19,7 +19,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,13 +61,20 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
+import ir.ramin00542.boxmaking.core.common.AppSettings
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
+import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.INVOICE_ITEM_UNITS
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
+import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
 
 @Composable
 fun InvoiceEditRoute(
@@ -67,6 +84,7 @@ fun InvoiceEditRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customerOptions by viewModel.customerOptions.collectAsStateWithLifecycle()
     val templateOptions by viewModel.templateOptions.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isSaved) {
         // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
         if (uiState.isSaved) {
@@ -87,6 +105,12 @@ fun InvoiceEditRoute(
         onSave = viewModel::save,
         onDiscardForm = viewModel::onDiscardForm,
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
+        settings = settings,
+        previewInvoice = viewModel::previewInvoice,
+        onAddTemplateRows = viewModel::addTemplateRows,
+        onPickGeneralCustomer = viewModel::pickGeneralCustomer,
+        onAddQuickCustomer = viewModel::addQuickCustomerAndPick,
+        onClearNewForm = viewModel::clearNewForm,
         onBack = onBack,
     )
 }
@@ -105,9 +129,69 @@ fun InvoiceEditScreen(
     onSave: () -> Unit,
     onDiscardForm: () -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
+    settings: AppSettings = AppSettings(),
+    previewInvoice: () -> ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice =
+        { ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice(number = "") },
+    onAddTemplateRows: (List<InvoiceTemplateOption>) -> Unit = {},
+    onPickGeneralCustomer: (Boolean) -> Unit = {},
+    onAddQuickCustomer: (String) -> Unit = {},
+    onClearNewForm: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
+    var showCustomerPicker by remember { mutableStateOf(false) }
+    var showTemplateMultiPicker by remember { mutableStateOf(false) }
+    if (showPreview) {
+        InvoicePreviewDialog(
+            invoice = previewInvoice(),
+            settings = settings,
+            currencyUnit = uiState.currencyUnit,
+            onDismiss = { showPreview = false },
+        )
+    }
+    if (showCustomerPicker) {
+        CustomerPickerSheet(
+            customerOptions = customerOptions,
+            selectedCustomerId = uiState.customerId,
+            onDismiss = { showCustomerPicker = false },
+            onPickCustomer = { customer ->
+                onUpdate { it.copy(customerId = customer.id, customerName = "") }
+                showCustomerPicker = false
+            },
+            onPickGeneral = { general ->
+                onPickGeneralCustomer(general)
+                showCustomerPicker = false
+            },
+            onAddQuickCustomer = { name ->
+                onAddQuickCustomer(name)
+                showCustomerPicker = false
+            },
+        )
+    }
+    if (showTemplateMultiPicker) {
+        TemplateMultiPickerSheet(
+            templateOptions = templateOptions,
+            onDismiss = { showTemplateMultiPicker = false },
+            onConfirm = { picked ->
+                onAddTemplateRows(picked)
+                showTemplateMultiPicker = false
+            },
+        )
+    }
+    if (showClearConfirm) {
+        ConfirmDialog(
+            title = "پاک‌کردن فرم",
+            message = "همه فیلدهای این فاکتور تازه پاک شود؟ شماره سند می‌ماند.",
+            confirmText = "پاک کن",
+            onConfirm = {
+                showClearConfirm = false
+                onClearNewForm()
+            },
+            onDismiss = { showClearConfirm = false },
+        )
+    }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
     val requestBack: () -> Unit = {
         when {
@@ -173,6 +257,28 @@ fun InvoiceEditScreen(
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
             }
+            FormSection(title = "راهنمای کوتاه") {
+                Text(
+                    text = "۱) مشتری را انتخاب کن یا مشتری عمومی بزن. " +
+                        "۲) ردیف‌ها را از قالب یا دستی اضافه کن. " +
+                        "۳) مبلغ‌ها و مالیات را بررسی و پیش‌نمایش بگیر. " +
+                        "۴) ذخیره کن؛ پرداخت و ارسال بعداً از جزئیات ثبت می‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostPillButton(
+                        text = "پیش‌نمایش فاکتور",
+                        onClick = { showPreview = true },
+                    )
+                    if (uiState.isNew) {
+                        GhostPillButton(
+                            text = "پاک‌کردن فرم",
+                            onClick = { showClearConfirm = true },
+                        )
+                    }
+                }
+            }
             FormSection(title = "مشخصات سند") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -202,27 +308,36 @@ fun InvoiceEditScreen(
                 }
                 val selectedCustomer =
                     customerOptions.firstOrNull { it.id == uiState.customerId }
-                WorkshopDropdown(
-                    label = "مشتری ثبت‌شده",
-                    selectedText = selectedCustomer?.label
-                        ?: if (uiState.customerId != null) {
-                            "مشتری انتخاب‌شده…"
-                        } else {
-                            "بدون مشتری ثبت‌شده"
-                        },
-                    selectedIndex = if (uiState.customerId == null) {
-                        0
-                    } else {
-                        customerOptions.indexOfFirst { it.id == uiState.customerId }
-                            .takeIf { it >= 0 }?.plus(1)
-                    },
-                    options = listOf("بدون مشتری ثبت‌شده") +
-                        customerOptions.map { it.label },
-                    helper = "اگر مشتری در فهرست نیست، اول از بخش مشتری‌ها ثبتش کن",
-                    onSelectIndex = { index ->
-                        val id = if (index == 0) null else customerOptions[index - 1].id
-                        onUpdate { it.copy(customerId = id) }
-                    },
+                Text(
+                    text = "مشتری",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.Ink,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(WorkshopColors.Surface)
+                        .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
+                        .clickable { showCustomerPicker = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selectedCustomer?.label
+                            ?: uiState.customerName.ifBlank { "بدون مشتری" },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = WorkshopColors.Ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(text = "انتخاب", color = WorkshopColors.KraftDeep)
+                }
+                Text(
+                    text = "جستجو با نام و موبایل؛ مشتری عمومی و افزودن سریع هم هست",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                    modifier = Modifier.padding(start = 8.dp),
                 )
                 WorkshopTextField(
                     label = "مشتری (متن آزاد)",
@@ -315,16 +430,23 @@ fun InvoiceEditScreen(
                         onRemove = { onRemoveRow(index) },
                     )
                 }
-                GhostPillButton(
-                    text = "افزودن ردیف",
-                    onClick = onAddRow,
-                    icon = Icons.Filled.Add,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostPillButton(
+                        text = "افزودن ردیف",
+                        onClick = onAddRow,
+                        icon = Icons.Filled.Add,
+                    )
+                    GhostPillButton(
+                        text = "افزودن چند قالب",
+                        onClick = { showTemplateMultiPicker = true },
+                        icon = Icons.Filled.Add,
+                    )
+                }
             }
 
             FormSection(title = "مبلغ‌ها (${uiState.currencyUnit.label})") {
                 Text(
-                    text = "ترتیب محاسبه: جمع ردیف‌ها + درصد اضافه − تخفیف = جمع کل",
+                    text = "ترتیب محاسبه: جمع ردیف‌ها + درصد اضافه − تخفیف کل + هزینه اضافی + مالیات = جمع کل",
                     style = MaterialTheme.typography.bodySmall,
                     color = WorkshopColors.Muted,
                 )
@@ -359,6 +481,72 @@ fun InvoiceEditScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
+                            label = "هزینه اضافی",
+                            value = uiState.extraFee,
+                            error = uiState.fieldErrors["extraFee"],
+                            helper = "مثل بسته‌بندی یا ارسال",
+                            placeholder = "۰",
+                            keyboardType = KeyboardType.Number,
+                            onValueChange = { value ->
+                                onUpdate { it.copy(extraFee = value) }
+                            },
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        WorkshopTextField(
+                            label = "عنوان هزینه اضافی",
+                            value = uiState.extraFeeLabel,
+                            helper = "خالی یعنی «هزینه اضافی»",
+                            placeholder = "بسته‌بندی…",
+                            onValueChange = { value ->
+                                onUpdate { it.copy(extraFeeLabel = value) }
+                            },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "مالیات بر ارزش افزوده",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = WorkshopColors.Ink,
+                        )
+                        Text(
+                            text = "روی جمع پس از تخفیف و هزینه اضافی حساب می‌شود",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Muted,
+                        )
+                    }
+                    Switch(
+                        checked = uiState.vatEnabled,
+                        onCheckedChange = { checked ->
+                            onUpdate { it.copy(vatEnabled = checked) }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = WorkshopColors.OnKraft,
+                            checkedTrackColor = WorkshopColors.Kraft,
+                        ),
+                    )
+                }
+                if (uiState.vatEnabled) {
+                    WorkshopTextField(
+                        label = "درصد مالیات (٪)",
+                        value = uiState.vatPercentText,
+                        error = uiState.fieldErrors["vat"],
+                        helper = "پیش‌فرض ۱۰ درصد؛ اعشاری هم می‌شود",
+                        placeholder = "۱۰",
+                        keyboardType = KeyboardType.Decimal,
+                        onValueChange = { value ->
+                            onUpdate { it.copy(vatPercentText = value) }
+                        },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        WorkshopTextField(
                             label = "پرداخت‌شده تا حالا",
                             value = uiState.paidAmount,
                             error = uiState.fieldErrors["paidAmount"],
@@ -379,7 +567,7 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(
+                if (uiState.surchargeAmount > 0) DetailRow(
                     label = if (uiState.surchargePercentText.isBlank()) {
                         "درصد اضافه"
                     } else {
@@ -393,9 +581,29 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(label = "تخفیف") {
+                if (uiState.discountAmount > 0) DetailRow(label = "تخفیف") {
                     RollingAmountText(
                         displayValue = uiState.discountAmount,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (uiState.extraFeeAmount > 0) DetailRow(
+                    label = uiState.extraFeeLabel.ifBlank { "هزینه اضافی" },
+                ) {
+                    RollingAmountText(
+                        displayValue = uiState.extraFeeAmount,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (uiState.vatEnabled && uiState.vatAmount > 0) DetailRow(
+                    label = "مالیات بر ارزش افزوده (${uiState.vatPercentText.trim()}٪)",
+                ) {
+                    RollingAmountText(
+                        displayValue = uiState.vatAmount,
                         unitLabel = uiState.currencyUnit.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
@@ -418,11 +626,23 @@ fun InvoiceEditScreen(
                     )
                 }
                 WorkshopTextField(
-                    label = "توضیحات",
-                    value = uiState.notes,
+                    label = "توضیحات چاپی",
+                    value = uiState.printNotes,
+                    helper = "در پیش‌نمایش و چاپ فاکتور دیده می‌شود",
                     placeholder = "شرایط پرداخت، تحویل و هر نکته‌ای…",
                     singleLine = false,
                     minLines = 3,
+                    onValueChange = { value ->
+                        onUpdate { it.copy(printNotes = value) }
+                    },
+                )
+                WorkshopTextField(
+                    label = "یادداشت داخلی",
+                    value = uiState.notes,
+                    helper = "در چاپ دیده نمی‌شود؛ فقط برای خودت است",
+                    placeholder = "یادداشت داخلی…",
+                    singleLine = false,
+                    minLines = 2,
                     onValueChange = { value -> onUpdate { it.copy(notes = value) } },
                 )
             }
@@ -491,9 +711,28 @@ private fun InvoiceRowEditor(
     } catch (e: NumberFormatException) {
         0
     }
+    val unitDiscountPerUnit = when (row.unitDiscountMode) {
+        UnitDiscountMode.AMOUNT -> try {
+            (parseOptionalLong(row.unitDiscountText) ?: 0).coerceAtLeast(0)
+        } catch (e: NumberFormatException) {
+            0
+        }
+        UnitDiscountMode.PERCENT -> {
+            val basisPoints = (
+                ir.ramin00542.boxmaking.feature.invoices.domain.model
+                    .parseSurchargePercentText(row.unitDiscountText) ?: 0
+                ).coerceIn(0, 10_000)
+            if (price > 0 && basisPoints > 0) {
+                (price * basisPoints + 5_000) / 10_000
+            } else {
+                0
+            }
+        }
+    }
+    val netPrice = maxOf(0L, price - unitDiscountPerUnit)
     val lineTotal = if (quantity > 0 && price >= 0) {
         try {
-            Math.multiplyExact(quantity, price)
+            Math.multiplyExact(quantity, netPrice)
         } catch (e: ArithmeticException) {
             Long.MAX_VALUE
         }
@@ -549,6 +788,31 @@ private fun InvoiceRowEditor(
             )
         }
         val selectedTemplate = templateOptions.firstOrNull { it.id == row.templateId }
+        var onlyStarred by remember { mutableStateOf(false) }
+        val visibleTemplates = if (onlyStarred) {
+            templateOptions.filter { it.isStarred }
+        } else {
+            templateOptions
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "فقط قالب‌های ستاره‌دار",
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = onlyStarred,
+                onCheckedChange = { onlyStarred = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = WorkshopColors.OnKraft,
+                    checkedTrackColor = WorkshopColors.Kraft,
+                ),
+            )
+        }
         WorkshopDropdown(
             label = "قالب برش (اختیاری)",
             selectedText = selectedTemplate?.label
@@ -560,14 +824,16 @@ private fun InvoiceRowEditor(
             selectedIndex = if (row.templateId == null) {
                 0
             } else {
-                templateOptions.indexOfFirst { it.id == row.templateId }
+                visibleTemplates.indexOfFirst { it.id == row.templateId }
                     .takeIf { it >= 0 }?.plus(1)
             },
             options = listOf("بدون قالب — شرح دستی") +
-                templateOptions.map { it.label },
+                visibleTemplates.map {
+                    if (it.isStarred) "★ ${it.label}" else it.label
+                },
             onSelectIndex = { selected ->
                 onPickTemplate(
-                    if (selected == 0) null else templateOptions[selected - 1],
+                    if (selected == 0) null else visibleTemplates[selected - 1],
                     selectedTemplate?.description,
                 )
             },
@@ -598,6 +864,71 @@ private fun InvoiceRowEditor(
                 )
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(modifier = Modifier.weight(1f)) {
+                val unitOptions = INVOICE_ITEM_UNITS + "سایر (متن سفارشی)"
+                WorkshopDropdown(
+                    label = "واحد",
+                    selectedText = row.unit.ifBlank { "عدد" },
+                    selectedIndex = INVOICE_ITEM_UNITS.indexOf(row.unit)
+                        .takeIf { it >= 0 } ?: unitOptions.lastIndex,
+                    options = unitOptions,
+                    onSelectIndex = { index ->
+                        onUpdateRow {
+                            it.copy(
+                                unit = if (index < INVOICE_ITEM_UNITS.size) {
+                                    INVOICE_ITEM_UNITS[index]
+                                } else {
+                                    ""
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                WorkshopSegmentedSelector(
+                    label = "تخفیف واحد",
+                    options = UnitDiscountMode.entries.map { it.label },
+                    selectedIndex = UnitDiscountMode.entries
+                        .indexOf(row.unitDiscountMode),
+                    onSelectIndex = { index ->
+                        onUpdateRow {
+                            it.copy(
+                                unitDiscountMode = UnitDiscountMode.entries[index],
+                                unitDiscountText = "",
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        if (row.unit !in INVOICE_ITEM_UNITS) {
+            WorkshopTextField(
+                label = "واحد سفارشی",
+                value = row.unit,
+                placeholder = "مثل طاقه…",
+                onValueChange = { value -> onUpdateRow { it.copy(unit = value) } },
+            )
+        }
+        WorkshopTextField(
+            label = when (row.unitDiscountMode) {
+                UnitDiscountMode.AMOUNT -> "تخفیف هر واحد ($currencyLabel)"
+                UnitDiscountMode.PERCENT -> "درصد تخفیف هر واحد (٪)"
+            },
+            value = row.unitDiscountText,
+            helper = when (row.unitDiscountMode) {
+                UnitDiscountMode.AMOUNT ->
+                    "از قیمت واحد کم می‌شود؛ بیشتر از قیمت واحد نمی‌شود"
+                UnitDiscountMode.PERCENT ->
+                    "روی قیمت واحد حساب می‌شود؛ حداکثر ۱۰۰ درصد"
+            },
+            placeholder = "۰",
+            keyboardType = KeyboardType.Decimal,
+            onValueChange = { value ->
+                onUpdateRow { it.copy(unitDiscountText = value) }
+            },
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -633,6 +964,287 @@ private fun InvoiceRowEditor(
         if (error != null) {
             DashedDivider()
             Text(text = error, color = WorkshopColors.Danger)
+        }
+    }
+}
+
+/** برگه انتخاب مشتری با جستجوی نام و موبایل و گزینه‌های سریع. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomerPickerSheet(
+    customerOptions: List<InvoiceCustomerOption>,
+    selectedCustomerId: Long?,
+    onDismiss: () -> Unit,
+    onPickCustomer: (InvoiceCustomerOption) -> Unit,
+    onPickGeneral: (Boolean) -> Unit,
+    onAddQuickCustomer: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val normalizedQuery = normalizeNumberText(query).trim()
+    val filtered = customerOptions.filter { customer ->
+        normalizedQuery.isEmpty() ||
+            customer.name.contains(query.trim(), ignoreCase = true) ||
+            (customer.brand?.contains(query.trim(), ignoreCase = true) == true) ||
+            (customer.mobile != null &&
+                normalizeNumberText(customer.mobile).contains(normalizedQuery))
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = WorkshopColors.Surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "انتخاب مشتری",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = WorkshopColors.Ink,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostPillButton(
+                    text = "مشتری عمومی",
+                    onClick = { onPickGeneral(true) },
+                    modifier = Modifier.weight(1f),
+                )
+                GhostPillButton(
+                    text = "بدون مشتری",
+                    onClick = { onPickGeneral(false) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            PillSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "جستجو با نام یا موبایل…",
+            )
+            Column(
+                modifier = Modifier
+                    .height(320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                filtered.forEach { customer ->
+                    val selected = customer.id == selectedCustomerId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                if (selected) {
+                                    WorkshopColors.KraftSoft
+                                } else {
+                                    WorkshopColors.Surface2
+                                },
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) {
+                                    WorkshopColors.Kraft
+                                } else {
+                                    WorkshopColors.Line
+                                },
+                                RoundedCornerShape(22.dp),
+                            )
+                            .clickable { onPickCustomer(customer) }
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = customer.label,
+                                fontWeight = FontWeight.Bold,
+                                color = WorkshopColors.Ink,
+                            )
+                            if (!customer.mobile.isNullOrBlank()) {
+                                Text(
+                                    text = customer.mobile,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = WorkshopColors.Muted,
+                                )
+                            }
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "انتخاب‌شده",
+                                tint = WorkshopColors.KraftDeep,
+                            )
+                        }
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = "مشتری‌ای با این جستجو پیدا نشد.",
+                        color = WorkshopColors.Muted,
+                    )
+                    if (query.isNotBlank()) {
+                        PrimaryPillButton(
+                            text = "افزودن «${query.trim()}» به‌عنوان مشتری تازه",
+                            onClick = { onAddQuickCustomer(query) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** برگه انتخاب چند قالب با هم برای افزودن چند ردیف فاکتور در یک بار. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TemplateMultiPickerSheet(
+    templateOptions: List<InvoiceTemplateOption>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<InvoiceTemplateOption>) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var onlyStarred by remember { mutableStateOf(false) }
+    var pickedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val filtered = templateOptions.filter { template ->
+        (!onlyStarred || template.isStarred) &&
+            (query.isBlank() ||
+                template.name.contains(query.trim(), ignoreCase = true) ||
+                template.code.contains(query.trim(), ignoreCase = true))
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = WorkshopColors.Surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "افزودن چند قالب",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = WorkshopColors.Ink,
+            )
+            PillSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "جستجو با نام یا کد قالب…",
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "فقط قالب‌های ستاره‌دار",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = onlyStarred,
+                    onCheckedChange = { onlyStarred = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = WorkshopColors.OnKraft,
+                        checkedTrackColor = WorkshopColors.Kraft,
+                    ),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .height(320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                filtered.forEach { template ->
+                    val picked = template.id in pickedIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                if (picked) {
+                                    WorkshopColors.KraftSoft
+                                } else {
+                                    WorkshopColors.Surface2
+                                },
+                            )
+                            .border(
+                                1.dp,
+                                if (picked) {
+                                    WorkshopColors.Kraft
+                                } else {
+                                    WorkshopColors.Line
+                                },
+                                RoundedCornerShape(22.dp),
+                            )
+                            .clickable {
+                                pickedIds = if (picked) {
+                                    pickedIds - template.id
+                                } else {
+                                    pickedIds + template.id
+                                }
+                            }
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = template.label,
+                                fontWeight = FontWeight.Bold,
+                                color = WorkshopColors.Ink,
+                            )
+                            if (!template.dimensionsText.isNullOrBlank()) {
+                                Text(
+                                    text = "${template.dimensionsText} میلی‌متر",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = WorkshopColors.Muted,
+                                )
+                            }
+                        }
+                        if (template.isStarred) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = "قالب ستاره‌دار",
+                                tint = WorkshopColors.KraftDeep,
+                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        }
+                        if (picked) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "انتخاب‌شده",
+                                tint = WorkshopColors.KraftDeep,
+                            )
+                        }
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = "قالبی پیدا نشد.",
+                        color = WorkshopColors.Muted,
+                    )
+                }
+            }
+            PrimaryPillButton(
+                text = if (pickedIds.isEmpty()) {
+                    "قالبی انتخاب نشده"
+                } else {
+                    "افزودن ${pickedIds.size} ردیف"
+                },
+                onClick = {
+                    onConfirm(templateOptions.filter { it.id in pickedIds })
+                },
+                enabled = pickedIds.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

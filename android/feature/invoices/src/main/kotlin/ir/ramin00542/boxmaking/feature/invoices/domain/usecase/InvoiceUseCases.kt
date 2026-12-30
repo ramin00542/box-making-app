@@ -61,7 +61,8 @@ sealed interface SaveInvoiceResult {
 /**
  * ذخیره فاکتور با اعتبارسنجی، یکتایی شماره و حساب‌کردن جمع‌ها و وضعیت
  * از ردیف‌ها؛ انتخاب وضعیت کاربر در `statusChoice` می‌آید. ترتیب جمع‌ها:
- * جمع ردیف‌ها، درصد اضافه روی آن، بعد تخفیف.
+ * جمع ردیف‌ها، درصد اضافه، تخفیف کل، هزینه اضافی، مالیات روی مبنای
+ * پس از تخفیف و هزینه اضافی، بعد جمع کل.
  */
 class SaveInvoiceUseCase @Inject constructor(
     private val repository: InvoiceRepository,
@@ -75,9 +76,14 @@ class SaveInvoiceUseCase @Inject constructor(
             number = normalizeNumberText(invoice.number.trim()).uppercase(),
             customerName = invoice.customerName?.trim()?.ifBlank { null },
             notes = invoice.notes?.trim()?.ifBlank { null },
+            printNotes = invoice.printNotes?.trim()?.ifBlank { null },
+            extraFeeLabel = invoice.extraFeeLabel?.trim()?.ifBlank { null },
             receiptPhotoPath = invoice.receiptPhotoPath?.trim()?.ifBlank { null },
             items = invoice.items.map {
-                it.copy(description = it.description.trim())
+                it.copy(
+                    description = it.description.trim(),
+                    unit = it.unit.trim().ifBlank { "عدد" },
+                )
             },
         )
         val errors = InvoiceValidator.validate(cleaned).toMutableMap()
@@ -94,10 +100,14 @@ class SaveInvoiceUseCase @Inject constructor(
             cleaned.discount,
             cleaned.paidAmount,
             cleaned.surchargeBasisPoints,
+            cleaned.extraFee,
+            cleaned.vatEnabled,
+            cleaned.vatBasisPoints,
         )
         val ready = cleaned.copy(
             subtotal = totals.subtotal,
             surchargeAmount = totals.surchargeAmount,
+            vatAmount = totals.vatAmount,
             total = totals.total,
             status = deriveStatus(statusChoice, totals.total, cleaned.paidAmount),
         )
@@ -263,4 +273,12 @@ class ObserveInvoiceTemplateOptionsUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<List<InvoiceTemplateOption>> =
         repository.observeTemplateOptions()
+}
+
+/** افزودن سریع مشتری تازه از داخل فرم فاکتور، فقط با نام. */
+class AddQuickCustomerUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(name: String): InvoiceCustomerOption? =
+        repository.addQuickCustomer(name.trim())
 }

@@ -10,6 +10,7 @@ import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplatePhotoPathUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,7 @@ class TemplateDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeTemplate: ObserveTemplateUseCase,
     private val setTemplatePhotoPath: SetTemplatePhotoPathUseCase,
+    private val setTemplateStarred: SetTemplateStarredUseCase,
     private val deleteTemplate: DeleteTemplateUseCase,
     private val application: Application,
 ) : ViewModel() {
@@ -76,6 +78,20 @@ class TemplateDetailViewModel @Inject constructor(
                 }
             } finally {
                 local.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
+    /** ستاره قالب را برعکس می‌کند؛ مشاهده زنده صفحه را به‌روز می‌کند. */
+    fun onToggleStarred() {
+        if (local.value.isBusy) return
+        val template = uiState.value.template ?: return
+        local.update { it.copy(actionError = null) }
+        viewModelScope.launch {
+            if (!setTemplateStarred(template.id, !template.isStarred)) {
+                local.update {
+                    it.copy(actionError = "تغییر ستاره قالب انجام نشد.")
+                }
             }
         }
     }

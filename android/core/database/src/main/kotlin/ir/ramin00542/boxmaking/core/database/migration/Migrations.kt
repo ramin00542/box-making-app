@@ -172,3 +172,49 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۴ به ۵: واحد و تخفیف واحد ردیف فاکتور، هزینه اضافی و
+ * مالیات بر ارزش افزوده و توضیحات چاپی فاکتور و ستاره قالب اضافه
+ * می‌شود. ستون‌های تازه پیش‌فرض امن دارند (واحد «عدد»، تخفیف واحد صفر،
+ * هزینه اضافی صفر، مالیات خاموش با درصد ۱۰، ستاره خاموش) تا سندها و
+ * قالب‌های موجود دست‌نخورده بمانند؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `invoice_items` ADD COLUMN `unit` " +
+                "TEXT NOT NULL DEFAULT 'عدد'",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoice_items` ADD COLUMN `unitDiscountMode` " +
+                "TEXT NOT NULL DEFAULT 'amount'",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoice_items` ADD COLUMN `unitDiscountValue` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `extraFee` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `extraFeeLabel` TEXT")
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `vatEnabled` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `vatBasisPoints` " +
+                "INTEGER NOT NULL DEFAULT 1000",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `vatAmount` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `printNotes` TEXT")
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `isStarred` " +
+                "INTEGER NOT NULL DEFAULT 0",
+        )
+    }
+}

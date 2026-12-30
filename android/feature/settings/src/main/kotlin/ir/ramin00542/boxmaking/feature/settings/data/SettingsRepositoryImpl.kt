@@ -42,6 +42,13 @@ class SettingsRepositoryImpl @Inject constructor(
         defaultBladeType = BladeType.fromValue(
             preferences.getString(KEY_DEFAULT_BLADE, null),
         ),
+        defaultInvoiceNotes =
+            preferences.getString(KEY_DEFAULT_INVOICE_NOTES, "").orEmpty(),
+        workshopPhone = preferences.getString(KEY_WORKSHOP_PHONE, "").orEmpty(),
+        workshopAddress =
+            preferences.getString(KEY_WORKSHOP_ADDRESS, "").orEmpty(),
+        showWorkshopContactOnInvoice =
+            preferences.getBoolean(KEY_SHOW_WORKSHOP_CONTACT, true),
     )
 
     override fun update(transform: (AppSettings) -> AppSettings) {
@@ -52,6 +59,13 @@ class SettingsRepositoryImpl @Inject constructor(
                 .putString(KEY_THEME, next.themeMode.value)
                 .putString(KEY_CURRENCY, next.currencyUnit.value)
                 .putString(KEY_DEFAULT_BLADE, next.defaultBladeType?.value)
+                .putString(KEY_DEFAULT_INVOICE_NOTES, next.defaultInvoiceNotes)
+                .putString(KEY_WORKSHOP_PHONE, next.workshopPhone)
+                .putString(KEY_WORKSHOP_ADDRESS, next.workshopAddress)
+                .putBoolean(
+                    KEY_SHOW_WORKSHOP_CONTACT,
+                    next.showWorkshopContactOnInvoice,
+                )
                 .apply()
             next
         }
@@ -63,6 +77,10 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_THEME = "theme_mode"
         const val KEY_CURRENCY = "currency_unit"
         const val KEY_DEFAULT_BLADE = "default_blade_type"
+        const val KEY_DEFAULT_INVOICE_NOTES = "default_invoice_notes"
+        const val KEY_WORKSHOP_PHONE = "workshop_phone"
+        const val KEY_WORKSHOP_ADDRESS = "workshop_address"
+        const val KEY_SHOW_WORKSHOP_CONTACT = "show_workshop_contact_on_invoice"
     }
 }
 

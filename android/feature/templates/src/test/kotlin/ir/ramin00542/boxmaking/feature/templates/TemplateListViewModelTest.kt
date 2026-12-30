@@ -5,7 +5,9 @@ import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveTemplatesUseCase
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListViewModel
+import ir.ramin00542.boxmaking.feature.templates.presentation.list.filterStarredTemplates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -39,11 +41,31 @@ class TemplateListViewModelTest {
     }
 
     @Test
+    fun `starred filter keeps only starred templates`() {
+        val templates = listOf(
+            CuttingTemplate(id = 1, code = "D-1", name = "اول", boxType = "درب‌دار", isStarred = true),
+            CuttingTemplate(id = 2, code = "K-2", name = "دوم", boxType = "کشویی"),
+        )
+        assertEquals(templates, filterStarredTemplates(templates, starredOnly = false))
+        assertEquals(
+            listOf("D-1"),
+            filterStarredTemplates(templates, starredOnly = true).map { it.code },
+        )
+        assertEquals(
+            emptyList<CuttingTemplate>(),
+            filterStarredTemplates(emptyList(), starredOnly = true),
+        )
+    }
+
+    @Test
     fun `search query filters the template list`() = runTest(dispatcher) {
         val repository = object : CuttingTemplateRepository {
             private val items = MutableStateFlow(
                 listOf(
-                    CuttingTemplate(id = 1, code = "D-1", name = "جعبه اول", boxType = "درب‌دار"),
+                    CuttingTemplate(
+                        id = 1, code = "D-1", name = "جعبه اول",
+                        boxType = "درب‌دار", isStarred = true,
+                    ),
                     CuttingTemplate(id = 2, code = "K-2", name = "جعبه دوم", boxType = "کشویی"),
                 ),
             )
@@ -62,12 +84,20 @@ class TemplateListViewModelTest {
 
             override suspend fun deleteTemplate(template: CuttingTemplate) = Unit
             override suspend fun setTemplatePhotoPath(id: Long, photoPath: String?) = true
+            override suspend fun setTemplateStarred(id: Long, isStarred: Boolean): Boolean {
+                if (items.value.none { it.id == id }) return false
+                items.value = items.value.map {
+                    if (it.id == id) it.copy(isStarred = isStarred) else it
+                }
+                return true
+            }
             override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
                 flowOf(emptyList())
         }
         val viewModel = TemplateListViewModel(
             observeTemplates = ObserveTemplatesUseCase(repository),
             deleteTemplate = DeleteTemplateUseCase(repository),
+            setTemplateStarred = SetTemplateStarredUseCase(repository),
         )
 
         // StateFlow با WhileSubscribed فقط وقتی مشترک دارد مقدار می‌دهد.
@@ -78,6 +108,82 @@ class TemplateListViewModelTest {
         viewModel.onSearchQueryChange("K-2")
         advanceUntilIdle()
         assertEquals(listOf("K-2"), viewModel.uiState.value.templates.map { it.code })
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `starred only filter and star toggle update the list`() = runTest(dispatcher) {
+        val repository = object : CuttingTemplateRepository {
+            private val items = MutableStateFlow(
+                listOf(
+                    CuttingTemplate(
+                        id = 1, code = "D-1", name = "جعبه اول",
+                        boxType = "درب‌دار", isStarred = true,
+                    ),
+                    CuttingTemplate(id = 2, code = "K-2", name = "جعبه دوم", boxType = "کشویی"),
+                ),
+            )
+
+            override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> =
+                items.map { list ->
+                    list.filter { query.isBlank() || it.code.contains(query) }
+                }
+
+            override suspend fun getTemplate(id: Long): CuttingTemplate? =
+                items.value.firstOrNull { it.id == id }
+            override fun observeTemplate(id: Long): Flow<CuttingTemplate?> =
+                flowOf(null)
+            override suspend fun findByCode(code: String): CuttingTemplate? = null
+            override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? =
+                template
+
+            override suspend fun deleteTemplate(template: CuttingTemplate) = Unit
+            override suspend fun setTemplatePhotoPath(id: Long, photoPath: String?) = true
+            override suspend fun setTemplateStarred(id: Long, isStarred: Boolean): Boolean {
+                if (items.value.none { it.id == id }) return false
+                items.value = items.value.map {
+                    if (it.id == id) it.copy(isStarred = isStarred) else it
+                }
+                return true
+            }
+            override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
+                flowOf(emptyList())
+        }
+        val viewModel = TemplateListViewModel(
+            observeTemplates = ObserveTemplatesUseCase(repository),
+            deleteTemplate = DeleteTemplateUseCase(repository),
+            setTemplateStarred = SetTemplateStarredUseCase(repository),
+        )
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.templates.size)
+
+        // فیلتر فقط ستاره‌دارها
+        viewModel.onStarredOnlyChange(true)
+        advanceUntilIdle()
+        assertEquals(listOf("D-1"), viewModel.uiState.value.templates.map { it.code })
+
+        // ستاره‌دار کردن قالب دوم آن را وارد فیلتر می‌کند.
+        viewModel.onToggleStarred(
+            CuttingTemplate(id = 2, code = "K-2", name = "جعبه دوم", boxType = "کشویی"),
+        )
+        advanceUntilIdle()
+        assertEquals(
+            listOf("D-1", "K-2"),
+            viewModel.uiState.value.templates.map { it.code },
+        )
+
+        // برداشتن ستاره قالب اول آن را از فیلتر بیرون می‌کند.
+        viewModel.onToggleStarred(viewModel.uiState.value.templates.first())
+        advanceUntilIdle()
+        assertEquals(listOf("K-2"), viewModel.uiState.value.templates.map { it.code })
+
+        // خاموش کردن فیلتر همه را برمی‌گرداند.
+        viewModel.onStarredOnlyChange(false)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.templates.size)
 
         collectJob.cancel()
     }

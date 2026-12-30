@@ -76,6 +76,13 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
             updatedAt = System.currentTimeMillis(),
         ) > 0
 
+    override suspend fun setTemplateStarred(id: Long, isStarred: Boolean): Boolean =
+        dao.setStarred(
+            id = id,
+            isStarred = isStarred,
+            updatedAt = System.currentTimeMillis(),
+        ) > 0
+
     override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
         customerDao.observeOptions().map { customers ->
             customers.map { CustomerOption(id = it.id, name = it.name, brand = it.brand) }

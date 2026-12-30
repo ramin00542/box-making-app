@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.templates
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
@@ -62,6 +63,45 @@ class TemplateListScreenTest {
         // زدن خود کارت جزئیات نمایش را باز می‌کند، نه ویرایش را.
         composeRule.onNodeWithText("جعبه درب‌دار نمونه").performClick()
         assertTrue(openedTemplateId == 1L)
+    }
+
+    @Test
+    fun starButtonAndStarredFilterWork() {
+        var toggledTemplateId: Long? = null
+        var starredOnly: Boolean? = null
+        composeRule.setContent {
+            BoxMakingTheme {
+                TemplateListScreen(
+                    uiState = TemplateListUiState(
+                        isLoading = false,
+                        templates = listOf(
+                            CuttingTemplate(
+                                id = 1,
+                                code = "D-1024",
+                                name = "جعبه نمونه",
+                                boxType = "درب‌دار",
+                            ),
+                        ),
+                    ),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddTemplate = {},
+                    onOpenTemplate = {},
+                    onEditTemplate = {},
+                    onDeleteTemplate = {},
+                    starredOnly = false,
+                    onStarredOnlyChange = { starredOnly = it },
+                    onToggleStarred = { toggledTemplateId = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("فقط ستاره‌دارها").assertIsDisplayed()
+        composeRule.onNodeWithTag(TemplateListTestTags.STARRED_FILTER).performClick()
+        assertTrue(starredOnly == true)
+
+        composeRule.onNodeWithContentDescription("ستاره‌دار کردن قالب").performClick()
+        assertTrue(toggledTemplateId == 1L)
     }
 
     @Test

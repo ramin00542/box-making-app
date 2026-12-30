@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -45,4 +46,6 @@ data class CuttingTemplateEntity(
     val updatedAt: Long = 0,
     /** مسیر عکس قالب در حافظه داخلی برنامه؛ null یعنی عکس ندارد. */
     val photoPath: String? = null,
+    /** قالب ستاره‌دار برای دسترسی سریع؛ پیش‌فرض خاموش. */
+    @ColumnInfo(defaultValue = "0") val isStarred: Boolean = false,
 )

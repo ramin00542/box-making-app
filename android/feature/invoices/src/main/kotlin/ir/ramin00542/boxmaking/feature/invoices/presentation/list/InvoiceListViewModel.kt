@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
@@ -30,7 +31,45 @@ private data class InvoiceFilter(
     val status: InvoiceStatus? = null,
     val type: InvoiceType? = null,
     val deliveryStatus: DeliveryStatus? = null,
+    val quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
 )
+
+/** فیلتر سریع بالای فهرست فاکتورها؛ روی فهرست خوانده‌شده اعمال می‌شود. */
+enum class InvoiceQuickFilter(val label: String) {
+    ALL("همه"),
+    UNPAID("پرداخت نشده"),
+    NOT_SENT("ارسال نشده"),
+    PROFORMA("پیش‌فاکتور"),
+    CANCELLED("لغو شده"),
+}
+
+/**
+ * آیا سند با فیلتر سریع جور است؟ پرداخت نشده یعنی فاکتور (نه پیش‌فاکتور)
+ * صادرشده یا مانده‌دار که هنوز مانده دارد؛ ارسال نشده سند لغوشده را
+ * نمی‌آورد چون دیگر ارسال نمی‌شود.
+ */
+fun Invoice.matchesQuickFilter(quickFilter: InvoiceQuickFilter): Boolean =
+    when (quickFilter) {
+        InvoiceQuickFilter.ALL -> true
+        InvoiceQuickFilter.UNPAID ->
+            type == InvoiceType.INVOICE && remaining > 0 &&
+                (status == InvoiceStatus.ISSUED || status == InvoiceStatus.PARTIAL)
+        InvoiceQuickFilter.NOT_SENT ->
+            deliveryStatus == DeliveryStatus.NOT_SENT &&
+                status != InvoiceStatus.CANCELLED
+        InvoiceQuickFilter.PROFORMA -> type == InvoiceType.PROFORMA
+        InvoiceQuickFilter.CANCELLED -> status == InvoiceStatus.CANCELLED
+    }
+
+/** اعمال فیلتر سریع روی فهرست خوانده‌شده، بدون تغییر کوئری دیتابیس. */
+fun List<InvoiceListItem>.filterByQuickFilter(
+    quickFilter: InvoiceQuickFilter,
+): List<InvoiceListItem> =
+    if (quickFilter == InvoiceQuickFilter.ALL) {
+        this
+    } else {
+        filter { it.invoice.matchesQuickFilter(quickFilter) }
+    }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -53,6 +92,9 @@ class InvoiceListViewModel @Inject constructor(
     private val _deliveryFilter = MutableStateFlow<DeliveryStatus?>(null)
     val deliveryFilter: StateFlow<DeliveryStatus?> = _deliveryFilter.asStateFlow()
 
+    private val _quickFilter = MutableStateFlow(InvoiceQuickFilter.ALL)
+    val quickFilter: StateFlow<InvoiceQuickFilter> = _quickFilter.asStateFlow()
+
     val uiState: StateFlow<InvoiceListUiState> = combine(
         filter.flatMapLatest { current ->
             observeInvoices(current.query, current.status, current.type)
@@ -62,14 +104,19 @@ class InvoiceListViewModel @Inject constructor(
     ) { invoices, openRemaining, current ->
         InvoiceListUiState(
             isLoading = false,
-            // فیلتر وضعیت ارسال روی همان فهرست خوانده‌شده اعمال می‌شود.
-            invoices = if (current.deliveryStatus == null) {
-                invoices
-            } else {
-                invoices.filter {
-                    it.invoice.deliveryStatus == current.deliveryStatus
+            // فیلتر وضعیت ارسال و فیلتر سریع روی همان فهرست خوانده‌شده
+            // اعمال می‌شوند و با جستجو و فیلترهای دیگر ترکیب می‌شوند.
+            invoices = invoices
+                .let { list ->
+                    if (current.deliveryStatus == null) {
+                        list
+                    } else {
+                        list.filter {
+                            it.invoice.deliveryStatus == current.deliveryStatus
+                        }
+                    }
                 }
-            },
+                .filterByQuickFilter(current.quickFilter),
             openRemaining = openRemaining,
         )
     }.stateIn(
@@ -96,5 +143,10 @@ class InvoiceListViewModel @Inject constructor(
     fun onDeliveryFilterChange(deliveryStatus: DeliveryStatus?) {
         _deliveryFilter.value = deliveryStatus
         filter.value = filter.value.copy(deliveryStatus = deliveryStatus)
+    }
+
+    fun onQuickFilterChange(quickFilter: InvoiceQuickFilter) {
+        _quickFilter.value = quickFilter
+        filter.value = filter.value.copy(quickFilter = quickFilter)
     }
 }

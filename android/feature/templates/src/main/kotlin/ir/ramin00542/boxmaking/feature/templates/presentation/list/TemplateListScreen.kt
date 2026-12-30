@@ -2,6 +2,7 @@ package ir.ramin00542.boxmaking.feature.templates.presentation.list
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +25,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +77,7 @@ object TemplateListTestTags {
     const val LIST = "template_list"
     const val EMPTY = "template_empty"
     const val ADD_BUTTON = "template_add_button"
+    const val STARRED_FILTER = "template_starred_filter"
 }
 
 @Composable
@@ -84,6 +89,7 @@ fun TemplateListRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val starredOnly by viewModel.starredOnly.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -94,6 +100,9 @@ fun TemplateListRoute(
         onAddTemplate = onAddTemplate,
         onOpenTemplate = onOpenTemplate,
         onEditTemplate = onEditTemplate,
+        starredOnly = starredOnly,
+        onStarredOnlyChange = viewModel::onStarredOnlyChange,
+        onToggleStarred = viewModel::onToggleStarred,
         onDeleteTemplate = { template ->
             viewModel.onDeleteTemplate(template)
             // عکس قالب حذف‌شده هم از فضای خصوصی پاک می‌شود.
@@ -113,6 +122,9 @@ fun TemplateListScreen(
     onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
     onDeleteTemplate: (CuttingTemplate) -> Unit,
+    starredOnly: Boolean = false,
+    onStarredOnlyChange: (Boolean) -> Unit = {},
+    onToggleStarred: (CuttingTemplate) -> Unit = {},
 ) {
     var templateToDelete by remember { mutableStateOf<CuttingTemplate?>(null) }
 
@@ -127,6 +139,13 @@ fun TemplateListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با کد، نام یا ابعاد",
         searchTestTag = TemplateListTestTags.SEARCH_FIELD,
+        extra = {
+            // فیلتر ستاره‌دارها کنار جستجو؛ روی نتیجه جستجو اعمال می‌شود.
+            StarredFilterChip(
+                selected = starredOnly,
+                onSelectedChange = onStarredOnlyChange,
+            )
+        },
     ) {
         when {
             uiState.isLoading -> Box(
@@ -144,15 +163,19 @@ fun TemplateListScreen(
             ) {
                 EmptyState(
                     icon = Icons.Filled.Build,
-                    title = if (searchQuery.isNotBlank()) {
-                        "چیزی پیدا نشد"
-                    } else {
-                        "هنوز قالبی ثبت نشده"
+                    title = when {
+                        searchQuery.isNotBlank() -> "چیزی پیدا نشد"
+                        starredOnly -> "قالب ستاره‌داری نیست"
+                        else -> "هنوز قالبی ثبت نشده"
                     },
-                    message = if (searchQuery.isNotBlank()) {
-                        "کد، نام یا مشتری دیگری را امتحان کن."
-                    } else {
-                        "با دکمه «قالب تازه» اولین قالب برش را ثبت کن."
+                    message = when {
+                        searchQuery.isNotBlank() ->
+                            "کد، نام یا مشتری دیگری را امتحان کن."
+                        starredOnly ->
+                            "با ستاره روی کارت قالب، قالب‌های پرکاربرد را " +
+                                "اینجا جمع کن."
+                        else ->
+                            "با دکمه «قالب تازه» اولین قالب برش را ثبت کن."
                     },
                 )
             }
@@ -174,6 +197,7 @@ fun TemplateListScreen(
                         onOpen = { onOpenTemplate(template.id) },
                         onEdit = { onEditTemplate(template.id) },
                         onDelete = { templateToDelete = template },
+                        onToggleStarred = { onToggleStarred(template) },
                     )
                 }
             }
@@ -202,6 +226,7 @@ private fun TemplateCard(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onToggleStarred: () -> Unit,
 ) {
     // زدن خود کارت جزئیات نمایش را باز می‌کند؛ ویرایش و حذف دکمه جدا دارند.
     WorkshopCard(onClick = onOpen) {
@@ -213,6 +238,25 @@ private fun TemplateCard(
             Spacer(modifier = Modifier.width(10.dp))
             TemplateStatusChip(status = template.status)
             Spacer(modifier = Modifier.weight(1f))
+            SmallIconButton(
+                icon = if (template.isStarred) {
+                    Icons.Filled.Star
+                } else {
+                    Icons.Filled.StarBorder
+                },
+                description = if (template.isStarred) {
+                    "برداشتن ستاره قالب"
+                } else {
+                    "ستاره‌دار کردن قالب"
+                },
+                tint = if (template.isStarred) {
+                    WorkshopColors.KraftDeep
+                } else {
+                    WorkshopColors.Muted
+                },
+                onClick = onToggleStarred,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             SmallIconButton(
                 icon = Icons.Filled.Edit,
                 description = "ویرایش قالب",
@@ -359,4 +403,47 @@ private fun TemplateStatusChip(status: TemplateStatus) {
         TemplateStatus.LOST -> WorkshopColors.DangerSoft to WorkshopColors.Danger
     }
     StatusChip(text = status.label, containerColor = container, contentColor = content)
+}
+
+/** چیپ «فقط ستاره‌دارها» زیر جستجو؛ روشن‌شده‌اش طلایی کارگاه است. */
+@Composable
+private fun StarredFilterChip(
+    selected: Boolean,
+    onSelectedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) WorkshopColors.KraftSoft else WorkshopColors.Surface,
+            )
+            .border(
+                width = 1.5.dp,
+                color = if (selected) WorkshopColors.Kraft else WorkshopColors.Line,
+                shape = RoundedCornerShape(50),
+            )
+            .toggleable(
+                value = selected,
+                role = Role.Checkbox,
+                onValueChange = onSelectedChange,
+            )
+            .testTag(TemplateListTestTags.STARRED_FILTER)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (selected) Icons.Filled.Star else Icons.Filled.StarBorder,
+            contentDescription = null,
+            tint = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Muted,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "فقط ستاره‌دارها",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
 }

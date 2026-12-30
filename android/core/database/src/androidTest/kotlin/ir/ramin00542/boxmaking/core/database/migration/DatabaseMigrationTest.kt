@@ -15,11 +15,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۴.
+ * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۵.
  *
  * اسکیمای نسخه ۱ از موجودیت کامیت 23d4c83 و نسخه ۲ از موجودیت‌های کامیت
  * 50be7f3 بازسازی شده‌اند، نسخه ۳ اسکیمای تحویل‌شده قبلی است و نسخه ۴
- * درصد اضافه و دفتر پرداخت و شمارنده شماره سند را اضافه می‌کند. داده‌ها
+ * درصد اضافه و دفتر پرداخت و شمارنده شماره سند را اضافه می‌کند و نسخه ۵
+ * واحد و تخفیف واحد ردیف، هزینه اضافی، مالیات، توضیحات چاپی و ستاره
+ * قالب را می‌آورد. داده‌ها
  * واقعی‌نما هستند: متن فارسی، ابعاد اعشاری، مقدارهای null و مانده فاکتور.
  * حذف مخرب ممنوع است؛ این تست‌ها ثابت می‌کنند داده کاربر در هر مسیر
  * مهاجرت می‌ماند و جدول‌ها و ایندکس‌ها و کلیدهای خارجی درست ساخته می‌شوند.
@@ -332,6 +334,110 @@ class DatabaseMigrationTest {
                 assertEquals("قالب جعبه پستی", cursor.getString(0))
                 assertTrue(cursor.isNull(1))
                 assertTrue(cursor.isNull(2))
+            }
+    }
+
+    @Test
+    fun migrate4To5_preservesDataAndDefaults() {
+        helper.createDatabase(TEST_DB, 4).apply {
+            insertTemplateV1(this)
+            execSQL(
+                "UPDATE cutting_templates SET bladeType = '2pt', " +
+                    "photoPath = 'templates/d101.jpg' WHERE id = 1",
+            )
+            execSQL(
+                "INSERT INTO customers (id, name, brand, mobile, phone, address, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (1, 'مشتری نمونه', 'برند نمونه', '09120000000', NULL, NULL, NULL, 0, 1000, 2000)",
+            )
+            execSQL(
+                "INSERT INTO invoices (id, number, type, status, issuedAt, dueAt, customerId, customerName, " +
+                    "discount, subtotal, total, paidAmount, notes, isSample, createdAt, updatedAt, " +
+                    "surchargeBasisPoints, surchargeAmount, deliveryStatus) " +
+                    "VALUES (1, '1001', 'invoice', 'partial', 3000, 4000, 1, 'مشتری نمونه', " +
+                    "0, 1500000, 1500000, 500000, 'یادداشت داخلی', 0, 3000, 3000, 0, 0, 'sent')",
+            )
+            execSQL(
+                "INSERT INTO invoice_items (id, invoiceId, templateId, description, quantity, unitPrice, lineTotal, sortOrder) " +
+                    "VALUES (1, 1, 1, 'جعبه پستی', 100, 15000, 1500000, 0)",
+            )
+            execSQL(
+                "INSERT INTO invoice_payments (invoiceId, amount, type, checkNumber, checkDueAt, paidAt, createdAt) " +
+                    "VALUES (1, 500000, 'cash', NULL, NULL, 5000, 5000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 5, true, MIGRATION_4_5)
+
+        // قالب مانده و ستاره‌اش خاموش است.
+        db.query(
+            "SELECT code, bladeType, photoPath, isStarred FROM cutting_templates WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("D-101", cursor.getString(0))
+            assertEquals("2pt", cursor.getString(1))
+            assertEquals("templates/d101.jpg", cursor.getString(2))
+            assertEquals(0, cursor.getInt(3))
+        }
+        // سند و مانده و یادداشت داخلی مانده‌اند؛ ستون‌های تازه پیش‌فرض امن دارند:
+        // هزینه اضافی صفر، مالیات خاموش با درصد ۱۰ و توضیحات چاپی خالی.
+        db.query(
+            "SELECT notes, extraFee, extraFeeLabel, vatEnabled, vatBasisPoints, " +
+                "vatAmount, printNotes, total - paidAmount FROM invoices WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("یادداشت داخلی", cursor.getString(0))
+            assertEquals(0L, cursor.getLong(1))
+            assertTrue(cursor.isNull(2))
+            assertEquals(0, cursor.getInt(3))
+            assertEquals(1000, cursor.getInt(4))
+            assertEquals(0L, cursor.getLong(5))
+            assertTrue(cursor.isNull(6))
+            assertEquals(1_000_000L, cursor.getLong(7))
+        }
+        // ردیف مانده و واحدش «عدد» و تخفیف واحدش صفر است.
+        db.query(
+            "SELECT description, quantity, unit, unitDiscountMode, unitDiscountValue, lineTotal " +
+                "FROM invoice_items WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("جعبه پستی", cursor.getString(0))
+            assertEquals(100, cursor.getInt(1))
+            assertEquals("عدد", cursor.getString(2))
+            assertEquals("amount", cursor.getString(3))
+            assertEquals(0L, cursor.getLong(4))
+            assertEquals(1_500_000L, cursor.getLong(5))
+        }
+        assertEquals(1, count(db, "invoice_payments"))
+        assertEquals(1, count(db, "customers"))
+    }
+
+    @Test
+    fun migrate1To5_preservesTemplates() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            5,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+        )
+
+        assertEquals(2, count(db, "cutting_templates"))
+        assertEquals(0, count(db, "invoices"))
+        assertEquals(0, count(db, "invoice_items"))
+        db.query("SELECT name, isStarred FROM cutting_templates WHERE id = 1")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("قالب جعبه پستی", cursor.getString(0))
+                assertEquals(0, cursor.getInt(1))
             }
     }
 

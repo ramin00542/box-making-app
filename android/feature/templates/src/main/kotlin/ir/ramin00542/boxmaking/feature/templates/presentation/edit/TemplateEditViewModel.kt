@@ -248,6 +248,8 @@ class TemplateEditViewModel @Inject constructor(
             tags = state.tags.ifBlank { null },
             // عکس قالب با ویرایش پاک نمی‌شود؛ مسیر فعلی فرم ذخیره می‌شود.
             photoPath = state.photoPath,
+            // فرم ستاره ندارد؛ ستاره قالب موجود با ویرایش پاک نمی‌شود.
+            isStarred = existing?.isStarred ?: false,
             createdAt = existing?.createdAt ?: 0,
             updatedAt = existing?.updatedAt ?: 0,
         )

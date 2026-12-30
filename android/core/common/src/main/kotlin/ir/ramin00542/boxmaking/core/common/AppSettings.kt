@@ -51,6 +51,12 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val defaultBladeType: BladeType? = null,
+    /** توضیحات پیش‌فرضی که در سند تازه از اول نوشته شده است. */
+    val defaultInvoiceNotes: String = "",
+    val workshopPhone: String = "",
+    val workshopAddress: String = "",
+    /** نمایش تلفن و نشانی کارگاه در پیش‌نمایش و چاپ فاکتور. */
+    val showWorkshopContactOnInvoice: Boolean = true,
 )
 
 /**

@@ -58,6 +58,18 @@ data class InvoiceEntity(
     val lastPaymentAt: Long? = null,
     val lastPaymentCheckNumber: String? = null,
     val lastPaymentCheckDueAt: Long? = null,
+    /** هزینه اضافی جدا (بسته‌بندی/ارسال) به تومان صحیح. */
+    @ColumnInfo(defaultValue = "0") val extraFee: Long = 0,
+    /** عنوان هزینه اضافی؛ null یعنی همان «هزینه اضافی». */
+    val extraFeeLabel: String? = null,
+    /** مالیات بر ارزش افزوده روشن است؟ پیش‌فرض خاموش. */
+    @ColumnInfo(defaultValue = "0") val vatEnabled: Boolean = false,
+    /** درصد مالیات بر حسب یک‌صدم درصد؛ ۱۰ درصد یعنی 1000. */
+    @ColumnInfo(defaultValue = "1000") val vatBasisPoints: Int = 1000,
+    /** مبلغ مالیات به تومان صحیح. */
+    @ColumnInfo(defaultValue = "0") val vatAmount: Long = 0,
+    /** توضیحات چاپی؛ ستون notes یادداشت داخلی است و چاپ نمی‌شود. */
+    val printNotes: String? = null,
 )
 
 /**
@@ -94,4 +106,10 @@ data class InvoiceItemEntity(
     val unitPrice: Long,
     val lineTotal: Long,
     val sortOrder: Int = 0,
+    /** واحد اندازه‌گیری ردیف؛ پیش‌فرض «عدد» و متن سفارشی مجاز است. */
+    @ColumnInfo(defaultValue = "'عدد'") val unit: String = "عدد",
+    /** حالت تخفیف واحد: amount یا percent. */
+    @ColumnInfo(defaultValue = "'amount'") val unitDiscountMode: String = "amount",
+    /** مقدار تخفیف واحد: تومان در حالت مبلغ، یک‌صدم درصد در حالت درصد. */
+    @ColumnInfo(defaultValue = "0") val unitDiscountValue: Long = 0,
 )

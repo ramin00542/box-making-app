@@ -91,4 +91,7 @@ interface InvoiceRepository {
     fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>>
 
     fun observeTemplateOptions(): Flow<List<InvoiceTemplateOption>>
+
+    /** مشتری تازه با نام تنها می‌سازد؛ نام خالی null برمی‌گرداند. */
+    suspend fun addQuickCustomer(name: String): InvoiceCustomerOption?
 }

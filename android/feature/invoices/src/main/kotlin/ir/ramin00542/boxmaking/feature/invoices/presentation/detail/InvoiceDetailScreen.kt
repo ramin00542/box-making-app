@@ -69,7 +69,10 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceDeliveryChip
+import ir.ramin00542.boxmaking.core.common.AppSettings
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
+import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
 
 @Composable
 fun InvoiceDetailRoute(
@@ -78,6 +81,7 @@ fun InvoiceDetailRoute(
     viewModel: InvoiceDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isDeleted) {
         if (uiState.isDeleted) onBack()
     }
@@ -97,6 +101,7 @@ fun InvoiceDetailRoute(
         onSetDeliveryStatus = viewModel::onSetDeliveryStatus,
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onDelete = viewModel::onDelete,
+        settings = settings,
     )
 }
 
@@ -118,12 +123,22 @@ fun InvoiceDetailScreen(
     onRevertToProforma: () -> Unit = {},
     onSetDeliveryStatus: (DeliveryStatus) -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
+    settings: AppSettings = AppSettings(),
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
     var showIssueConfirm by remember { mutableStateOf(false) }
     var showRevertConfirm by remember { mutableStateOf(false) }
     var showMarkPaidConfirm by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
+    if (showPreview && uiState.invoice != null) {
+        InvoicePreviewDialog(
+            invoice = uiState.invoice,
+            settings = settings,
+            currencyUnit = LocalCurrencyUnit.current,
+            onDismiss = { showPreview = false },
+        )
+    }
     val invoice = uiState.invoice
     // حین پرداخت/حذف/تغییر وضعیت برگشت عملیات را نیمه‌کاره نمی‌کند.
     BackHandler(enabled = uiState.isBusy) { }
@@ -198,9 +213,19 @@ fun InvoiceDetailScreen(
                     },
                     enabled = !uiState.isBusy,
                 )
-                if (!invoice.notes.isNullOrBlank()) {
-                    DetailRow(label = "توضیحات", value = invoice.notes)
+                if (!invoice.printNotes.isNullOrBlank()) {
+                    DetailRow(label = "توضیحات چاپی", value = invoice.printNotes)
                 }
+                if (!invoice.notes.isNullOrBlank()) {
+                    DetailRow(
+                        label = "یادداشت داخلی (در چاپ دیده نمی‌شود)",
+                        value = invoice.notes,
+                    )
+                }
+                GhostPillButton(
+                    text = "پیش‌نمایش فاکتور",
+                    onClick = { showPreview = true },
+                )
             }
 
             SectionTitle(text = "ردیف‌های سند")
@@ -217,8 +242,21 @@ fun InvoiceDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "${item.quantity.toPersianText()} × " +
-                                "${item.unitPrice.toMoneyText(LocalCurrencyUnit.current)}",
+                            text = "${item.quantity.toPersianText()} ${item.unit} × " +
+                                "${item.unitPrice.toMoneyText(LocalCurrencyUnit.current)}" +
+                                if (item.unitDiscountValue > 0) {
+                                    " − تخفیف واحد " + when (item.unitDiscountMode) {
+                                        UnitDiscountMode.AMOUNT ->
+                                            item.unitDiscountAmount.toMoneyText(
+                                                LocalCurrencyUnit.current,
+                                            )
+                                        UnitDiscountMode.PERCENT ->
+                                            "${(item.unitDiscountValue / 100.0)
+                                                .toPersianMeasureText()}٪"
+                                    }
+                                } else {
+                                    ""
+                                },
                             color = WorkshopColors.Muted,
                             modifier = Modifier.weight(1f),
                         )
@@ -259,6 +297,32 @@ fun InvoiceDetailScreen(
                     DetailRow(label = "تخفیف") {
                         RollingMoneyText(
                             amountToman = invoice.discount,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (invoice.extraFee > 0) {
+                    DetailRow(
+                        label = invoice.extraFeeLabel
+                            ?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
+                    ) {
+                        RollingMoneyText(
+                            amountToman = invoice.extraFee,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (invoice.vatEnabled && invoice.vatAmount > 0) {
+                    DetailRow(
+                        label = "مالیات بر ارزش افزوده (" +
+                            "${invoice.vatPercent.toPersianMeasureText()}٪)",
+                    ) {
+                        RollingMoneyText(
+                            amountToman = invoice.vatAmount,
                             unit = LocalCurrencyUnit.current,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,

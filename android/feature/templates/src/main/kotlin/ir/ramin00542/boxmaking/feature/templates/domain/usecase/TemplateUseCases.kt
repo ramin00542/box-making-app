@@ -107,3 +107,14 @@ class SetTemplatePhotoPathUseCase @Inject constructor(
     suspend operator fun invoke(id: Long, photoPath: String?): Boolean =
         repository.setTemplatePhotoPath(id, photoPath)
 }
+
+/**
+ * روشن یا خاموش کردن ستاره قالب. مقدار مقصد صریح داده می‌شود (نه برعکس‌کردن
+ * در دیتابیس) تا زدن دوباره دکمه پیش از به‌روزشدن فهرست، ستاره را برنگرداند.
+ */
+class SetTemplateStarredUseCase @Inject constructor(
+    private val repository: CuttingTemplateRepository,
+) {
+    suspend operator fun invoke(id: Long, isStarred: Boolean): Boolean =
+        repository.setTemplateStarred(id, isStarred)
+}

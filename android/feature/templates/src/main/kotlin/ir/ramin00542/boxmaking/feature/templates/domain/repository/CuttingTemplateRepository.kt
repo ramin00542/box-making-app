@@ -29,6 +29,9 @@ interface CuttingTemplateRepository {
     /** مسیر عکس قالب را عوض می‌کند؛ null یعنی حذف عکس. false یعنی قالب نیست. */
     suspend fun setTemplatePhotoPath(id: Long, photoPath: String?): Boolean
 
+    /** ستاره قالب را روشن یا خاموش می‌کند. false یعنی قالب نیست. */
+    suspend fun setTemplateStarred(id: Long, isStarred: Boolean): Boolean
+
     /** مشتری‌های ثبت‌شده برای انتخاب در فرم قالب. */
     fun observeCustomerOptions(): Flow<List<CustomerOption>>
 }

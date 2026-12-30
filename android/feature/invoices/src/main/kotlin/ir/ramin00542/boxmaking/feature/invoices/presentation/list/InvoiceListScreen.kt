@@ -1,5 +1,9 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -28,7 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -73,16 +84,19 @@ fun InvoiceListRoute(
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val typeFilter by viewModel.typeFilter.collectAsStateWithLifecycle()
     val deliveryFilter by viewModel.deliveryFilter.collectAsStateWithLifecycle()
+    val quickFilter by viewModel.quickFilter.collectAsStateWithLifecycle()
     InvoiceListScreen(
         uiState = uiState,
         searchQuery = searchQuery,
         statusFilter = statusFilter,
         typeFilter = typeFilter,
         deliveryFilter = deliveryFilter,
+        quickFilter = quickFilter,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onStatusFilterChange = viewModel::onStatusFilterChange,
         onTypeFilterChange = viewModel::onTypeFilterChange,
         onDeliveryFilterChange = viewModel::onDeliveryFilterChange,
+        onQuickFilterChange = viewModel::onQuickFilterChange,
         onAddInvoice = onAddInvoice,
         onOpenInvoice = onOpenInvoice,
     )
@@ -102,8 +116,13 @@ fun InvoiceListScreen(
     onOpenInvoice: (Long) -> Unit,
     deliveryFilter: DeliveryStatus? = null,
     onDeliveryFilterChange: (DeliveryStatus?) -> Unit = {},
+    quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
+    onQuickFilterChange: (InvoiceQuickFilter) -> Unit = {},
 ) {
     var filtersOpen by remember { mutableStateOf(false) }
+    val hasActiveFilter = searchQuery.isNotBlank() ||
+        statusFilter != null || typeFilter != null || deliveryFilter != null ||
+        quickFilter != InvoiceQuickFilter.ALL
 
     WorkshopListScaffold(
         title = "فاکتورها",
@@ -129,6 +148,22 @@ fun InvoiceListScreen(
                         emphasized = true,
                     )
                     SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            // فیلتر سریع؛ یک ردیف لغزنده تا کنار جستجو شلوغ نشود.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                InvoiceQuickFilter.entries.forEach { option ->
+                    QuickFilterChip(
+                        text = option.label,
+                        selected = option == quickFilter,
+                        onClick = { onQuickFilterChange(option) },
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -240,16 +275,12 @@ fun InvoiceListScreen(
             ) {
                 EmptyState(
                     icon = Icons.Filled.ShoppingCart,
-                    title = if (searchQuery.isNotBlank() ||
-                        statusFilter != null || typeFilter != null || deliveryFilter != null
-                    ) {
+                    title = if (hasActiveFilter) {
                         "چیزی پیدا نشد"
                     } else {
                         "هنوز فاکتوری صادر نشده"
                     },
-                    message = if (searchQuery.isNotBlank() ||
-                        statusFilter != null || typeFilter != null || deliveryFilter != null
-                    ) {
+                    message = if (hasActiveFilter) {
                         "شماره، مشتری یا شرح دیگری را امتحان کن، یا فیلترها را بردار."
                     } else {
                         "با دکمه «فاکتور تازه» اولین سند را صادر کن."
@@ -373,6 +404,44 @@ fun InvoiceStatusChip(status: InvoiceStatus) {
         InvoiceStatus.CANCELLED -> WorkshopColors.DangerSoft to WorkshopColors.Danger
     }
     StatusChip(text = status.label, containerColor = container, contentColor = content)
+}
+
+/** چیپ فیلتر سریع؛ انتخاب‌شده با گرادیان طلایی مشخص است. */
+@Composable
+private fun QuickFilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (selected) {
+                    Modifier.background(WorkshopColors.KraftGradient)
+                } else {
+                    Modifier
+                        .background(WorkshopColors.Surface)
+                        .border(1.5.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                },
+            )
+            .semantics {
+                role = Role.Button
+                this.selected = selected
+            }
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) WorkshopColors.OnKraft else WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
 }
 
 /** چیپ وضعیت ارسال سند؛ ارسال‌شده سبز و ارسال‌نشده خنثی است. */

@@ -26,7 +26,7 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
         InvoicePaymentEntity::class,
         DocumentCounterEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {

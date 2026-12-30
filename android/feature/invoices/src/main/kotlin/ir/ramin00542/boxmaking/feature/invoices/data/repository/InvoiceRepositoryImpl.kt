@@ -313,7 +313,12 @@ class InvoiceRepositoryImpl @Inject constructor(
     override fun observeCustomerOptions(): Flow<List<InvoiceCustomerOption>> =
         customerDao.observeOptions().map { customers ->
             customers.map {
-                InvoiceCustomerOption(id = it.id, name = it.name, brand = it.brand)
+                InvoiceCustomerOption(
+                    id = it.id,
+                    name = it.name,
+                    brand = it.brand,
+                    mobile = it.mobile,
+                )
             }
         }
 
@@ -334,7 +339,22 @@ class InvoiceRepositoryImpl @Inject constructor(
                     } else {
                         dims.joinToString("×") { it.toPersianMeasureText() }
                     },
+                    isStarred = template.isStarred,
                 )
             }
         }
+
+    override suspend fun addQuickCustomer(name: String): InvoiceCustomerOption? {
+        val cleaned = name.trim()
+        if (cleaned.isEmpty()) return null
+        val now = System.currentTimeMillis()
+        val id = customerDao.insert(
+            ir.ramin00542.boxmaking.core.database.entity.CustomerEntity(
+                name = cleaned,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        return InvoiceCustomerOption(id = id, name = cleaned, brand = null)
+    }
 }
