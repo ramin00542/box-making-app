@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -148,3 +148,18 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: انتشار APK در Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "box-making-app-$VERSION.apk"
+          TAG="v$VERSION"
+          NOTES="نسخه $VERSION اپ مدیریت کارگاه جعبه‌سازی. فایل APK را روی نسخه قبلی نصب کنید و برنامه را حذف نکنید تا داده‌ها بماند."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "box-making-app-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "box-making-app-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --title "نسخه $VERSION" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
