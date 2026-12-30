@@ -79,7 +79,7 @@ fun SettingsScreen(
         CurvedHeader(
             title = "تنظیمات",
             subtitle = "ظاهر، پول و پیش‌فرض‌های کارگاه",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
         Column(
             modifier = Modifier

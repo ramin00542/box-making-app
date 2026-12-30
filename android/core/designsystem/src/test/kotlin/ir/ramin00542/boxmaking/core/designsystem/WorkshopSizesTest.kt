@@ -10,8 +10,9 @@ class WorkshopSizesTest {
 
     @Test
     fun `اندازه سربرگ و جستجو و ناوبری در همه بخش‌ها ثابت است`() {
-        assertEquals(128.dp, WorkshopSizes.HeaderHeight)
+        assertEquals(88.dp, WorkshopSizes.HeaderHeight)
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
-        assertEquals(84.dp, WorkshopSizes.BottomNavHeight)
+        assertEquals(68.dp, WorkshopSizes.BottomNavHeight)
+        assertEquals(56.dp, WorkshopSizes.SearchHeight)
     }
 }

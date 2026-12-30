@@ -102,7 +102,7 @@ fun CustomerDetailScreen(
             title = customer?.name ?: "مشتری",
             subtitle = customer?.brand ?: "مشخصات و حساب مشتری",
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
 
         if (uiState.isLoading) {

@@ -221,7 +221,7 @@ fun InvoiceEditScreen(
             title = if (uiState.isNew) "فاکتور تازه" else "ویرایش فاکتور",
             subtitle = "سند، ردیف‌ها و مبلغ‌ها",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

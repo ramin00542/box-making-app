@@ -115,7 +115,7 @@ fun TemplateEditScreen(
             title = if (uiState.isNew) "قالب برش تازه" else "ویرایش قالب",
             subtitle = "مشخصات، ابعاد و محل نگهداری قالب",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
 
         if (uiState.isLoading) {

@@ -63,7 +63,7 @@ fun InvoicePreviewDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(WorkshopColors.Bg)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             CurvedHeader(
                 title = "پیش‌نمایش ${invoice.type.label}",

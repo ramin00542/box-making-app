@@ -56,6 +56,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.component.BottomNavItem
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingBottomNav
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopBackground
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
@@ -459,7 +460,12 @@ private fun WorkshopBottomNav(
         modifier = modifier,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSizes.BottomNavHorizontalPadding,
+                end = WorkshopSizes.BottomNavHorizontalPadding,
+                top = 6.dp,
+                bottom = WorkshopSizes.BottomNavBottomPadding,
+            ),
         ) {
             FloatingBottomNav(
                 items = listOf(

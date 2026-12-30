@@ -91,7 +91,7 @@ fun CustomerEditScreen(
             title = if (uiState.isNew) "مشتری تازه" else "ویرایش مشتری",
             subtitle = "نام، برند و راه‌های تماس",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

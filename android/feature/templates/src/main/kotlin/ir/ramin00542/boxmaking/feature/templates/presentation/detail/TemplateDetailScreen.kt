@@ -102,7 +102,7 @@ fun TemplateDetailScreen(
             subtitle = template?.let { "کد ${it.code} · ${it.boxType}" }
                 ?: "مشخصات قالب برش",
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
 
         if (uiState.isLoading) {

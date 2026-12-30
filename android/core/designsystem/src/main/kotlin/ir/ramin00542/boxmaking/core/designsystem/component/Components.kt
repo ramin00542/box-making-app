@@ -168,7 +168,7 @@ fun CurvedHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.HeaderHeight)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(WorkshopColors.DarkGradient)
             .drawWithCache {
                 onDrawBehind {
@@ -194,13 +194,13 @@ fun CurvedHeader(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFF6EBCB).copy(alpha = 0.16f))
                         .semantics { role = Role.Button }
@@ -213,7 +213,7 @@ fun CurvedHeader(
                         tint = WorkshopColors.HeaderText,
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 // عنوان کمی کوچک‌تر و زیرعنوان تا دو خط، تا کنار دکمه اقدام
@@ -221,8 +221,8 @@ fun CurvedHeader(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 24.sp,
-                        lineHeight = 34.sp,
+                        fontSize = 21.sp,
+                        lineHeight = 28.sp,
                     ),
                     color = WorkshopColors.HeaderText,
                     maxLines = 1,
@@ -232,11 +232,11 @@ fun CurvedHeader(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.5.sp,
-                            lineHeight = 19.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
                         ),
                         color = WorkshopColors.HeaderSub,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -468,17 +468,17 @@ fun PillSearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.SearchHeight)
-            .clip(RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(WorkshopColors.Surface.copy(alpha = 0.88f))
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(30.dp))
-            .padding(8.dp),
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+            .padding(4.dp),
     ) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(WorkshopSizes.SearchHeight - 16.dp)
+                .height(WorkshopSizes.SearchHeight - 8.dp)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
             placeholder = {
                 Text(
@@ -499,7 +499,7 @@ fun PillSearchField(
                 {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .semantics { role = Role.Button }
                             .clickable { onValueChange("") },
@@ -1234,7 +1234,7 @@ fun WorkshopListScaffold(
             subtitle = subtitle,
             modifier = Modifier.padding(
                 horizontal = WorkshopSizes.ScreenPadding,
-                vertical = 12.dp,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
             action = {
                 PrimaryPillButton(
@@ -1293,13 +1293,13 @@ fun FloatingBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(26.dp),
         color = Color(0xFF100E0B).copy(alpha = 0.97f),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(8.dp),
+                .padding(6.dp),
         ) {
             val gap = 4.dp
             val itemWidth = (maxWidth - gap * (items.size - 1)) / items.size
@@ -1315,7 +1315,7 @@ fun FloatingBottomNav(
                     .absoluteOffset(x = indicatorOffset)
                     .width(itemWidth)
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(WorkshopColors.KraftGradient),
             )
             Row(
@@ -1338,7 +1338,7 @@ fun FloatingBottomNav(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .semantics {
                                 role = Role.Tab
                                 this.selected = selected
@@ -1352,14 +1352,14 @@ fun FloatingBottomNav(
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier
-                                .size(23.dp)
+                                .size(21.dp)
                                 .scale(iconScale),
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = item.label,
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
                             fontWeight = if (selected) {
                                 FontWeight.ExtraBold
                             } else {
