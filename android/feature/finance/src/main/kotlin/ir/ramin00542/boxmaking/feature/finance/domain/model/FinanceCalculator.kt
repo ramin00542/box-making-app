@@ -383,7 +383,7 @@ object FinanceCalculator {
                 templateId = templateId,
                 label = labels[templateId]
                     ?: expensesByTemplate[templateId]?.firstOrNull()?.templateName
-                    ?: "قالب حذف‌شده",
+                    ?: "قالب برش حذف‌شده",
                 sales = sales,
                 expenses = expenses,
                 profit = profit,
@@ -473,7 +473,7 @@ object FinanceCalculator {
             }
             .map { expense ->
                 UpcomingCheck(
-                    title = "چک پرداختی ${expense.title}",
+                    title = "چک پرداختی خرج «${expense.title}»",
                     amount = expense.amount,
                     dueAt = expense.checkDueAt!!,
                     isOutgoing = true,
@@ -591,50 +591,96 @@ object FinanceCalculator {
 
     // ---------- گزارش متنی ----------
 
-    /** گزارش متنی فارسی دوره برای اشتراک‌گذاری. */
+    /** متن تاریخ شمسی یک روز، مثل «۱ دی ۱۴۰۵». */
+    private fun jalaliDayText(millis: Long, zone: ZoneId): String {
+        val date = millisToJalali(millis, zone)
+        return "${date.day} ${date.monthName} ${date.year}".toPersianDigits()
+    }
+
+    /**
+     * گزارش متنی فارسی دوره برای اشتراک‌گذاری؛ سربرگ بازه دقیق شمسی را
+     * دارد و هر برچسب دامنه‌اش را می‌گوید (دوره یا همه دوره‌ها) و هر
+     * درصد مبنایش را، تا گزارش بیرون برنامه هم گمراه نکند.
+     */
     fun reportText(
         data: FinanceData,
         range: FinancePeriodRange,
         unit: CurrencyUnit,
+        zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val summary = summary(data, range)
         val shares = categoryShares(data, range)
         val builder = StringBuilder()
         builder.appendLine("گزارش حساب کارگاه — ${range.label}")
-        builder.appendLine("فروش: ${summary.sales.toMoneyText(unit)}")
-        builder.appendLine("دریافتی واقعی: ${summary.received.toMoneyText(unit)}")
-        builder.appendLine("خرج‌ها: ${summary.expenses.toMoneyText(unit)}")
         builder.appendLine(
-            "خرج عمومی کارگاه: ${summary.generalExpenses.toMoneyText(unit)}",
+            "از ${jalaliDayText(range.startMillis, zone)} تا " +
+                jalaliDayText(plusDays(range.endMillis, -1, zone), zone),
         )
         builder.appendLine(
-            "سود خالص دوره: ${summary.netProfit.toMoneyText(unit)}" +
-                " (${formatProfitPercent(summary.profitPercentBasisPoints)})",
+            "فروش فاکتورهای صادرشده در دوره: " +
+                summary.sales.toMoneyText(unit),
         )
-        builder.appendLine("مانده طلب مشتری‌ها: ${summary.receivable.toMoneyText(unit)}")
+        builder.appendLine(
+            "دریافتی ثبت‌شده در دوره: ${summary.received.toMoneyText(unit)}",
+        )
+        builder.appendLine("کل خرج‌ها در دوره: ${summary.expenses.toMoneyText(unit)}")
+        builder.appendLine(
+            "از کل خرج‌ها، خرج عمومی کارگاه: " +
+                summary.generalExpenses.toMoneyText(unit),
+        )
+        val netLabel = if (summary.netProfit < 0) {
+            "زیان خالص دوره"
+        } else {
+            "سود خالص دوره"
+        }
+        val netAmount = if (summary.netProfit < 0) {
+            saturatingSubtract(0L, summary.netProfit)
+        } else {
+            summary.netProfit
+        }
+        builder.appendLine(
+            "$netLabel: ${netAmount.toMoneyText(unit)}" +
+                " (درصد سود خالص از فروش: " +
+                "${formatProfitPercent(summary.profitPercentBasisPoints)})",
+        )
+        builder.appendLine(
+            "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده): " +
+                summary.receivable.toMoneyText(unit),
+        )
         if (shares.isNotEmpty()) {
             builder.appendLine()
-            builder.appendLine("خرج به تفکیک دسته:")
+            builder.appendLine("سهم دسته‌های خرج از کل خرج‌های دوره:")
             shares.forEach { share ->
                 builder.appendLine(
-                    "- ${share.categoryName}: ${share.amount.toMoneyText(unit)}" +
-                        " (${formatProfitPercent(share.percentBasisPoints)})",
+                    "• ${share.categoryName}: " +
+                        "${share.amount.toMoneyText(unit)}" +
+                        " (درصد از کل خرج‌ها: " +
+                        "${formatProfitPercent(share.percentBasisPoints)})",
                 )
             }
         }
         val topInvoices = invoiceProfits(data).take(5)
         if (topInvoices.isNotEmpty()) {
             builder.appendLine()
-            builder.appendLine("پرسودترین فاکتورها:")
+            builder.appendLine(
+                "پرسودترین فاکتورها در همه دوره‌ها (سود ناخالص):",
+            )
             topInvoices.forEach { profit ->
                 builder.appendLine(
-                    "- فاکتور ${profit.number.toPersianDigits()} " +
-                        "(${profit.customerName}): سود " +
+                    "• فاکتور ${profit.number.toPersianDigits()} " +
+                        "(${profit.customerName}): سود ناخالص " +
                         "${profit.profit.toMoneyText(unit)}" +
-                        " (${formatProfitPercent(profit.profitPercentBasisPoints)})",
+                        " (درصد سود از فروش: " +
+                        "${formatProfitPercent(profit.profitPercentBasisPoints)})",
                 )
             }
         }
+        builder.appendLine()
+        builder.appendLine(
+            "فروش و سود فقط از فاکتورهای صادرشده حساب می‌شود؛ " +
+                "پیش‌فاکتور، پیش‌نویس و فاکتور لغوشده در آن نیست. " +
+                "دریافتی دوره از دفتر پرداخت است و در سود حساب نمی‌شود.",
+        )
         return builder.toString().trim()
     }
 }
@@ -648,7 +694,7 @@ object ExpenseValidator {
             errors["title"] = "عنوان خرج را وارد کن."
         }
         if (expense.amount <= 0L) {
-            errors["amount"] = "مبلغ خرج باید بیشتر از صفر باشد."
+            errors["amount"] = "مبلغ خرج باید عدد صحیح و بیشتر از صفر باشد."
         }
         if (expense.categoryName.isBlank()) {
             errors["category"] = "دسته خرج را انتخاب کن."
@@ -668,7 +714,7 @@ object ExpenseValidator {
             val day = expense.recurringDay
             if (day == null || day !in 1..31) {
                 errors["recurringDay"] =
-                    "روز سررسید ماه شمسی باید بین ۱ تا ۳۱ باشد."
+                    "روز سررسید باید عددی بین ۱ تا ۳۱ باشد."
             }
         }
         return errors

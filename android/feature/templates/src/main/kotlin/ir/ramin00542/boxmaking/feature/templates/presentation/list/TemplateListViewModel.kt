@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 data class TemplateListUiState(
     val isLoading: Boolean = true,
     val templates: List<CuttingTemplate> = emptyList(),
+    /** کل داده بدون جستجو و فیلتر ستاره؛ مبنای دکمه + شناور است. */
+    val hasAnyData: Boolean = false,
 )
 
 /** فیلتر «فقط ستاره‌دارها» روی نتیجه جستجو؛ جدا از ViewModel تا تست‌پذیر باشد. */
@@ -47,10 +49,12 @@ class TemplateListViewModel @Inject constructor(
     val uiState: StateFlow<TemplateListUiState> = combine(
         _searchQuery.flatMapLatest { query -> observeTemplates(query) },
         _starredOnly,
-    ) { templates, starredOnly ->
+        observeTemplates(""),
+    ) { templates, starredOnly, all ->
         TemplateListUiState(
             isLoading = false,
             templates = filterStarredTemplates(templates, starredOnly),
+            hasAnyData = all.isNotEmpty(),
         )
     }.stateIn(
         scope = viewModelScope,

@@ -10,14 +10,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewModelScope
 
 data class CustomerListUiState(
     val isLoading: Boolean = true,
     val customers: List<CustomerListItem> = emptyList(),
+    /** کل داده بدون جستجو؛ مبنای دکمه + شناور است، نه نتیجه فیلتر. */
+    val hasAnyData: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -29,9 +31,16 @@ class CustomerListViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val uiState: StateFlow<CustomerListUiState> = _searchQuery
-        .flatMapLatest { query -> observeCustomers(query) }
-        .map { customers -> CustomerListUiState(isLoading = false, customers = customers) }
+    val uiState: StateFlow<CustomerListUiState> = combine(
+        _searchQuery.flatMapLatest { query -> observeCustomers(query) },
+        observeCustomers(""),
+    ) { customers, all ->
+        CustomerListUiState(
+            isLoading = false,
+            customers = customers,
+            hasAnyData = all.isNotEmpty(),
+        )
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

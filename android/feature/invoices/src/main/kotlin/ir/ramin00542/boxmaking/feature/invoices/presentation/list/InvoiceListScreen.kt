@@ -63,6 +63,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -146,7 +147,7 @@ fun InvoiceListScreen(
         searchPlaceholder = "جستجو با شماره یا مشتری",
         searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
-        hasData = !uiState.isLoading && uiState.invoices.isNotEmpty(),
+        hasData = !uiState.isLoading && uiState.hasAnyData,
         extra = {
             if (!uiState.isLoading) {
                 FlowRow(
@@ -282,7 +283,7 @@ fun InvoiceListScreen(
             uiState.invoices.isEmpty() -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = WorkshopSizes.ScreenPadding)
                     .testTag(InvoiceListTestTags.EMPTY),
             ) {
                 EmptyState(
@@ -307,7 +308,11 @@ fun InvoiceListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(InvoiceListTestTags.LIST),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(
+                    start = WorkshopSizes.ScreenPadding,
+                    end = WorkshopSizes.ScreenPadding,
+                    bottom = WorkshopSizes.ListBottomPadding,
+                ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(uiState.invoices, key = { it.invoice.id }) { item ->

@@ -71,10 +71,11 @@ class FinanceListScreenTest {
     fun financeTabShowsSummaryProfitAndExpense() {
         var addClicked = false
         var openedExpense = 0L
+        val state = sampleState()
         composeRule.setContent {
             BoxMakingTheme {
                 FinanceListScreen(
-                    uiState = sampleState(),
+                    uiState = state,
                     searchQuery = "",
                     onSearchQueryChange = {},
                     onAddExpense = { addClicked = true },
@@ -83,13 +84,38 @@ class FinanceListScreenTest {
             }
         }
         composeRule.onNodeWithText("حساب کارگاه").assertIsDisplayed()
+        // چیپ فیلترها اول ردیف دوره‌هاست و سمت راست دیده می‌شود.
+        val filtersLeft = composeRule.onNodeWithText("فیلترها")
+            .fetchSemanticsNode().boundsInRoot.left
+        val todayLeft = composeRule.onNodeWithText("امروز")
+            .fetchSemanticsNode().boundsInRoot.left
+        assertTrue(filtersLeft > todayLeft)
         composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("سود خالص دوره").assertIsDisplayed()
+        composeRule.onNodeWithText("دریافتی ثبت‌شده در دوره").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص",
+        ).performScrollTo().assertIsDisplayed()
+        // برچسب ماه قدیمی سمت راست و ماه تازه سمت چپ است، زیر ستون
+        // خودش؛ برعکس نیست.
+        val oldestLeft = composeRule
+            .onNodeWithText(state.monthlyPoints.first().label)
+            .fetchSemanticsNode().boundsInRoot.left
+        val newestLeft = composeRule
+            .onNodeWithText(state.monthlyPoints.last().label)
+            .fetchSemanticsNode().boundsInRoot.left
+        assertTrue(oldestLeft > newestLeft)
+        composeRule.onNodeWithText(
+            "سهم دسته‌های خرج از کل خرج‌های",
+            substring = true,
+        ).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(FinanceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
         // جستجوی جمع‌شونده مثل بقیه تب‌ها باز می‌شود و عنوان کنار می‌رود.
         composeRule.onNodeWithTag(FinanceListTestTags.SEARCH_FIELD).performClick()
-        composeRule.onNodeWithText("جستجو در خرج‌ها").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "جستجو در عنوان، دسته خرج، مشتری و شماره چک",
+        ).assertIsDisplayed()
         composeRule.onNodeWithText("حساب کارگاه").assertDoesNotExist()
     }
 
@@ -108,7 +134,7 @@ class FinanceListScreenTest {
             }
         }
         composeRule.onNodeWithTag(FinanceListTestTags.EMPTY).assertIsDisplayed()
-        composeRule.onNodeWithText("هنوز خرجی ثبت نشده").assertIsDisplayed()
+        composeRule.onNodeWithText("هنوز خرجی ثبت نشده است").assertIsDisplayed()
         composeRule.onNodeWithTag(FinanceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
     }

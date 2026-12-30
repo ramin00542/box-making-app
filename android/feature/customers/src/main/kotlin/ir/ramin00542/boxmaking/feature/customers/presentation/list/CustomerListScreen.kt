@@ -39,6 +39,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 
 object CustomerListTestTags {
@@ -93,7 +94,7 @@ fun CustomerListScreen(
         searchPlaceholder = "جستجو با نام، برند یا موبایل",
         searchTestTag = CustomerListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
-        hasData = !uiState.isLoading && uiState.customers.isNotEmpty(),
+        hasData = !uiState.isLoading && uiState.hasAnyData,
     ) {
         when {
             uiState.isLoading -> Box(
@@ -106,7 +107,7 @@ fun CustomerListScreen(
             uiState.customers.isEmpty() -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = WorkshopSizes.ScreenPadding)
                     .testTag(CustomerListTestTags.EMPTY),
             ) {
                 EmptyState(
@@ -131,7 +132,11 @@ fun CustomerListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(CustomerListTestTags.LIST),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(
+                    start = WorkshopSizes.ScreenPadding,
+                    end = WorkshopSizes.ScreenPadding,
+                    bottom = WorkshopSizes.ListBottomPadding,
+                ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(uiState.customers, key = { it.customer.id }) { item ->

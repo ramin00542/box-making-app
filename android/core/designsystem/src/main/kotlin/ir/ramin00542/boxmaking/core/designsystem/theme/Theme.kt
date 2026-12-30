@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.core.designsystem.theme
 
+import android.provider.Settings
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +9,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -16,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -153,7 +157,9 @@ object WorkshopSizes {
     val HeaderHeight = 56.dp
     val HeaderVerticalPadding = 4.dp
     val HeaderActionWidth = 136.dp
-    val HeaderActionHeight = 42.dp
+    // دکمه‌های قرصی هدف لمسی ۴۸ دارند؛ سربرگ فشرده دست نمی‌خورد چون
+    // این دکمه‌ها دیگر داخل سربرگ نیستند.
+    val HeaderActionHeight = 48.dp
     val SearchHeight = 50.dp
     val SectionGap = 8.dp
     val CardGap = 10.dp
@@ -162,6 +168,9 @@ object WorkshopSizes {
     val BottomNavHorizontalPadding = 10.dp
     val BottomNavBottomPadding = 6.dp
     val FieldHeight = 60.dp
+
+    /** پدینگ پایین فهرست تب‌ها؛ دکمه + شناور روی آخرین کارت نمی‌نشیند. */
+    val ListBottomPadding = 76.dp
 }
 
 // رنگ‌های ثابت روشن؛ از WorkshopColors خوانده نمی‌شود چون آن پالت جاری
@@ -254,6 +263,17 @@ fun BoxMakingTheme(
         ThemeMode.DARK -> true
     }
     WorkshopColors.applyPalette(dark)
+    // حرکت کاهش‌یافته سیستم: مقیاس انیمیشن صفر یعنی کاربر حرکت را در
+    // تنظیمات اندروید خاموش کرده؛ مشخصات حرکت برنامه فوری می‌شوند.
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+    }
+    SideEffect { WorkshopMotion.reducedMotion = reducedMotion }
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalCurrencyUnit provides currencyUnit,

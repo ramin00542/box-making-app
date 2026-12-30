@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- پنجره شروع در تم تیره سیستم؛ بدون این، قبل از ساخته‌شدن Compose
+         یک فلش روشن دیده می‌شد. رنگ همان پس‌زمینه تیره برنامه است. -->
+    <style name="Theme.BoxMaking" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D0C0A</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

@@ -327,6 +327,7 @@ class FinanceCalculatorTest {
         val checks = FinanceCalculator.upcomingChecks(data, now, zone = zone)
         assertEquals(2, checks.size)
         assertTrue(checks[0].isOutgoing)
+        assertEquals("چک پرداختی خرج «خرج 1»", checks[0].title)
         assertEquals(80_000L, checks[0].amount)
         assertFalse(checks[1].isOutgoing)
         assertEquals(200_000L, checks[1].amount)
@@ -416,6 +417,14 @@ class FinanceCalculatorTest {
         assertTrue("checkNumber" in errors)
         assertTrue("checkDueAt" in errors)
         assertTrue("recurringDay" in errors)
+        assertEquals(
+            "روز سررسید باید عددی بین ۱ تا ۳۱ باشد.",
+            errors["recurringDay"],
+        )
+        assertEquals(
+            "مبلغ خرج باید عدد صحیح و بیشتر از صفر باشد.",
+            errors["amount"],
+        )
 
         val checkValid = valid.copy(
             paymentType = ExpensePaymentType.CHECK,
@@ -437,10 +446,62 @@ class FinanceCalculatorTest {
             data,
             FinanceCalculator.monthRange(1405, 10, zone),
             CurrencyUnit.TOMAN,
+            zone,
         )
         assertTrue(text.contains("گزارش حساب کارگاه"))
+        // سربرگ بازه دقیق شمسی را دارد، نه فقط نام ماه.
+        assertTrue(text.contains("از ۱ دی ۱۴۰۵ تا ۳۰ دی ۱۴۰۵"))
+        assertTrue(text.contains("دریافتی ثبت‌شده در دوره"))
+        assertTrue(text.contains("کل خرج‌ها در دوره"))
+        assertTrue(text.contains("از کل خرج‌ها، خرج عمومی کارگاه"))
         assertTrue(text.contains("سود خالص دوره"))
-        assertTrue(text.contains("مقوا و ورق"))
-        assertTrue(text.contains("پرسودترین فاکتورها"))
+        assertTrue(text.contains("درصد سود خالص از فروش"))
+        assertTrue(
+            text.contains(
+                "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
+            ),
+        )
+        assertTrue(text.contains("سهم دسته‌های خرج از کل خرج‌های دوره"))
+        assertTrue(text.contains("• مقوا و ورق"))
+        assertTrue(text.contains("درصد از کل خرج‌ها"))
+        assertTrue(
+            text.contains("پرسودترین فاکتورها در همه دوره‌ها (سود ناخالص)"),
+        )
+        assertTrue(text.contains("درصد سود از فروش"))
+        assertTrue(
+            text.contains(
+                "فروش و سود فقط از فاکتورهای صادرشده حساب می‌شود",
+            ),
+        )
+    }
+
+    @Test
+    fun reportText_negativeNetIsLoss() {
+        val data = FinanceData(
+            invoices = listOf(invoice(total = 100_000, paid = 0)),
+            expenses = listOf(expense(amount = 250_000)),
+        )
+        val text = FinanceCalculator.reportText(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+            CurrencyUnit.TOMAN,
+            zone,
+        )
+        assertTrue(text.contains("زیان خالص دوره"))
+        assertFalse(text.contains("سود خالص دوره:"))
+    }
+
+    @Test
+    fun expense_linkLabelNamesEachLink() {
+        val linked = expense(
+            invoiceId = 1,
+            customerId = 7,
+            templateId = 3,
+        ).copy(templateName = "قالب جعبه")
+        assertEquals(
+            "فاکتور: 1001 · مشتری: مشتری الف · قالب برش: قالب جعبه",
+            linked.linkLabel,
+        )
+        assertNull(expense().linkLabel)
     }
 }

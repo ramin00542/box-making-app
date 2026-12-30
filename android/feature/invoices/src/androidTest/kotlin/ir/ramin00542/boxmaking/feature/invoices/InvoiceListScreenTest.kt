@@ -29,6 +29,7 @@ class InvoiceListScreenTest {
                 InvoiceListScreen(
                     uiState = InvoiceListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         invoices = listOf(
                             InvoiceListItem(
                                 invoice = Invoice(

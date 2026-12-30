@@ -89,6 +89,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
@@ -198,7 +199,7 @@ fun CurvedHeader(
         if (onBack != null) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(WorkshopColors.Surface.copy(alpha = 0.88f))
                     .border(1.dp, WorkshopColors.Line, CircleShape)
@@ -347,7 +348,7 @@ fun GhostPillButton(
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -388,7 +389,7 @@ fun DangerPillButton(
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,10 +440,12 @@ fun WorkshopCard(
         ) {
             drawLine(
                 color = WorkshopColors.Kraft.copy(alpha = 0.5f),
-                start = Offset(0f, 4f),
-                end = Offset(size.width, 4f),
-                strokeWidth = 5f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f)),
+                start = Offset(0f, 3.dp.toPx()),
+                end = Offset(size.width, 3.dp.toPx()),
+                strokeWidth = 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(
+                    floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
+                ),
             )
         }
         Column(
@@ -495,7 +498,9 @@ fun PillSearchField(
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = placeholder },
                 singleLine = true,
                 textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
                 cursorBrush = SolidColor(WorkshopColors.KraftDeep),
@@ -506,7 +511,7 @@ fun PillSearchField(
         if (value.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .semantics { role = Role.Button }
                     .clickable { onValueChange("") },
@@ -665,7 +670,7 @@ fun EmptyState(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
             if (actionLabel != null && onAction != null) {
@@ -1121,10 +1126,12 @@ fun DashedDivider(modifier: Modifier = Modifier) {
     ) {
         drawLine(
             color = WorkshopColors.Line,
-            start = Offset(0f, 1f),
-            end = Offset(size.width, 1f),
-            strokeWidth = 3f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)),
+            start = Offset(0f, size.height / 2f),
+            end = Offset(size.width, size.height / 2f),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
+            ),
         )
     }
 }
@@ -1208,13 +1215,111 @@ fun ConfirmDialog(
     )
 }
 
+
+/** درون‌یابی خطی ساده برای رسم مورف آیکون‌ها. */
+private fun morphLerp(from: Float, to: Float, progress: Float): Float =
+    from + (to - from) * progress
+
+/**
+ * مورف دستی ذره‌بین به ضربدر بستن، با رسم برداری و پیشرفت انیمیشن
+ * بازشدن جستجو: حلقه ذره‌بین کوچک و محو می‌شود، دسته‌اش به یک قطر
+ * ضربدر تبدیل می‌شود و قطر دوم از مرکز رشد می‌کند. بدون کتابخانه تازه
+ * و فقط با رسم روی Canvas، پس لگ ندارد. پیشرفت صفر ذره‌بین و یک
+ * ضربدر کامل است و منحنی حرکت همان Carbon بخش‌هاست.
+ */
+@Composable
+private fun MorphSearchCloseIcon(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(24.dp)) {
+        val p = progress.coerceIn(0f, 1f)
+        val scale = size.width / 24f
+        fun point(x: Float, y: Float) = Offset(x * scale, y * scale)
+        val stroke = 2.3.dp.toPx()
+        if (p < 1f) {
+            drawCircle(
+                color = color.copy(alpha = 1f - p),
+                radius = 7f * (1f - 0.45f * p) * scale,
+                center = point(
+                    morphLerp(10.5f, 12f, p),
+                    morphLerp(10.5f, 12f, p),
+                ),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        // دسته ذره‌بین به قطر اول ضربدر تبدیل می‌شود.
+        drawLine(
+            color = color,
+            start = point(morphLerp(15.8f, 6.5f, p), morphLerp(15.8f, 6.5f, p)),
+            end = point(morphLerp(20.5f, 17.5f, p), morphLerp(20.5f, 17.5f, p)),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        if (p > 0f) {
+            drawLine(
+                color = color.copy(alpha = p),
+                start = point(morphLerp(12f, 6.5f, p), morphLerp(12f, 17.5f, p)),
+                end = point(morphLerp(12f, 17.5f, p), morphLerp(12f, 6.5f, p)),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/**
+ * مورف دستی آیکون ذخیره به تیک موفقیت: پیکان رو به پایین و سینی ذخیره
+ * محو می‌شوند و سر پیکان به تیک تبدیل می‌شود. پیشرفت صفر ذخیره و یک
+ * تیک کامل است؛ رسم برداری روی Canvas و بدون کتابخانه تازه.
+ */
+@Composable
+private fun MorphSaveCheckIcon(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(22.dp)) {
+        val p = progress.coerceIn(0f, 1f)
+        val scale = size.width / 24f
+        fun point(x: Float, y: Float) = Offset(x * scale, y * scale)
+        val stroke = 2.3.dp.toPx()
+        if (p < 1f) {
+            val fading = color.copy(alpha = 1f - p)
+            // سینی ذخیره و بدنه پیکان.
+            drawLine(fading, point(5f, 19f), point(19f, 19f), stroke, StrokeCap.Round)
+            drawLine(fading, point(5f, 16.5f), point(5f, 19f), stroke, StrokeCap.Round)
+            drawLine(fading, point(19f, 16.5f), point(19f, 19f), stroke, StrokeCap.Round)
+            drawLine(fading, point(12f, 4.5f), point(12f, 14.5f), stroke, StrokeCap.Round)
+        }
+        // سر پیکان به تیک تبدیل می‌شود.
+        val middle = point(morphLerp(12f, 10f, p), morphLerp(14.5f, 18f, p))
+        drawLine(
+            color = color,
+            start = point(morphLerp(7.5f, 5f, p), morphLerp(10f, 13f, p)),
+            end = middle,
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = middle,
+            end = point(morphLerp(16.5f, 19f, p), morphLerp(10f, 6f, p)),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
 /**
  * جستجوی بسته‌شونده با حالت کنترل‌شده از اسکلت فهرست: وقتی استفاده
  * نمی‌شود فقط دکمه ذره‌بین است و با زدن رویش با منحنی Carbon تا عرض
- * کامل باز می‌شود و فوکوس می‌گیرد. پس‌زمینه‌اش کاملاً مات است تا عنوان
- * سربرگ از پشت آن دیده نشود. وقتی متن دارد ضربدر فقط متن را پاک
- * می‌کند؛ وقتی متن خالی است همان دکمه واضح بستن جستجوست. متن راهنما و
- * تایپ‌شده وسط‌چین عمودی است و بریده نمی‌شود.
+ * کامل باز می‌شود و فوکوس می‌گیرد. ذره‌بین حین بازشدن نرم به ضربدر
+ * بستن مورف می‌شود و همان دکمه بستن است: وقتی متن دارد اول متن را
+ * پاک می‌کند و وقتی متن خالی است جستجو را می‌بندد تا کاربر گیر نکند.
+ * پس‌زمینه‌اش کاملاً مات است تا عنوان سربرگ از پشت آن دیده نشود. متن
+ * راهنما و تایپ‌شده وسط‌چین عمودی است و بریده نمی‌شود.
  */
 @Composable
 fun CollapsibleSearchField(
@@ -1253,6 +1358,13 @@ fun CollapsibleSearchField(
         }
     }
 
+    // پیشرفت مورف ذره‌بین به ضربدر، هم‌گام با بازشدن عرض کادر.
+    val morphProgress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "searchIconMorph",
+    )
+
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val targetWidth = if (expanded) maxWidth else WorkshopSizes.SearchHeight
         val animatedWidth by animateDpAsState(
@@ -1284,16 +1396,51 @@ fun CollapsibleSearchField(
                         Modifier
                     },
                 )
-                .padding(horizontal = 14.dp),
+                // پدینگ ثابت و کم تا آیکون بسته در دایره فشرده نشود و
+                // هنگام بازشدن چیدمان نپرد؛ هدف لمسی دکمه ۴۸ است.
+                .padding(horizontal = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = WorkshopColors.KraftDeep,
-            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (expanded) {
+                            Modifier
+                                .background(WorkshopColors.Surface2)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = if (value.isNotEmpty()) {
+                                        "پاک‌کردن جستجو"
+                                    } else {
+                                        "بستن جستجو"
+                                    }
+                                }
+                                .clickable {
+                                    if (value.isNotEmpty()) {
+                                        onValueChange("")
+                                    } else {
+                                        closeSearch()
+                                    }
+                                }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                MorphSearchCloseIcon(
+                    progress = morphProgress,
+                    color = if (expanded) {
+                        WorkshopColors.Muted
+                    } else {
+                        WorkshopColors.KraftDeep
+                    },
+                )
+            }
             if (expanded) {
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterStart,
@@ -1312,6 +1459,7 @@ fun CollapsibleSearchField(
                         onValueChange = onValueChange,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .semantics { contentDescription = placeholder }
                             .focusRequester(focusRequester)
                             .onFocusChanged { state ->
                                 if (state.isFocused) {
@@ -1337,33 +1485,7 @@ fun CollapsibleSearchField(
                         ),
                     )
                 }
-                // دکمه انتهایی همیشه هست تا کاربر در جستجو گیر نکند: با
-                // متن، پاک‌کردن است و بعد از پاک‌شدن، بستن جستجو می‌شود.
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(WorkshopColors.Surface2)
-                        .semantics { role = Role.Button }
-                        .clickable {
-                            if (value.isNotEmpty()) {
-                                onValueChange("")
-                            } else {
-                                closeSearch()
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = if (value.isNotEmpty()) {
-                            "پاک‌کردن جستجو"
-                        } else {
-                            "بستن جستجو"
-                        },
-                        tint = WorkshopColors.Muted,
-                    )
-                }
+                Spacer(modifier = Modifier.width(12.dp))
             }
         }
     }
@@ -1590,6 +1712,13 @@ fun WorkshopListScaffold(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // ارتفاع ثابت سربرگ: با رفتن عنوان هنگام بازشدن
+                    // جستجو، ردیف به ارتفاع کادر جستجو (۵۰) نمی‌افتد و
+                    // صفحه ۶dp نمی‌پرد.
+                    .height(
+                        WorkshopSizes.HeaderHeight +
+                            WorkshopSizes.HeaderVerticalPadding * 2,
+                    )
                     .clipToBounds()
                     .padding(
                         horizontal = WorkshopSizes.ScreenPadding,
@@ -1746,7 +1875,10 @@ fun FloatingBottomNav(
                         Spacer(modifier = Modifier.height(1.dp))
                         Text(
                             text = item.label,
-                            fontSize = if (items.size > 4) 10.sp else 11.sp,
+                            // برچسب انتخاب‌شده بزرگ نمی‌شود تا «حساب
+                            // کارگاه» در پنج تب بریده نشود؛ فقط رنگ و
+                            // وزن و آیکون وضعیت را نشان می‌دهند.
+                            fontSize = if (items.size > 4) 9.5.sp else 11.sp,
                             lineHeight = 14.sp,
                             fontWeight = if (selected) {
                                 FontWeight.ExtraBold
@@ -1755,12 +1887,8 @@ fun FloatingBottomNav(
                             },
                             color = contentColor,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.graphicsLayer {
-                                val labelScale = 1f + (iconScale - 1f) * 0.45f
-                                scaleX = labelScale
-                                scaleY = labelScale
-                            },
                         )
                     }
                 }
@@ -1786,6 +1914,12 @@ fun SavePillButton(
     enabled: Boolean = true,
 ) {
     val busy = state != SaveButtonState.IDLE
+    // پیشرفت مورف آیکون ذخیره به تیک موفقیت با منحنی Carbon.
+    val morphProgress by animateFloatAsState(
+        targetValue = if (state == SaveButtonState.SUCCESS) 1f else 0f,
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "saveIconMorph",
+    )
     Box(
         modifier = modifier
             .height(WorkshopSizes.HeaderActionHeight)
@@ -1794,7 +1928,7 @@ fun SavePillButton(
             .alpha(if (enabled || busy) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled && !busy) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -1808,22 +1942,16 @@ fun SavePillButton(
         ) { current ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (current) {
-                    SaveButtonState.IDLE -> Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = WorkshopColors.OnKraft,
-                        modifier = Modifier.size(20.dp),
-                    )
                     SaveButtonState.SAVING -> CircularProgressIndicator(
                         color = WorkshopColors.OnKraft,
                         strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    SaveButtonState.SUCCESS -> Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = WorkshopColors.OnKraft,
                         modifier = Modifier.size(22.dp),
+                    )
+                    // آماده و موفقیت یک آیکون‌اند که نرم مورف می‌شود؛
+                    // توضیح دسترس‌پذیری از متن دکمه می‌آید.
+                    else -> MorphSaveCheckIcon(
+                        progress = morphProgress,
+                        color = WorkshopColors.OnKraft,
                     )
                 }
                 Spacer(modifier = Modifier.width(7.dp))
@@ -1924,10 +2052,20 @@ fun WorkshopSegmentedSelector(
                     ) {
                         Text(
                             text = option,
-                            style = MaterialTheme.typography.labelLarge,
+                            // گزینه بلند (مثل کارت‌به‌کارت یا حواله)
+                            // با فونت کوچک‌تر کامل جا می‌شود و بریده
+                            // نمی‌شود.
+                            style = if (option.length > 12) {
+                                MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 11.sp,
+                                )
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            },
                             color = textColor,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

@@ -59,6 +59,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.common.AppSettings
@@ -652,8 +653,7 @@ fun InvoiceEditScreen(
                     label = "عکس رسید",
                     photoPath = uiState.receiptPhotoPath,
                     directoryName = "invoice-receipts",
-                    helper = "عکس رسید پرداخت از گالری یا فایل انتخاب می‌شود و " +
-                        "داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    helper = WORKSHOP_RECEIPT_PHOTO_HELPER,
                     // فایل قبلی بعد از ذخیره موفق پاک می‌شود تا انصراف از
                     // فرم عکس ذخیره‌شده سند را از بین نبرد.
                     deleteFileOnRemove = false,

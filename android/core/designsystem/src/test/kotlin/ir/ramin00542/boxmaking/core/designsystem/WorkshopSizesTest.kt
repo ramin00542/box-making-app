@@ -14,5 +14,7 @@ class WorkshopSizesTest {
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
         assertEquals(58.dp, WorkshopSizes.BottomNavHeight)
         assertEquals(50.dp, WorkshopSizes.SearchHeight)
+        assertEquals(76.dp, WorkshopSizes.ListBottomPadding)
+        assertEquals(48.dp, WorkshopSizes.HeaderActionHeight)
     }
 }

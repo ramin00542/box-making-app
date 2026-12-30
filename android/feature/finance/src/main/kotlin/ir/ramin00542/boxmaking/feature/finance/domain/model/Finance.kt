@@ -48,12 +48,13 @@ data class Expense(
             customerName.isNullOrBlank() && templateName.isNullOrBlank() &&
             invoiceNumber.isNullOrBlank()
 
-    /** برچسب اتصال‌ها برای کارت و جزئیات. */
+    /** برچسب اتصال‌ها برای کارت و جزئیات، با نام هر اتصال. */
     val linkLabel: String?
         get() = listOfNotNull(
-            invoiceNumber?.let { "فاکتور $it" },
-            customerName?.takeIf { it.isNotBlank() },
-            templateName?.takeIf { it.isNotBlank() },
+            invoiceNumber?.let { "فاکتور: $it" },
+            customerName?.takeIf { it.isNotBlank() }?.let { "مشتری: $it" },
+            templateName?.takeIf { it.isNotBlank() }
+                ?.let { "قالب برش: $it" },
         ).joinToString(" · ").ifBlank { null }
 }
 

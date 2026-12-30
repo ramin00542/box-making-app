@@ -80,6 +80,11 @@ const val WORKSHOP_PHOTO_MAX_BYTES: Long = 10L * 1024L * 1024L
 /** متن فارسی سقف حجم برای نمایش در رابط و پیام خطا. */
 const val WORKSHOP_PHOTO_MAX_SIZE_TEXT: String = "۱۰ مگابایت"
 
+/** راهنمای یکدست عکس رسید در همه فرم و جزئیات‌ها، با سقف حجم. */
+const val WORKSHOP_RECEIPT_PHOTO_HELPER: String =
+    "عکس رسید از گالری یا فایل انتخاب می‌شود و داخل برنامه نگه داشته " +
+        "می‌شود؛ حداکثر ۱۰ مگابایت."
+
 /** خطای فارسی انتخاب/کپی عکس؛ پیامش مستقیم در رابط نشان داده می‌شود. */
 class WorkshopPhotoException(message: String) : Exception(message)
 

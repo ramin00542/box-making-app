@@ -10,12 +10,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +74,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
@@ -142,14 +146,14 @@ fun FinanceListScreen(
 
     WorkshopListScaffold(
         title = "حساب کارگاه",
-        subtitle = "خرج‌ها، سود کارها و گزارش",
+        subtitle = "خرج‌ها، سود فاکتور و مشتری و قالب برش، و گزارش دوره",
         actionLabel = "خرج تازه",
         actionIcon = Icons.Filled.Add,
         onAction = onAddExpense,
         actionTestTag = FinanceListTestTags.ADD_BUTTON,
         searchValue = searchQuery,
         onSearchValueChange = onSearchQueryChange,
-        searchPlaceholder = "جستجو در خرج‌ها",
+        searchPlaceholder = "جستجو در عنوان، دسته خرج، مشتری و شماره چک",
         searchTestTag = FinanceListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.hasAnyData,
@@ -159,6 +163,17 @@ fun FinanceListScreen(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // چیپ فیلترها اول ردیف است تا در راست‌چین سمت راست و
+                    // همیشه دیده شود و بیرون صفحه نماند.
+                    FilterChip(
+                        text = if (uiState.filters.isActive) {
+                            "فیلتر فعال است"
+                        } else {
+                            "فیلترها"
+                        },
+                        selected = filtersOpen || uiState.filters.isActive,
+                        onClick = { filtersOpen = !filtersOpen },
+                    )
                     FinancePeriod.entries.forEach { period ->
                         FilterChip(
                             text = period.label,
@@ -166,21 +181,12 @@ fun FinanceListScreen(
                             onClick = { onPeriodChange(period) },
                         )
                     }
-                    FilterChip(
-                        text = if (uiState.filters.isActive) {
-                            "فیلترها فعال"
-                        } else {
-                            "فیلترها"
-                        },
-                        selected = filtersOpen || uiState.filters.isActive,
-                        onClick = { filtersOpen = !filtersOpen },
-                    )
                 }
                 if (uiState.period == FinancePeriod.CUSTOM) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(modifier = Modifier.weight(1f)) {
                             WorkshopDateField(
-                                label = "از تاریخ",
+                                label = "گزارش از تاریخ",
                                 millis = customFrom,
                                 onSelect = {
                                     customFrom = it
@@ -190,7 +196,7 @@ fun FinanceListScreen(
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             WorkshopDateField(
-                                label = "تا تاریخ",
+                                label = "گزارش تا تاریخ",
                                 millis = customTo,
                                 onSelect = {
                                     customTo = it
@@ -229,15 +235,15 @@ fun FinanceListScreen(
             !uiState.hasAnyData -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = WorkshopSizes.ScreenPadding)
                     .testTag(FinanceListTestTags.EMPTY),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
                     icon = Icons.Filled.Star,
-                    title = "هنوز خرجی ثبت نشده",
-                    message = "خرج‌های کارگاه را ثبت کن تا سود هر کار و " +
-                        "گزارش ماهانه اینجا دیده شود.",
+                    title = "هنوز خرجی ثبت نشده است",
+                    message = "خرج‌های کارگاه را ثبت کن تا سود هر فاکتور، " +
+                        "مشتری و قالب برش و گزارش دوره اینجا دیده شود.",
                     actionLabel = "خرج تازه",
                     onAction = onAddExpense,
                     actionTestTag = FinanceListTestTags.ADD_BUTTON,
@@ -249,9 +255,9 @@ fun FinanceListScreen(
                     .fillMaxSize()
                     .testTag(FinanceListTestTags.LIST),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    bottom = 96.dp,
+                    start = WorkshopSizes.ScreenPadding,
+                    end = WorkshopSizes.ScreenPadding,
+                    bottom = WorkshopSizes.ListBottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -260,7 +266,7 @@ fun FinanceListScreen(
                 }
                 item(key = "share") {
                     GhostPillButton(
-                        text = "اشتراک گزارش ${uiState.range.label}",
+                        text = "اشتراک‌گذاری گزارش ${uiState.range.label}",
                         onClick = {
                             val text = FinanceCalculator.reportText(
                                 data = uiState.data,
@@ -273,7 +279,7 @@ fun FinanceListScreen(
                                 putExtra(Intent.EXTRA_TEXT, text)
                             }
                             context.startActivity(
-                                Intent.createChooser(intent, "اشتراک گزارش"),
+                                Intent.createChooser(intent, "اشتراک‌گذاری گزارش"),
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -289,7 +295,17 @@ fun FinanceListScreen(
                 }
                 if (uiState.recurringDues.isNotEmpty()) {
                     item(key = "recurring-title") {
-                        SectionTitle(text = "خرج‌های تکرارشونده ماهانه")
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionTitle(text = "خرج تکرارشونده ماهانه")
+                            Text(
+                                text = "مثل اجاره و دستمزد؛ خرج این ماه " +
+                                    "خودکار ثبت نمی‌شود و با دکمه ثبت خرج " +
+                                    "این ماه دستی ثبت می‌شود.",
+                                color = WorkshopColors.Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
                     }
                     items(
                         uiState.recurringDues,
@@ -307,13 +323,14 @@ fun FinanceListScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                     )
                                     Text(
-                                        text = "سررسید بعدی: " +
-                                            jalaliDisplayText(due.nextDueAt) +
-                                            if (due.overdueThisMonth) {
-                                                " · این ماه عقب افتاده"
-                                            } else {
-                                                ""
-                                            },
+                                        text = if (due.overdueThisMonth) {
+                                            "سررسید این ماه: " +
+                                                jalaliDisplayText(due.nextDueAt) +
+                                                " · هنوز ثبت نشده است"
+                                        } else {
+                                            "سررسید بعدی: " +
+                                                jalaliDisplayText(due.nextDueAt)
+                                        },
                                         color = if (due.overdueThisMonth) {
                                             WorkshopColors.Danger
                                         } else {
@@ -333,7 +350,7 @@ fun FinanceListScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             if (due.createdThisMonth) {
                                 StatusChip(
-                                    text = "خرج این ماه ثبت شده",
+                                    text = "خرج این ماه ثبت شد",
                                     containerColor = WorkshopColors.OkSoft,
                                     contentColor = WorkshopColors.Ok,
                                 )
@@ -352,7 +369,7 @@ fun FinanceListScreen(
                 }
                 if (uiState.upcomingChecks.isNotEmpty()) {
                     item(key = "checks-title") {
-                        SectionTitle(text = "چک‌های نزدیک سررسید")
+                        SectionTitle(text = "چک‌های سررسیدگذشته و ۳۰ روز آینده")
                     }
                     items(
                         uiState.upcomingChecks,
@@ -376,11 +393,16 @@ fun FinanceListScreen(
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
                                     Text(
-                                        text = jalaliDisplayText(check.dueAt) +
-                                            (check.checkNumber?.let {
-                                                " · چک ${it.toPersianDigits()}"
-                                            } ?: "") +
-                                            if (overdue) " · سررسید گذشته" else "",
+                                        text = (check.checkNumber?.let {
+                                            "شماره چک ${it.toPersianDigits()} · "
+                                        } ?: "") +
+                                            "سررسید " +
+                                            jalaliDisplayText(check.dueAt) +
+                                            if (overdue) {
+                                                " · از سررسید گذشته است"
+                                            } else {
+                                                ""
+                                            },
                                         color = if (overdue) {
                                             WorkshopColors.Danger
                                         } else {
@@ -405,7 +427,7 @@ fun FinanceListScreen(
                 }
                 if (uiState.outstanding.isNotEmpty()) {
                     item(key = "outstanding-title") {
-                        SectionTitle(text = "فاکتورهای مانده‌دار")
+                        SectionTitle(text = "فاکتورهای دارای مانده")
                     }
                     items(
                         uiState.outstanding.take(10),
@@ -425,25 +447,32 @@ fun FinanceListScreen(
                                     )
                                     Text(
                                         text = invoice.dueAt?.let {
-                                            "سررسید ${jalaliDisplayText(it)}"
-                                        } ?: "سررسید ثبت نشده",
+                                            "سررسید فاکتور ${jalaliDisplayText(it)}"
+                                        } ?: "سررسید فاکتور ثبت نشده است",
                                         color = WorkshopColors.Muted,
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                 }
-                                RollingMoneyText(
-                                    amountToman = invoice.remaining,
-                                    unit = unit,
-                                    color = WorkshopColors.Danger,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = "مانده فاکتور",
+                                        color = WorkshopColors.Muted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    RollingMoneyText(
+                                        amountToman = invoice.remaining,
+                                        unit = unit,
+                                        color = WorkshopColors.Danger,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
                             }
                         }
                     }
                 }
                 if (uiState.invoiceProfits.isNotEmpty()) {
                     item(key = "invoice-profit-title") {
-                        SectionTitle(text = "سود فاکتورها")
+                        SectionTitle(text = "سود ناخالص فاکتورها (همه دوره‌ها)")
                     }
                     items(
                         uiState.invoiceProfits.take(10),
@@ -457,26 +486,26 @@ fun FinanceListScreen(
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش") {
+                            DetailRow(label = "فروش فاکتور") {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
                                 )
                             }
-                            DetailRow(label = "خرج وصل‌شده") {
+                            DetailRow(label = "خرج وصل‌شده به فاکتور") {
                                 RollingMoneyText(
                                     amountToman = profit.expenses,
                                     unit = unit,
                                 )
                             }
-                            DetailRow(label = "دریافتی واقعی") {
+                            DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
                                 RollingMoneyText(
                                     amountToman = profit.received,
                                     unit = unit,
                                 )
                             }
                             if (profit.remaining > 0) {
-                                DetailRow(label = "مانده") {
+                                DetailRow(label = "مانده فاکتور") {
                                     RollingMoneyText(
                                         amountToman = profit.remaining,
                                         unit = unit,
@@ -489,7 +518,7 @@ fun FinanceListScreen(
                 }
                 if (uiState.customerProfits.isNotEmpty()) {
                     item(key = "customer-profit-title") {
-                        SectionTitle(text = "سود مشتری‌ها")
+                        SectionTitle(text = "سود ناخالص مشتری‌ها (همه دوره‌ها)")
                     }
                     items(
                         uiState.customerProfits.take(10),
@@ -504,19 +533,21 @@ fun FinanceListScreen(
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش") {
+                            DetailRow(label = "فروش فاکتورهای صادرشده") {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
                                 )
                             }
-                            DetailRow(label = "خرج") {
+                            DetailRow(
+                                label = "خرج وصل‌شده به مشتری یا فاکتورهایش",
+                            ) {
                                 RollingMoneyText(
                                     amountToman = profit.expenses,
                                     unit = unit,
                                 )
                             }
-                            DetailRow(label = "دریافتی واقعی") {
+                            DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
                                 RollingMoneyText(
                                     amountToman = profit.received,
                                     unit = unit,
@@ -527,7 +558,7 @@ fun FinanceListScreen(
                 }
                 if (uiState.templateProfits.isNotEmpty()) {
                     item(key = "template-profit-title") {
-                        SectionTitle(text = "سود قالب‌ها")
+                        SectionTitle(text = "سود ناخالص قالب‌های برش (همه دوره‌ها)")
                     }
                     items(
                         uiState.templateProfits.take(10),
@@ -536,18 +567,18 @@ fun FinanceListScreen(
                         WorkshopCard {
                             ProfitHeader(
                                 title = profit.label,
-                                subtitle = "فروش ردیف‌های وصل به قالب",
+                                subtitle = "فروش ردیف‌های قالب برش",
                                 profit = profit.profit,
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش") {
+                            DetailRow(label = "فروش ردیف‌های قالب برش") {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
                                 )
                             }
-                            DetailRow(label = "خرج مستقیم قالب") {
+                            DetailRow(label = "خرج مستقیم قالب برش") {
                                 RollingMoneyText(
                                     amountToman = profit.expenses,
                                     unit = unit,
@@ -562,7 +593,7 @@ fun FinanceListScreen(
                             if (searchQuery.isNotBlank() ||
                                 uiState.filters.isActive
                             ) {
-                                " (فیلترشده)"
+                                " (فیلتر فعال است)"
                             } else {
                                 ""
                             },
@@ -573,12 +604,28 @@ fun FinanceListScreen(
                         WorkshopCard {
                             Text(
                                 text = if (uiState.data.expenses.isEmpty()) {
-                                    "هنوز خرجی ثبت نشده؛ با دکمه + اولین خرج را ثبت کن."
+                                    "هنوز خرجی ثبت نشده است؛ با دکمه + " +
+                                        "اولین خرج را ثبت کن."
                                 } else {
-                                    "با این جستجو و فیلتر خرجی پیدا نشد."
+                                    "هیچ خرجی با جستجو و فیلترهای فعلی " +
+                                        "پیدا نشد."
                                 },
                                 color = WorkshopColors.Muted,
                             )
+                            if (uiState.data.expenses.isNotEmpty() &&
+                                (searchQuery.isNotBlank() ||
+                                    uiState.filters.isActive)
+                            ) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                GhostPillButton(
+                                    text = "پاک‌کردن فیلترها",
+                                    onClick = {
+                                        onSearchQueryChange("")
+                                        onClearFilters()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 } else {
@@ -601,6 +648,7 @@ fun FinanceListScreen(
 private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .background(
                 if (selected) WorkshopColors.KraftGradient
@@ -615,7 +663,8 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
                 contentDescription = text
             }
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
@@ -711,7 +760,7 @@ private fun ExpenseFilters(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopDateField(
-                    label = "خرج از تاریخ",
+                    label = "از تاریخ خرج",
                     millis = filterFrom,
                     allowClear = true,
                     onSelect = {
@@ -722,7 +771,7 @@ private fun ExpenseFilters(
             }
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopDateField(
-                    label = "خرج تا تاریخ",
+                    label = "تا تاریخ خرج",
                     millis = filterTo,
                     allowClear = true,
                     onSelect = {
@@ -754,56 +803,72 @@ private fun SummarySection(uiState: FinanceUiState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SectionTitle(text = "خلاصه ${uiState.range.label}")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // کارت‌های هر ردیف هم‌ارتفاع‌اند تا برچسب بلندتر یا زیرعنوان
+        // سود، کارت کنارش را کوتاه‌تر نشان ندهد.
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             SummaryCard(
-                label = "فروش",
+                label = "فروش در دوره",
                 amount = summary.sales,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SummaryCard(
-                label = "دریافتی واقعی",
+                label = "دریافتی ثبت‌شده در دوره",
                 amount = summary.received,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             SummaryCard(
-                label = "خرج‌ها",
+                label = "کل خرج‌ها",
                 amount = summary.expenses,
                 amountColor = WorkshopColors.Danger,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SummaryCard(
-                label = "سود خالص دوره",
+                label = if (summary.netProfit < 0) {
+                    "زیان خالص دوره"
+                } else {
+                    "سود خالص دوره"
+                },
                 amount = summary.netProfit,
                 amountColor = if (summary.netProfit < 0) {
                     WorkshopColors.Danger
                 } else {
                     WorkshopColors.Ok
                 },
-                subtitle = "درصد سود " +
+                subtitle = "درصد سود خالص از فروش: " +
                     FinanceCalculator.formatProfitPercent(
                         summary.profitPercentBasisPoints,
                     ),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             SummaryCard(
-                label = "خرج عمومی کارگاه",
+                label = "از کل خرج‌ها، خرج عمومی کارگاه",
                 amount = summary.generalExpenses,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SummaryCard(
-                label = "مانده طلب مشتری‌ها",
+                label = "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
                 amount = summary.receivable,
                 amountColor = WorkshopColors.Danger,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
         Text(
-            text = "فروش و سود فقط فاکتور صادرشده است؛ پیش‌فاکتور و لغوشده " +
-                "نمی‌آید. دریافتی از دفتر پرداخت و جدا از سود است.",
+            text = "فروش و سود فقط از فاکتورهای صادرشده حساب می‌شود؛ " +
+                "پیش‌فاکتور، پیش‌نویس و فاکتور لغوشده در آن نیست. " +
+                "دریافتی دوره از دفتر پرداخت است و در سود حساب نمی‌شود.",
             color = WorkshopColors.Muted,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -820,30 +885,41 @@ private fun SummaryCard(
 ) {
     val unit = LocalCurrencyUnit.current
     WorkshopCard(modifier = modifier) {
+        // جای دو خط برچسب همیشه رزرو است تا کارت‌های هم‌ردیف هم‌ارتفاع
+        // بمانند و برچسب دامنه‌دار بلند بریده نشود.
         Text(
             text = label,
             color = WorkshopColors.Muted,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.heightIn(min = 44.dp),
         )
         Spacer(modifier = Modifier.height(6.dp))
+        // مبلغ بزرگ با استایل کوچک‌تر می‌آید تا در نیم‌کارت بریده نشود.
+        val amountDigits = amount.toString().trimStart('-').length
         RollingMoneyText(
             amountToman = amount,
             unit = unit,
-            style = MaterialTheme.typography.titleMedium,
+            style = when {
+                amountDigits > 12 -> MaterialTheme.typography.bodyLarge
+                amountDigits > 9 -> MaterialTheme.typography.titleSmall
+                else -> MaterialTheme.typography.titleMedium
+            },
             color = amountColor,
             fontWeight = FontWeight.ExtraBold,
         )
-        if (subtitle != null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                color = WorkshopColors.Muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        // جای زیرعنوان هم رزرو است؛ کارت بدون زیرعنوان کوتاه‌تر نمی‌شود.
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle ?: " ",
+            color = WorkshopColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.heightIn(min = 20.dp),
+        )
     }
 }
 
@@ -859,31 +935,45 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
     val profitColor = WorkshopColors.Ok
     val lineColor = WorkshopColors.Line
     WorkshopCard {
-        SectionTitle(text = "نمودار ماهانه فروش و خرج و سود")
+        SectionTitle(text = "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص")
         Spacer(modifier = Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LegendDot(color = salesColor, text = "فروش")
-            LegendDot(color = expenseColor, text = "خرج")
-            LegendDot(color = profitColor, text = "سود")
+            LegendDot(color = expenseColor, text = "خرج‌ها")
+            LegendDot(color = profitColor, text = "سود خالص")
         }
         Spacer(modifier = Modifier.height(12.dp))
-        val maxValue = max(
-            1L,
-            points.maxOfOrNull {
-                max(max(abs(it.sales), abs(it.expenses)), abs(it.profit))
-            } ?: 1L,
-        )
+        // مقیاس دو طرف خط صفر جدا و متناسب با بیشینه واقعی همان طرف
+        // است: اگر سود منفی کوچک باشد، بخش زیر صفر کل نمودار را
+        // نمی‌خورد و اگر منفی نباشد خط صفر پایین نمودار است.
+        val maxPositive = points.maxOfOrNull {
+            max(max(it.sales, it.expenses), it.profit)
+        }?.coerceAtLeast(0L) ?: 0L
+        val maxNegative = points.maxOfOrNull {
+            max(
+                max(-it.sales, -it.expenses),
+                -it.profit,
+            )
+        }?.coerceAtLeast(0L) ?: 0L
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(170.dp)
                 .semantics {
-                    contentDescription = "نمودار ماهانه فروش و خرج و سود"
+                    contentDescription =
+                        "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص؛ " +
+                            "ستون طلایی فروش، ستون قرمز خرج‌ها و ستون " +
+                            "سبز یا قرمز سود خالص است"
                 },
         ) {
-            val zeroY = size.height * 0.78f
-            val topY = 8f
-            val bottomY = size.height - 8f
+            val topY = 8.dp.toPx()
+            val bottomY = size.height - 8.dp.toPx()
+            val span = (maxPositive + maxNegative).toFloat()
+            val zeroY = if (span <= 0f) {
+                (topY + bottomY) / 2f
+            } else {
+                topY + (bottomY - topY) * (maxPositive.toFloat() / span)
+            }
             drawLine(
                 color = lineColor,
                 start = Offset(0f, zeroY),
@@ -906,23 +996,37 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                     },
                 )
                 values.forEachIndexed { barIndex, (value, color) ->
-                    val fraction = abs(value).toFloat() / maxValue.toFloat()
+                    // مقدار صفر ستون ندارد؛ حداقل ارتفاع ستون واقعی با
+                    // dp است تا در تراکم‌های مختلف یکی دیده شود.
+                    if (value == 0L) return@forEachIndexed
                     val x = groupStart + barWidth * (barIndex + 1)
-                    if (value >= 0) {
-                        val height = max(3f, (zeroY - topY) * fraction)
+                    val minHeight = 3.dp.toPx()
+                    val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    if (value > 0) {
+                        val available = zeroY - topY
+                        val height = max(
+                            minHeight,
+                            available * (value.toFloat() /
+                                maxPositive.toFloat()),
+                        ).coerceAtMost(available)
                         drawRoundRect(
                             color = color,
                             topLeft = Offset(x, zeroY - height),
                             size = Size(barWidth * 0.82f, height),
-                            cornerRadius = CornerRadius(6f, 6f),
+                            cornerRadius = corner,
                         )
                     } else {
-                        val height = max(3f, (bottomY - zeroY) * fraction)
+                        val available = bottomY - zeroY
+                        val height = max(
+                            minHeight,
+                            available * (abs(value).toFloat() /
+                                maxNegative.toFloat()),
+                        ).coerceAtMost(available)
                         drawRoundRect(
                             color = color,
                             topLeft = Offset(x, zeroY),
                             size = Size(barWidth * 0.82f, height),
-                            cornerRadius = CornerRadius(6f, 6f),
+                            cornerRadius = corner,
                         )
                     }
                 }
@@ -930,7 +1034,10 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
-            points.asReversed().forEach { point ->
+            // ردیف راست‌چین از راست چیده می‌شود و گروه‌های نمودار هم
+            // ماه قدیمی را سمت راست می‌گذارند؛ برچسب‌ها با همان ترتیب
+            // نقاط می‌آیند تا زیر ستون خودشان باشند، نه برعکس.
+            points.forEach { point ->
                 Text(
                     text = point.label,
                     modifier = Modifier.weight(1f),
@@ -962,9 +1069,10 @@ private fun LegendDot(color: Color, text: String) {
 @Composable
 private fun CategorySharesSection(uiState: FinanceUiState) {
     val unit = LocalCurrencyUnit.current
-    val maxAmount = max(1L, uiState.categoryShares.maxOf { it.amount })
     WorkshopCard {
-        SectionTitle(text = "سهم هر دسته از خرج ${uiState.range.label}")
+        SectionTitle(
+            text = "سهم دسته‌های خرج از کل خرج‌های ${uiState.range.label}",
+        )
         Spacer(modifier = Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             uiState.categoryShares.forEach { share ->
@@ -1002,8 +1110,16 @@ private fun CategorySharesSection(uiState: FinanceUiState) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(
-                                    fraction = (share.amount.toFloat() /
-                                        maxAmount.toFloat()).coerceIn(0.02f, 1f),
+                                    // نوار نسبت به کل خرج دوره است، نه
+                                    // بزرگ‌ترین دسته؛ درصد کنارش هم
+                                    // همان مبنا را دارد.
+                                    fraction = (
+                                        (share.percentBasisPoints ?: 0L)
+                                            .toFloat() / 10_000f
+                                        ).coerceIn(
+                                        if (share.amount > 0) 0.01f else 0f,
+                                        1f,
+                                    ),
                                 )
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(50))
@@ -1045,6 +1161,11 @@ private fun ProfitHeader(
             )
         }
         Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = "سود ناخالص",
+                color = WorkshopColors.Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
             RollingMoneyText(
                 amountToman = profit,
                 unit = unit,
@@ -1057,7 +1178,7 @@ private fun ProfitHeader(
                 fontWeight = FontWeight.ExtraBold,
             )
             Text(
-                text = "سود " +
+                text = "درصد سود از فروش: " +
                     FinanceCalculator.formatProfitPercent(percentBasisPoints),
                 color = WorkshopColors.Muted,
                 style = MaterialTheme.typography.bodySmall,
@@ -1106,7 +1227,7 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
             MeasurePill(text = expense.categoryName)
             if (expense.isRecurring) {
                 StatusChip(
-                    text = "تکرارشونده ماهانه",
+                    text = "خرج تکرارشونده ماهانه",
                     containerColor = WorkshopColors.WarnSoft,
                     contentColor = WorkshopColors.Warn,
                 )
@@ -1125,8 +1246,9 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
         if (expense.paymentType == ExpensePaymentType.CHECK) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "چک ${expense.checkNumber?.toPersianDigits() ?: "—"}" +
-                    " · سررسید ${jalaliDisplayText(expense.checkDueAt)}",
+                text = "شماره چک " +
+                    "${expense.checkNumber?.toPersianDigits() ?: "—"}" +
+                    " · سررسید چک ${jalaliDisplayText(expense.checkDueAt)}",
                 color = WorkshopColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )

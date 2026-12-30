@@ -56,6 +56,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
@@ -361,7 +362,7 @@ fun InvoiceDetailScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(text = "مانده", fontWeight = FontWeight.ExtraBold)
+                    Text(text = "مانده فاکتور", fontWeight = FontWeight.ExtraBold)
                     RollingMoneyText(
                         amountToman = invoice.remaining,
                         unit = LocalCurrencyUnit.current,
@@ -408,12 +409,12 @@ fun InvoiceDetailScreen(
                         )
                     }
                     DetailRow(
-                        label = "درصد سود",
+                        label = "درصد سود از فروش",
                         value = FinanceCalculator.formatProfitPercent(
                             profit.profitPercentBasisPoints,
                         ),
                     )
-                    DetailRow(label = "دریافتی واقعی") {
+                    DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
                         RollingMoneyText(
                             amountToman = profit.received,
                             unit = LocalCurrencyUnit.current,
@@ -437,8 +438,7 @@ fun InvoiceDetailScreen(
                     label = "عکس رسید",
                     photoPath = invoice.receiptPhotoPath,
                     directoryName = "invoice-receipts",
-                    helper = "عکس رسید پرداخت از گالری یا فایل انتخاب می‌شود و " +
-                        "داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    helper = WORKSHOP_RECEIPT_PHOTO_HELPER,
                     enabled = !uiState.isBusy,
                     // فایل قبلی بعد از ذخیره موفق مسیر تازه پاک می‌شود.
                     deleteFileOnRemove = false,

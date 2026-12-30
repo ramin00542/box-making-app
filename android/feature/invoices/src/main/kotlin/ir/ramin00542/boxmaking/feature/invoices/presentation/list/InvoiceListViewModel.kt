@@ -24,6 +24,8 @@ data class InvoiceListUiState(
     val isLoading: Boolean = true,
     val invoices: List<InvoiceListItem> = emptyList(),
     val openRemaining: Long = 0,
+    /** کل داده بدون جستجو و فیلتر؛ مبنای دکمه + شناور است. */
+    val hasAnyData: Boolean = false,
 )
 
 private data class InvoiceFilter(
@@ -101,7 +103,8 @@ class InvoiceListViewModel @Inject constructor(
         },
         observeOpenRemaining(),
         filter,
-    ) { invoices, openRemaining, current ->
+        observeInvoices("", null, null),
+    ) { invoices, openRemaining, current, all ->
         InvoiceListUiState(
             isLoading = false,
             // فیلتر وضعیت ارسال و فیلتر سریع روی همان فهرست خوانده‌شده
@@ -118,6 +121,7 @@ class InvoiceListViewModel @Inject constructor(
                 }
                 .filterByQuickFilter(current.quickFilter),
             openRemaining = openRemaining,
+            hasAnyData = all.isNotEmpty(),
         )
     }.stateIn(
         scope = viewModelScope,

@@ -34,6 +34,7 @@ class CustomerListScreenTest {
                 CustomerListScreen(
                     uiState = CustomerListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         customers = listOf(
                             CustomerListItem(
                                 customer = Customer(
@@ -79,6 +80,7 @@ class CustomerListScreenTest {
                     isActiveTab = isActiveTab,
                     uiState = CustomerListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         customers = listOf(
                             CustomerListItem(
                                 customer = Customer(

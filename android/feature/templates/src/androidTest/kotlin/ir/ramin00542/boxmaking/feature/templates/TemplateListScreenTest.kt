@@ -29,6 +29,7 @@ class TemplateListScreenTest {
                 TemplateListScreen(
                     uiState = TemplateListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         templates = listOf(
                             CuttingTemplate(
                                 id = 1,
@@ -74,6 +75,7 @@ class TemplateListScreenTest {
                 TemplateListScreen(
                     uiState = TemplateListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         templates = listOf(
                             CuttingTemplate(
                                 id = 1,
@@ -134,6 +136,7 @@ class TemplateListScreenTest {
                 TemplateListScreen(
                     uiState = TemplateListUiState(
                         isLoading = false,
+                        hasAnyData = true,
                         templates = listOf(
                             CuttingTemplate(
                                 id = 7,

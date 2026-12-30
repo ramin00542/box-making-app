@@ -35,6 +35,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
@@ -99,7 +100,10 @@ fun ExpenseDetailScreen(
         }
         if (expense == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "این خرج پیدا نشد.", color = WorkshopColors.Muted)
+                Text(
+                    text = "این خرج پیدا نشد؛ شاید حذف شده باشد.",
+                    color = WorkshopColors.Muted,
+                )
             }
             return@Column
         }
@@ -119,9 +123,9 @@ fun ExpenseDetailScreen(
                         color = WorkshopColors.Danger,
                     )
                 }
-                DetailRow(label = "دسته", value = expense.categoryName)
+                DetailRow(label = "دسته خرج", value = expense.categoryName)
                 DetailRow(
-                    label = "تاریخ",
+                    label = "تاریخ خرج",
                     value = formatPersianDate(expense.expenseAt),
                 )
                 DetailRow(label = "روش پرداخت", value = expense.paymentType.label)
@@ -137,7 +141,7 @@ fun ExpenseDetailScreen(
                 }
                 if (expense.isRecurring) {
                     DetailRow(
-                        label = "تکرار ماهانه",
+                        label = "خرج تکرارشونده ماهانه",
                         value = "روز ${expense.recurringDay} هر ماه شمسی"
                             .toPersianDigits(),
                     )
@@ -146,20 +150,20 @@ fun ExpenseDetailScreen(
                     DetailRow(label = "یادداشت", value = expense.notes)
                 }
             }
-            FormSection(title = "اتصال به کار") {
+            FormSection(title = "اتصال مستقیم") {
                 DetailRow(
                     label = "فاکتور",
                     value = expense.invoiceNumber?.let {
                         "فاکتور ${it.toPersianDigits()}"
-                    } ?: "بدون اتصال",
+                    } ?: "بدون اتصال مستقیم",
                 )
                 DetailRow(
                     label = "مشتری",
-                    value = expense.customerName ?: "بدون اتصال",
+                    value = expense.customerName ?: "بدون اتصال مستقیم",
                 )
                 DetailRow(
                     label = "قالب برش",
-                    value = expense.templateName ?: "بدون اتصال",
+                    value = expense.templateName ?: "بدون اتصال مستقیم",
                 )
                 if (expense.isGeneral) {
                     Text(
@@ -174,8 +178,7 @@ fun ExpenseDetailScreen(
                     label = "عکس رسید",
                     photoPath = expense.receiptPhotoPath,
                     directoryName = "expense-receipts",
-                    helper = "عکس رسید از گالری یا فایل انتخاب می‌شود و " +
-                        "داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
+                    helper = WORKSHOP_RECEIPT_PHOTO_HELPER,
                     enabled = !uiState.isBusy,
                     deleteFileOnRemove = false,
                     onPhotoPathChange = onReceiptPhotoPathChange,

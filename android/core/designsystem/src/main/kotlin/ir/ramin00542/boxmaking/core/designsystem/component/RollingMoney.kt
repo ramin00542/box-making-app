@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clipToBounds
@@ -84,7 +85,11 @@ fun RollingAmountText(
     val rollingUp = displayValue >= previousValue
     SideEffect { previousValue = displayValue }
     val cells = moneyDigitCells(displayValue)
-    val digitWidth = (style.fontSize.value * 0.62f).dp
+    // پهنا از sp به dp تبدیل می‌شود تا مقیاس فونت سیستم (fontScale بزرگ)
+    // هم حساب شود و رقم در خانه‌اش بریده نشود؛ تبدیل دستی fontSize به
+    // dp مقیاس فونت را جا می‌انداخت.
+    val density = LocalDensity.current
+    val digitWidth = with(density) { (style.fontSize * 0.62f).toDp() }
     Row(
         modifier = modifier.clearAndSetSemantics {
             this.contentDescription = contentDescription

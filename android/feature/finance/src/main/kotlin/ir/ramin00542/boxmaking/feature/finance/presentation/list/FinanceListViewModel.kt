@@ -189,9 +189,9 @@ class FinanceListViewModel @Inject constructor(
             controls.update {
                 it.copy(
                     message = if (created) {
-                        "خرج این ماه ساخته شد."
+                        "خرج این ماه ثبت شد."
                     } else {
-                        "خرج این ماه قبلاً ساخته شده بود."
+                        "خرج این ماه قبلاً ثبت شده بود."
                     },
                 )
             }

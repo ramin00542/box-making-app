@@ -1,6 +1,9 @@
 package ir.ramin00542.boxmaking.core.designsystem.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,38 +19,51 @@ object WorkshopMotion {
     /** منحنی دقیق Carbon: cubic-bezier(0.2, 0, 0, 1). */
     val CarbonEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
+    /**
+     * حرکت کاهش‌یافته سیستم (مقیاس انیمیشن صفر در تنظیمات اندروید)؛
+     * [BoxMakingTheme] آن را می‌خواند و همه مشخصات حرکت این‌جا در آن
+     * حالت فوری می‌شوند تا صفحه و جستجو و رقم‌ها بدون حرکت عوض شوند.
+     */
+    var reducedMotion by mutableStateOf(false)
+
+    private fun <T> spec(durationMillis: Int): FiniteAnimationSpec<T> =
+        if (reducedMotion) {
+            tween(durationMillis = 0, easing = CarbonEasing)
+        } else {
+            tween(durationMillis = durationMillis, easing = CarbonEasing)
+        }
+
     /** گذار صفحه و برگه پایینی. */
     fun <T> pageSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 240, easing = CarbonEasing)
+        spec(240)
 
     /** برگشت صفحه و بستن برگه؛ کمی سریع‌تر از ورود. */
     fun <T> pageExitSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 220, easing = CarbonEasing)
+        spec(220)
 
     /** جابه‌جایی نشان ناوبری و انتخاب‌گر لغزان. */
     fun <T> indicatorSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 300, easing = CarbonEasing)
+        spec(300)
 
     /** باز و بسته شدن بخش‌ها و چرخش نشان‌ها. */
     fun <T> sectionSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 260, easing = CarbonEasing)
+        spec(260)
 
     /** غلتش رقم‌های مبلغ؛ نه آن‌قدر کند که خواندن را عقب بیندازد. */
     fun <T> digitSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 420, easing = CarbonEasing)
+        spec(420)
 
     /** جا باز کردن ردیف‌های فاکتور هنگام کشیدن. */
-    fun <T> reorderSpec(): FiniteAnimationSpec<T> =
-        tween(durationMillis = 240, easing = CarbonEasing)
+    fun <T> reorderSpec(): FiniteAnimationSpec<T> = spec(240)
 
     /**
      * فنر بازخورد لمس و کلیدها: کمی جهش نرم دارد ولی تکان نمی‌خورد؛
      * فقط روی مقیاس و جابه‌جایی گرافیکی اعمال می‌شود تا لگ نگیرد.
      */
     fun <T> pressSpring(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.72f, stiffness = 520f)
+        if (reducedMotion) spec(0) else spring(dampingRatio = 0.72f, stiffness = 520f)
 
     /** فنر نشان انتخاب‌گر تنظیمات؛ فرود نرم با جهش بسیار کم. */
     fun <T> selectorSpring(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.82f, stiffness = 420f)
+        if (reducedMotion) spec(0) else spring(dampingRatio = 0.82f, stiffness = 420f)
 }

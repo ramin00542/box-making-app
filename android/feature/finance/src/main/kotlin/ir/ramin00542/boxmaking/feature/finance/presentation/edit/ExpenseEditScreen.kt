@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
@@ -58,6 +59,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
@@ -121,7 +123,7 @@ fun ExpenseEditScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = if (uiState.isNew) "خرج تازه" else "ویرایش خرج",
-            subtitle = "خرج کارگاه و اتصالش به کار",
+            subtitle = "خرج کارگاه و اتصال مستقیمش به فاکتور، مشتری یا قالب برش",
             onBack = requestBack,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
@@ -168,7 +170,13 @@ fun ExpenseEditScreen(
                     label = "مبلغ (${uiState.currencyUnit.label}) *",
                     value = uiState.amountText,
                     error = uiState.fieldErrors["amount"],
-                    helper = "مبلغ ذخیره‌شده همیشه تومان صحیح است.",
+                    helper = "مبلغ را به ${uiState.currencyUnit.label} " +
+                        "وارد کن؛ ذخیره همیشه تومان صحیح است" +
+                        (if (uiState.currencyUnit == CurrencyUnit.RIAL) {
+                            " و مبلغ ریالی باید مضرب ۱۰ باشد."
+                        } else {
+                            "."
+                        }),
                     placeholder = "۰",
                     keyboardType = KeyboardType.Number,
                     onValueChange = { value ->
@@ -194,10 +202,12 @@ fun ExpenseEditScreen(
                     },
                 )
                 WorkshopTextField(
-                    label = "دسته تازه",
+                    label = "افزودن دسته تازه",
                     value = uiState.newCategoryText,
-                    helper = "اگر دسته‌ای نیست، اینجا بنویس تا ماندگار شود.",
-                    placeholder = "نام دسته تازه…",
+                    helper = "اگر دسته خرج موردنظرت در فهرست نیست، نامش " +
+                        "را اینجا بنویس؛ با ذخیره خرج، دسته تازه ساخته و " +
+                        "برای خرج‌های بعدی هم نگه داشته می‌شود.",
+                    placeholder = "نام دسته خرج تازه…",
                     onValueChange = { value ->
                         onUpdate { it.copy(newCategoryText = value) }
                     },
@@ -214,7 +224,7 @@ fun ExpenseEditScreen(
             FormSection(title = "روش پرداخت") {
                 WorkshopSegmentedSelector(
                     label = "روش پرداخت",
-                    options = listOf("نقدی", "کارت‌به‌کارت", "چک"),
+                    options = ExpensePaymentType.entries.map { it.label },
                     selectedIndex = uiState.paymentType.ordinal,
                     onSelectIndex = { index ->
                         onUpdate {
@@ -246,18 +256,19 @@ fun ExpenseEditScreen(
                     )
                 }
             }
-            FormSection(title = "اتصال به کار (اختیاری)") {
+            FormSection(title = "اتصال مستقیم (اختیاری)") {
                 Text(
-                    text = "اگر خرج برای یک سفارش یا مشتری یا قالب مشخص است " +
-                        "وصلش کن تا سود همان کار درست حساب شود؛ وگرنه خرج " +
-                        "عمومی کارگاه می‌ماند.",
+                    text = "اگر این خرج مستقیم برای یک فاکتور، مشتری یا " +
+                        "قالب برش مشخص است، به همان وصلش کن تا سود همان " +
+                        "کار درست حساب شود؛ اگر وصل نکنی، خرج عمومی " +
+                        "کارگاه می‌ماند و فقط در سود خالص دوره می‌آید.",
                     color = WorkshopColors.Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 SearchableLinkSelector(
                     label = "فاکتور",
                     selectedText = uiState.invoiceNumber?.let { "فاکتور $it" }
-                        ?: "بدون اتصال",
+                        ?: "بدون اتصال مستقیم",
                     options = uiState.data.invoiceOptions,
                     selectedId = uiState.invoiceId,
                     onSelect = { option ->
@@ -271,7 +282,7 @@ fun ExpenseEditScreen(
                 )
                 SearchableLinkSelector(
                     label = "مشتری",
-                    selectedText = uiState.customerName ?: "بدون اتصال",
+                    selectedText = uiState.customerName ?: "بدون اتصال مستقیم",
                     options = uiState.data.customerOptions,
                     selectedId = uiState.customerId,
                     onSelect = { option ->
@@ -285,7 +296,7 @@ fun ExpenseEditScreen(
                 )
                 SearchableLinkSelector(
                     label = "قالب برش",
-                    selectedText = uiState.templateName ?: "بدون اتصال",
+                    selectedText = uiState.templateName ?: "بدون اتصال مستقیم",
                     options = uiState.data.templateOptions,
                     selectedId = uiState.templateId,
                     onSelect = { option ->
@@ -298,7 +309,7 @@ fun ExpenseEditScreen(
                     },
                 )
             }
-            FormSection(title = "تکرار ماهانه و رسید") {
+            FormSection(title = "تکرار، رسید و یادداشت") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -309,8 +320,9 @@ fun ExpenseEditScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "مثل اجاره و حقوق؛ هر ماه با یک لمس " +
-                                "از روی همین ساخته می‌شود.",
+                            text = "مثل اجاره و دستمزد؛ خرج هر ماه " +
+                                "خودکار ثبت نمی‌شود و در حساب کارگاه با " +
+                                "دکمه ثبت خرج این ماه دستی ثبت می‌شود.",
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -331,7 +343,8 @@ fun ExpenseEditScreen(
                         label = "روز سررسید ماه شمسی *",
                         value = uiState.recurringDayText,
                         error = uiState.fieldErrors["recurringDay"],
-                        helper = "بین ۱ تا ۳۱؛ در ماه کوتاه‌تر آخرین روز ماه است.",
+                        helper = "روز سررسید باید عددی بین ۱ تا ۳۱ باشد؛ " +
+                            "در ماه کوتاه‌تر آخرین روز ماه است.",
                         placeholder = "۱",
                         keyboardType = KeyboardType.Number,
                         onValueChange = { value ->
@@ -343,7 +356,7 @@ fun ExpenseEditScreen(
                     label = "عکس رسید",
                     photoPath = uiState.receiptPhotoPath,
                     directoryName = "expense-receipts",
-                    helper = "عکس رسید در فضای خصوصی برنامه نگه داشته می‌شود.",
+                    helper = WORKSHOP_RECEIPT_PHOTO_HELPER,
                     deleteFileOnRemove = false,
                     onPhotoPathChange = { path ->
                         onUpdate { it.copy(receiptPhotoPath = path) }
@@ -465,7 +478,7 @@ private fun SearchableLinkSelector(
                 PillSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "جستجو…",
+                    placeholder = "جستجو در گزینه‌ها…",
                 )
                 val filtered = options.filter { option ->
                     query.isBlank() ||
@@ -478,8 +491,8 @@ private fun SearchableLinkSelector(
                 ) {
                     item(key = "none") {
                         LinkOptionRow(
-                            title = "بدون اتصال",
-                            subtitle = "خرج عمومی کارگاه",
+                            title = "بدون اتصال مستقیم",
+                            subtitle = "این مورد وصل نمی‌شود",
                             selected = selectedId == null,
                             onClick = {
                                 onSelect(null)
@@ -501,7 +514,7 @@ private fun SearchableLinkSelector(
                     if (filtered.isEmpty()) {
                         item(key = "empty") {
                             Text(
-                                text = "چیزی پیدا نشد.",
+                                text = "گزینه‌ای با این جستجو پیدا نشد.",
                                 color = WorkshopColors.Muted,
                                 modifier = Modifier.padding(12.dp),
                             )
