@@ -1,7 +1,10 @@
 package ir.ramin00542.boxmaking
 
+import android.app.Activity
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -26,10 +29,14 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -209,6 +216,31 @@ private fun BoxMakingApp() {
         }
     }
 
+    // برگشت در تب اصلی: اول برگشت به تب قالب‌ها، بعد دوبار برگشت
+    // برای خروج؛ برگشت اتفاقی حین گذار صفحه برنامه را نمی‌بندد.
+    val context = LocalContext.current
+    var lastRootBackAt by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = onMain) {
+        when {
+            pagerState.currentPage != 0 -> scope.launch {
+                pagerState.animateScrollToPage(
+                    0,
+                    animationSpec = WorkshopMotion.indicatorSpec(),
+                )
+            }
+            System.currentTimeMillis() - lastRootBackAt < 2_000 ->
+                (context as? Activity)?.finish()
+            else -> {
+                lastRootBackAt = System.currentTimeMillis()
+                Toast.makeText(
+                    context,
+                    "برای خروج دوباره برگشت را بزن",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -244,6 +276,7 @@ private fun BoxMakingApp() {
                     ) {
                         when (tab) {
                             0 -> TemplateListRoute(
+                                isActiveTab = pagerState.currentPage == 0,
                                 onAddTemplate = { navigateSingle(Routes.TEMPLATE_NEW) },
                                 onOpenTemplate = { id ->
                                     navigateSingle(Routes.templateDetail(id))
@@ -253,12 +286,14 @@ private fun BoxMakingApp() {
                                 },
                             )
                             1 -> CustomerListRoute(
+                                isActiveTab = pagerState.currentPage == 1,
                                 onAddCustomer = { navigateSingle(Routes.CUSTOMER_NEW) },
                                 onOpenCustomer = { id ->
                                     navigateSingle(Routes.customerDetail(id))
                                 },
                             )
                             2 -> InvoiceListRoute(
+                                isActiveTab = pagerState.currentPage == 2,
                                 onAddInvoice = { navigateSingle(Routes.invoiceNew()) },
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))

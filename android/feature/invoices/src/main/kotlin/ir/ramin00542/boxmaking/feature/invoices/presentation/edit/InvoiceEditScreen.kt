@@ -129,7 +129,7 @@ fun InvoiceEditScreen(
     onSave: () -> Unit,
     onDiscardForm: () -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
-    settings: AppSettings = AppSettings(),
+    settings: AppSettings,
     previewInvoice: () -> ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice =
         { ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice(number = "") },
     onAddTemplateRows: (List<InvoiceTemplateOption>) -> Unit = {},
@@ -774,7 +774,7 @@ private fun InvoiceRowEditor(
                 modifier = dragHandle
                     .clip(RoundedCornerShape(14.dp))
                     .background(WorkshopColors.KraftSoft)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 15.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 DragHandleDots()

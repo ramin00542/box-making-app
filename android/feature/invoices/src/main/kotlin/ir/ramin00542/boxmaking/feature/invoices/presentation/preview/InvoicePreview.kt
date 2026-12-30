@@ -216,14 +216,18 @@ fun InvoicePreviewDialog(
                     )
                 }
                 PreviewMoneyRow("مانده", invoice.remaining, currencyUnit, bold = true)
-                if (!invoice.printNotes.isNullOrBlank()) {
+                // سند قدیمی بدون توضیحات چاپی، توضیحات پیش‌فرض تنظیمات
+                // را در پیش‌نمایش می‌بیند؛ روی خود سند ذخیره نمی‌شود.
+                val previewNotes = invoice.printNotes?.takeIf { it.isNotBlank() }
+                    ?: settings.defaultInvoiceNotes.takeIf { it.isNotBlank() }
+                if (previewNotes != null) {
                     DashedDivider()
                     Text(
                         text = "توضیحات",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    Text(text = invoice.printNotes, color = WorkshopColors.Muted)
+                    Text(text = previewNotes, color = WorkshopColors.Muted)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -325,8 +329,10 @@ fun invoiceShareText(
         appendLine("پرداخت‌شده: ${invoice.paidAmount.toMoneyText(currencyUnit)}")
     }
     appendLine("مانده: ${invoice.remaining.toMoneyText(currencyUnit)}")
-    if (!invoice.printNotes.isNullOrBlank()) {
+    val shareNotes = invoice.printNotes?.takeIf { it.isNotBlank() }
+        ?: settings.defaultInvoiceNotes.takeIf { it.isNotBlank() }
+    if (shareNotes != null) {
         appendLine()
-        appendLine("توضیحات: ${invoice.printNotes}")
+        appendLine("توضیحات: $shareNotes")
     }
 }.trim()

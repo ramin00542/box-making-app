@@ -123,7 +123,7 @@ fun InvoiceDetailScreen(
     onRevertToProforma: () -> Unit = {},
     onSetDeliveryStatus: (DeliveryStatus) -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
-    settings: AppSettings = AppSettings(),
+    settings: AppSettings,
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }

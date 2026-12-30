@@ -100,6 +100,8 @@ fun <T> DragReorderColumn(
                                 dragOffset += dragAmount.y
                                 // تا وقتی مرکز ردیف از وسط همسایه رد شده،
                                 // جابه‌جایی ادامه دارد؛ هر بار فقط یک خانه.
+                                // هر رویداد کشیدن فقط یک جابه‌جایی؛ حلقه با
+                                // فهرست کهنه جابه‌جایی را برمی‌گرداند.
                                 var moved = true
                                 while (moved) {
                                     moved = false
@@ -113,7 +115,7 @@ fun <T> DragReorderColumn(
                                         val neighborKey = itemKey(neighbor)
                                         val neighborHeight =
                                             heights[neighborKey] ?: break
-                                        if (dragOffset > (neighborHeight + spacingPx) / 2f) {
+                                        if (dragOffset > minOf((neighborHeight + spacingPx) / 2f, with(density) { 96.dp.toPx() })) {
                                             currentOnMove(currentIndex, currentIndex + 1)
                                             dragOffset -= neighborHeight + spacingPx
                                             // همسایه از جای قبلی‌اش نرم به
@@ -126,14 +128,14 @@ fun <T> DragReorderColumn(
                                                     WorkshopMotion.reorderSpec(),
                                                 )
                                             }
-                                            moved = true
+                                            moved = false
                                         }
                                     } else if (dragOffset < 0 && currentIndex > 0) {
                                         val neighbor = list[currentIndex - 1]
                                         val neighborKey = itemKey(neighbor)
                                         val neighborHeight =
                                             heights[neighborKey] ?: break
-                                        if (dragOffset < -(neighborHeight + spacingPx) / 2f) {
+                                        if (dragOffset < -minOf((neighborHeight + spacingPx) / 2f, with(density) { 96.dp.toPx() })) {
                                             currentOnMove(currentIndex, currentIndex - 1)
                                             dragOffset += neighborHeight + spacingPx
                                             val anim = shiftAnim(neighborKey)
@@ -144,7 +146,7 @@ fun <T> DragReorderColumn(
                                                     WorkshopMotion.reorderSpec(),
                                                 )
                                             }
-                                            moved = true
+                                            moved = false
                                         }
                                     }
                                 }

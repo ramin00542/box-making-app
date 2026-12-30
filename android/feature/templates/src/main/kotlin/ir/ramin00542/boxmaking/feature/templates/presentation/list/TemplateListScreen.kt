@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
@@ -83,6 +84,7 @@ object TemplateListTestTags {
 
 @Composable
 fun TemplateListRoute(
+    isActiveTab: Boolean = true,
     onAddTemplate: () -> Unit,
     onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
@@ -95,6 +97,7 @@ fun TemplateListRoute(
     val scope = rememberCoroutineScope()
 
     TemplateListScreen(
+        isActiveTab = isActiveTab,
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -116,6 +119,7 @@ fun TemplateListRoute(
 
 @Composable
 fun TemplateListScreen(
+    isActiveTab: Boolean = true,
     uiState: TemplateListUiState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -129,7 +133,7 @@ fun TemplateListScreen(
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
-    BackHandler(enabled = searchQuery.isNotBlank()) {
+    BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
     var templateToDelete by remember { mutableStateOf<CuttingTemplate?>(null) }
@@ -331,13 +335,16 @@ private fun SmallIconButton(
             .size(48.dp)
             .clip(CircleShape)
             .background(WorkshopColors.Surface2)
-            .semantics { role = Role.Button }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = description
+            }
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = description,
+            contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp),
         )

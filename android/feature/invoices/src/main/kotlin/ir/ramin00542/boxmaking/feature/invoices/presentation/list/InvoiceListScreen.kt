@@ -77,6 +77,7 @@ object InvoiceListTestTags {
 
 @Composable
 fun InvoiceListRoute(
+    isActiveTab: Boolean = true,
     onAddInvoice: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
     viewModel: InvoiceListViewModel = hiltViewModel(),
@@ -88,6 +89,7 @@ fun InvoiceListRoute(
     val deliveryFilter by viewModel.deliveryFilter.collectAsStateWithLifecycle()
     val quickFilter by viewModel.quickFilter.collectAsStateWithLifecycle()
     InvoiceListScreen(
+        isActiveTab = isActiveTab,
         uiState = uiState,
         searchQuery = searchQuery,
         statusFilter = statusFilter,
@@ -107,6 +109,7 @@ fun InvoiceListRoute(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InvoiceListScreen(
+    isActiveTab: Boolean = true,
     uiState: InvoiceListUiState,
     searchQuery: String,
     statusFilter: InvoiceStatus?,
@@ -123,7 +126,7 @@ fun InvoiceListScreen(
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
-    BackHandler(enabled = searchQuery.isNotBlank()) {
+    BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
     var filtersOpen by remember { mutableStateOf(false) }

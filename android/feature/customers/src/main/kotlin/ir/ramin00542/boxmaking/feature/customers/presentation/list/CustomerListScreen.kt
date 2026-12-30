@@ -50,6 +50,7 @@ object CustomerListTestTags {
 
 @Composable
 fun CustomerListRoute(
+    isActiveTab: Boolean = true,
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
     viewModel: CustomerListViewModel = hiltViewModel(),
@@ -57,6 +58,7 @@ fun CustomerListRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     CustomerListScreen(
+        isActiveTab = isActiveTab,
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -67,6 +69,7 @@ fun CustomerListRoute(
 
 @Composable
 fun CustomerListScreen(
+    isActiveTab: Boolean = true,
     uiState: CustomerListUiState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -75,7 +78,7 @@ fun CustomerListScreen(
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
-    BackHandler(enabled = searchQuery.isNotBlank()) {
+    BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
     WorkshopListScaffold(
