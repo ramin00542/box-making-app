@@ -2,7 +2,9 @@ package ir.ramin00542.boxmaking.feature.invoices
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
@@ -64,6 +66,27 @@ class InvoicePreviewTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithText("یادداشت داخلی محرمانه").assertDoesNotExist()
+    }
+
+    @Test
+    fun shareButtonOpensFormatSheetWithAllFormats() {
+        composeRule.setContent {
+            BoxMakingTheme {
+                InvoicePreviewDialog(
+                    invoice = invoice,
+                    settings = settings,
+                    currencyUnit = CurrencyUnit.TOMAN,
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("اشتراک‌گذاری").performClick()
+        composeRule.onNodeWithText("مدل ارسال فاکتور").assertIsDisplayed()
+        // نشان و برچسب بعضی مدل‌ها هم‌نام‌اند؛ دست‌کم یکی از هر کدام هست.
+        assertTrue(composeRule.onAllNodesWithText("متن").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithText("عکس (PNG)").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("PDF").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithText("فایل اکسل (CSV)").assertIsDisplayed()
     }
 
     @Test

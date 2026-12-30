@@ -1814,10 +1814,10 @@ data class BottomNavItem(
 )
 
 /**
- * ناوبری پایین شناور تیره نمونه مرجع: قرص ذغالی روی مشکی خالص،
- * آیکون خطی و برچسب کوچک خوانا؛ تب فعال سبز لیمویی با نقطه زیر آن
- * است و قرص پررنگ قبلی را ندارد. در هر دو تم تیره می‌ماند تا مثل
- * نمونه از صفحه جدا دیده شود. رنگ آیکون و برچسب با موقعیت پیوسته
+ * ناوبری پایین شناور نمونه مرجع: در تم تیره قرص ذغالی روی مشکی
+ * خالص و در تم روشن قرص سفید با حاشیه خاکستری؛ آیکون خطی و برچسب
+ * کوچک خوانا و تب فعال سبز با نقطه زیر آن است و قرص پررنگ قبلی را
+ * ندارد. رنگ آیکون و برچسب با موقعیت پیوسته
  * pager تدریجی عوض می‌شود تا حین کشیدن انگشت با صفحه هم‌گام باشد.
  * در راست‌چین اولین گزینه سمت راست است.
  */
@@ -1837,10 +1837,10 @@ fun FloatingBottomNav(
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight),
         shape = RoundedCornerShape(50),
-        color = Color(0xFF141414),
+        color = WorkshopColors.Surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            Color.White.copy(alpha = 0.08f),
+            WorkshopColors.Line,
         ),
     ) {
         Row(
@@ -1856,8 +1856,8 @@ fun FloatingBottomNav(
                 val closeness =
                     (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
                 val contentColor = androidx.compose.ui.graphics.lerp(
-                    Color(0xFFA8A8A0),
-                    Color(0xFFC8F542),
+                    WorkshopColors.Muted,
+                    WorkshopColors.KraftDeep,
                     closeness,
                 )
                 Column(
@@ -1907,7 +1907,7 @@ fun FloatingBottomNav(
                             .size(4.dp)
                             .alpha(closeness)
                             .clip(CircleShape)
-                            .background(Color(0xFFC8F542)),
+                            .background(WorkshopColors.Kraft),
                     )
                 }
             }

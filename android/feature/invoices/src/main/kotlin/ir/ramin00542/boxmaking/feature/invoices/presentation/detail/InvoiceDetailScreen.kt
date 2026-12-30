@@ -77,6 +77,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareSheet
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
@@ -139,12 +140,21 @@ fun InvoiceDetailScreen(
     var showRevertConfirm by remember { mutableStateOf(false) }
     var showMarkPaidConfirm by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     if (showPreview && uiState.invoice != null) {
         InvoicePreviewDialog(
             invoice = uiState.invoice,
             settings = settings,
             currencyUnit = LocalCurrencyUnit.current,
             onDismiss = { showPreview = false },
+        )
+    }
+    if (showShareSheet && uiState.invoice != null) {
+        InvoiceShareSheet(
+            invoice = uiState.invoice,
+            settings = settings,
+            currencyUnit = LocalCurrencyUnit.current,
+            onDismiss = { showShareSheet = false },
         )
     }
     val invoice = uiState.invoice
@@ -320,6 +330,12 @@ fun InvoiceDetailScreen(
                 GhostPillButton(
                     text = "پیش‌نمایش فاکتور",
                     onClick = { showPreview = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                PrimaryPillButton(
+                    text = "اشتراک‌گذاری",
+                    onClick = { showShareSheet = true },
+                    enabled = !uiState.isBusy,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

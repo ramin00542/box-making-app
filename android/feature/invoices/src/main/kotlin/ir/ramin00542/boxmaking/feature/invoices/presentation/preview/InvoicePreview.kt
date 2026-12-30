@@ -1,6 +1,5 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.preview
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +17,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -42,10 +44,13 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareSheet
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoicePrintNotes
 
 /**
  * پیش‌نمایش تمیز سند شبیه برگه فاکتور؛ یادداشت داخلی هرگز اینجا نمی‌آید و
- * فقط توضیحات چاپی دیده می‌شود. اشتراک‌گذاری متنی از همین پیش‌نمایش است.
+ * فقط توضیحات چاپی دیده می‌شود. دکمه اشتراک‌گذاری برگه انتخاب مدل ارسال
+ * (متن، عکس، PDF و فایل اکسل) را باز می‌کند.
  */
 @Composable
 fun InvoicePreviewDialog(
@@ -54,7 +59,15 @@ fun InvoicePreviewDialog(
     currencyUnit: CurrencyUnit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
+    var showShareSheet by remember { mutableStateOf(false) }
+    if (showShareSheet) {
+        InvoiceShareSheet(
+            invoice = invoice,
+            settings = settings,
+            currencyUnit = currencyUnit,
+            onDismiss = { showShareSheet = false },
+        )
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -219,8 +232,7 @@ fun InvoicePreviewDialog(
                 PreviewMoneyRow("مانده", invoice.remaining, currencyUnit, bold = true)
                 // سند قدیمی بدون توضیحات چاپی، توضیحات پیش‌فرض تنظیمات
                 // را در پیش‌نمایش می‌بیند؛ روی خود سند ذخیره نمی‌شود.
-                val previewNotes = invoice.printNotes?.takeIf { it.isNotBlank() }
-                    ?: settings.defaultInvoiceNotes.takeIf { it.isNotBlank() }
+                val previewNotes = invoicePrintNotes(invoice, settings)
                 if (previewNotes != null) {
                     DashedDivider()
                     Text(
@@ -235,20 +247,7 @@ fun InvoicePreviewDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryPillButton(
                     text = "اشتراک‌گذاری",
-                    onClick = {
-                        val text = invoiceShareText(invoice, settings, currencyUnit)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_SUBJECT,
-                                "${invoice.type.label} ${invoice.number}",
-                            )
-                            putExtra(Intent.EXTRA_TEXT, text)
-                        }
-                        context.startActivity(
-                            Intent.createChooser(intent, "اشتراک‌گذاری فاکتور"),
-                        )
-                    },
+                    onClick = { showShareSheet = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 GhostPillButton(
@@ -334,8 +333,7 @@ fun invoiceShareText(
         appendLine("پرداخت‌شده: ${invoice.paidAmount.toMoneyText(currencyUnit)}")
     }
     appendLine("مانده: ${invoice.remaining.toMoneyText(currencyUnit)}")
-    val shareNotes = invoice.printNotes?.takeIf { it.isNotBlank() }
-        ?: settings.defaultInvoiceNotes.takeIf { it.isNotBlank() }
+    val shareNotes = invoicePrintNotes(invoice, settings)
     if (shareNotes != null) {
         appendLine()
         appendLine("توضیحات: $shareNotes")

@@ -1,0 +1,204 @@
+package ir.ramin00542.boxmaking.feature.invoices.presentation.share
+
+import ir.ramin00542.boxmaking.core.common.AppSettings
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.JalaliCalendar
+import ir.ramin00542.boxmaking.core.common.toDisplayMoneyValue
+import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
+import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
+import java.util.Calendar
+
+/** مدل ارسال سند که کاربر از برگه اشتراک‌گذاری انتخاب می‌کند. */
+enum class InvoiceShareFormat(
+    val label: String,
+    val description: String,
+    val badge: String,
+    val extension: String?,
+    val mimeType: String,
+) {
+    TEXT(
+        label = "متن",
+        description = "پیام متنی فارسی، مثل قبل",
+        badge = "متن",
+        extension = null,
+        mimeType = "text/plain",
+    ),
+    IMAGE(
+        label = "عکس (PNG)",
+        description = "تصویر سند با وضوح خوب برای پیام‌رسان",
+        badge = "PNG",
+        extension = "png",
+        mimeType = "image/png",
+    ),
+    PDF(
+        label = "PDF",
+        description = "سند A4 رسمی برای چاپ و بایگانی",
+        badge = "PDF",
+        extension = "pdf",
+        mimeType = "application/pdf",
+    ),
+    CSV(
+        label = "فایل اکسل (CSV)",
+        description = "جدول ردیف‌ها و جمع‌ها برای اکسل",
+        badge = "CSV",
+        extension = "csv",
+        mimeType = "text/csv",
+    ),
+}
+
+/**
+ * عنوان درست سند در خروجی‌ها: نوع سند و اگر پیش‌نویس است همان هم کنارش
+ * می‌آید تا گیرنده آن را سند نهایی نداند.
+ */
+fun invoiceDocumentTitle(invoice: Invoice): String =
+    if (invoice.status == InvoiceStatus.DRAFT) {
+        "${invoice.type.label} (پیش‌نویس)"
+    } else {
+        invoice.type.label
+    }
+
+/**
+ * نام فایل خروجی سند، مثل «پیش‌فاکتور-1001.pdf»؛ شماره سند از نویسه‌های
+ * ناامن نام فایل پاک می‌شود تا ساخت فایل روی هیچ گوشی‌ای خطا ندهد.
+ */
+fun invoiceShareFileName(invoice: Invoice, format: InvoiceShareFormat): String {
+    val extension = requireNotNull(format.extension) {
+        "مدل متنی فایل ندارد"
+    }
+    val safeNumber = invoice.number
+        .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-")
+        .trim('-', '.')
+        .ifBlank { "سند" }
+    return "${invoice.type.label}-$safeNumber.$extension"
+}
+
+/**
+ * تاریخ شمسی خروجی سند، مثل «۹ دی ۱۴۰۵»؛ با همان تبدیل جلالی برنامه
+ * حساب می‌شود تا در عکس و PDF و اکسل و تست واحد یکسان باشد.
+ */
+fun invoiceExportDateText(millis: Long): String {
+    val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+    val jalali = JalaliCalendar.fromGregorian(
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH) + 1,
+        calendar.get(Calendar.DAY_OF_MONTH),
+    )
+    return "${jalali.day.toPersianText()} ${jalali.monthName} " +
+        jalali.year.toPersianText()
+}
+
+/** توضیحات چاپی مؤثر سند؛ یادداشت داخلی هرگز در خروجی نمی‌آید. */
+fun invoicePrintNotes(invoice: Invoice, settings: AppSettings): String? =
+    invoice.printNotes?.takeIf { it.isNotBlank() }
+        ?: settings.defaultInvoiceNotes.takeIf { it.isNotBlank() }
+
+/**
+ * فایل اکسل سند به صورت CSV با BOM یونیکد تا فارسی در اکسل درست باز شود.
+ * مبلغ‌ها عدد خام با واحد انتخابی کاربرند تا در اکسل قابل جمع‌زدن باشند؛
+ * یادداشت داخلی در آن نیست و فقط توضیحات چاپی می‌آید.
+ */
+fun invoiceCsvText(
+    invoice: Invoice,
+    settings: AppSettings,
+    currencyUnit: CurrencyUnit,
+): String {
+    val unit = currencyUnit.label
+    fun money(amountToman: Long): String =
+        amountToman.toDisplayMoneyValue(currencyUnit).toString()
+
+    val rows = mutableListOf<List<String>>()
+    if (settings.workshopName.isNotBlank()) {
+        rows += listOf("کارگاه", settings.workshopName)
+    }
+    if (settings.showWorkshopContactOnInvoice) {
+        if (settings.workshopPhone.isNotBlank()) {
+            rows += listOf("تلفن کارگاه", settings.workshopPhone)
+        }
+        if (settings.workshopAddress.isNotBlank()) {
+            rows += listOf("نشانی کارگاه", settings.workshopAddress)
+        }
+    }
+    rows += listOf("سند", invoiceDocumentTitle(invoice))
+    rows += listOf("شماره سند", invoice.number)
+    rows += listOf("مشتری", invoice.displayCustomer)
+    rows += listOf("تاریخ صدور", invoiceExportDateText(invoice.issuedAt))
+    invoice.dueAt?.let { dueAt ->
+        rows += listOf("تاریخ سررسید", invoiceExportDateText(dueAt))
+    }
+    rows += listOf("وضعیت سند", invoice.status.label)
+    rows += listOf("وضعیت ارسال", invoice.deliveryStatus.label)
+    rows += emptyList()
+    rows += listOf(
+        "ردیف",
+        "شرح",
+        "تعداد",
+        "واحد",
+        "قیمت واحد ($unit)",
+        "تخفیف واحد ($unit)",
+        "فی پس از تخفیف ($unit)",
+        "جمع ردیف ($unit)",
+    )
+    invoice.items.forEachIndexed { index, item ->
+        rows += listOf(
+            (index + 1).toString(),
+            item.description,
+            item.quantity.toString(),
+            item.unit,
+            money(item.unitPrice),
+            money(item.unitDiscountAmount),
+            money(item.netUnitPrice),
+            money(item.lineTotal),
+        )
+    }
+    rows += emptyList()
+    rows += listOf("عنوان", "مبلغ ($unit)")
+    rows += listOf("جمع ردیف‌ها", money(invoice.subtotal))
+    if (invoice.surchargeAmount > 0) {
+        rows += listOf(
+            "درصد اضافه (${invoice.surchargePercent.toPersianMeasureText()}٪)",
+            money(invoice.surchargeAmount),
+        )
+    }
+    if (invoice.discount > 0) {
+        rows += listOf("تخفیف", money(invoice.discount))
+    }
+    if (invoice.extraFee > 0) {
+        rows += listOf(
+            invoice.extraFeeLabel?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
+            money(invoice.extraFee),
+        )
+    }
+    if (invoice.vatEnabled && invoice.vatAmount > 0) {
+        rows += listOf(
+            "مالیات بر ارزش افزوده (${invoice.vatPercent.toPersianMeasureText()}٪)",
+            money(invoice.vatAmount),
+        )
+    }
+    rows += listOf("جمع کل", money(invoice.total))
+    if (invoice.paidAmount > 0) {
+        rows += listOf("پرداخت‌شده", money(invoice.paidAmount))
+    }
+    rows += listOf("مانده", money(invoice.remaining))
+    invoicePrintNotes(invoice, settings)?.let { notes ->
+        rows += emptyList()
+        rows += listOf("توضیحات", notes)
+    }
+
+    return buildString {
+        append('\uFEFF')
+        rows.forEach { row ->
+            append(row.joinToString(",") { csvCell(it) })
+            append("\r\n")
+        }
+    }
+}
+
+/** یک خانه CSV؛ ویرگول و گیومه و خط تازه داخل گیومه می‌روند. */
+private fun csvCell(value: String): String =
+    if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+        "\"" + value.replace("\"", "\"\"") + "\""
+    } else {
+        value
+    }

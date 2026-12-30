@@ -59,9 +59,16 @@ class WorkshopColorsTest {
     }
 
     @Test
-    fun `تم روشن سبز تیره خوانا است`() {
+    fun `تم روشن سفید و خاکستری با سبز فقط برای تأکید خوانا است`() {
         WorkshopColors.applyPalette(dark = false)
-        assertEquals(Color(0xFFF7F7F2), WorkshopColors.Bg)
+        // پس‌زمینه و کارت سفید، فیلد خاکستری خیلی روشن و حاشیه خاکستری؛
+        // سبز فقط تأکید و دکمه اصلی و سود است، نه سطح‌های پهن.
+        assertEquals(Color(0xFFFFFFFF), WorkshopColors.Bg)
+        assertEquals(Color(0xFFFFFFFF), WorkshopColors.Surface)
+        assertEquals(Color(0xFFF3F4F6), WorkshopColors.Surface2)
+        assertEquals(Color(0xFF111111), WorkshopColors.Ink)
+        assertEquals(Color(0xFF5B6472), WorkshopColors.Muted)
+        assertEquals(Color(0xFFD9DEE6), WorkshopColors.Line)
         assertEquals(Color(0xFF4D7C0F), WorkshopColors.Kraft)
         assertReadablePairs()
     }
@@ -77,10 +84,14 @@ class WorkshopColorsTest {
                     ratio >= 3.0,
                 )
             }
-            // تب فعال و غیرفعال ناوبری شناور تیره در هر دو تم خوانا می‌مانند.
-            val navBackground = Color(0xFF141414)
-            assertTrue(contrast(Color(0xFFC8F542), navBackground) >= 4.5)
-            assertTrue(contrast(Color(0xFFA8A8A0), navBackground) >= 4.5)
+            // تب فعال و غیرفعال ناوبری شناور روی سطح همان تم خوانا می‌مانند:
+            // در تم روشن قرص سفید با متن خاکستری و تب فعال سبز است.
+            assertTrue(
+                contrast(WorkshopColors.KraftDeep, WorkshopColors.Surface) >= 4.5,
+            )
+            assertTrue(
+                contrast(WorkshopColors.Muted, WorkshopColors.Surface) >= 4.5,
+            )
         }
     }
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- فقط پوشه کش اشتراک‌گذاری سندها (عکس و PDF و CSV فاکتور) با
+     FileProvider و مجوز موقت به برنامه گیرنده داده می‌شود؛ بقیه فایل‌های
+     برنامه خصوصی می‌مانند و مجوز ذخیره‌سازی تازه‌ای لازم نیست. -->
+<paths>
+    <cache-path
+        name="shared_documents"
+        path="shared/" />
+</paths>

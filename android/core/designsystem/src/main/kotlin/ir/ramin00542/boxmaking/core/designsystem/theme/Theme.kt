@@ -34,19 +34,21 @@ import ir.ramin00542.boxmaking.core.common.ThemeMode
  * سیستم طراحی «مشکی و سبز لیمویی» نمونه مرجع کاربر: پس‌زمینه مشکی
  * خالص و ساده، کارت‌های تخت ذغالی خیلی گرد با فاصله سخاوتمند، عنوان
  * کوچک وسط سربرگ، آیکون خطی مینیمال، دکمه بزرگ سبز تمام‌عرض‌پذیر و
- * ناوبری پایین شناور تیره با تب فعال سبز، بدون ایموجی.
+ * ناوبری پایین شناور با تب فعال سبز، بدون ایموجی. در تم روشن
+ * پس‌زمینه و کارت سفید و متن مشکی و خاکستری است و سبز فقط برای
+ * تأکید و دکمه اصلی و بخش سود و وضعیت مثبت و نمودار می‌آید.
  *
  * رنگ‌های جاری برنامه. مقدارها state هستند تا با عوض‌شدن تم روشن/تیره
  * همه صفحه‌ها بدون بازسازی دستی دوباره رنگ بگیرند؛ [BoxMakingTheme]
  * قبل از نمایش محتوا پالت درست را اعمال می‌کند.
  */
 object WorkshopColors {
-    var Bg by mutableStateOf(Color(0xFFF7F7F2))
+    var Bg by mutableStateOf(Color(0xFFFFFFFF))
     var Surface by mutableStateOf(Color(0xFFFFFFFF))
-    var Surface2 by mutableStateOf(Color(0xFFEFF3E4))
-    var Ink by mutableStateOf(Color(0xFF111408))
-    var Muted by mutableStateOf(Color(0xFF4E5546))
-    var Line by mutableStateOf(Color(0xFFD9DFC9))
+    var Surface2 by mutableStateOf(Color(0xFFF3F4F6))
+    var Ink by mutableStateOf(Color(0xFF111111))
+    var Muted by mutableStateOf(Color(0xFF5B6472))
+    var Line by mutableStateOf(Color(0xFFD9DEE6))
     // Kraft نام تاریخی توکن رنگ اصلی است؛ از نسخه 0.9.3 مقدارش سبز است:
     // در تم تیره سبز لیمویی روشن با متن مشکی و در تم روشن سبز تیره‌تر
     // با متن سفید تا کنتراست AA در هر دو حفظ شود.
@@ -62,7 +64,7 @@ object WorkshopColors {
     var OkSoft by mutableStateOf(Color(0xFFD1FAE5))
     var WarnSoft by mutableStateOf(Color(0xFFFEF3C7))
     var DangerSoft by mutableStateOf(Color(0xFFFEE4E2))
-    var NeutralSoft by mutableStateOf(Color(0xFFECEFE3))
+    var NeutralSoft by mutableStateOf(Color(0xFFF3F4F6))
     var OnKraft by mutableStateOf(Color.White)
     val HeaderText = Color(0xFFF5F5F0)
     val HeaderSub = Color(0xFFC9D6B8)
@@ -75,7 +77,7 @@ object WorkshopColors {
         Brush.linearGradient(listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F))),
     )
     var DarkGradient: Brush by mutableStateOf(
-        Brush.linearGradient(listOf(Color(0xFF111408), Color(0xFF111408))),
+        Brush.linearGradient(listOf(Color(0xFF111111), Color(0xFF111111))),
     )
     var CardGradient by mutableStateOf(
         Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF))),
@@ -132,12 +134,12 @@ object WorkshopColors {
                 listOf(Color(0xFFB3402A), Color(0xFFB3402A)),
             )
         } else {
-            Bg = Color(0xFFF7F7F2)
+            Bg = Color(0xFFFFFFFF)
             Surface = Color(0xFFFFFFFF)
-            Surface2 = Color(0xFFEFF3E4)
-            Ink = Color(0xFF111408)
-            Muted = Color(0xFF4E5546)
-            Line = Color(0xFFD9DFC9)
+            Surface2 = Color(0xFFF3F4F6)
+            Ink = Color(0xFF111111)
+            Muted = Color(0xFF5B6472)
+            Line = Color(0xFFD9DEE6)
             Kraft = Color(0xFF4D7C0F)
             KraftDeep = Color(0xFF3F6212)
             KraftSoft = Color(0xFFE9F5C8)
@@ -147,13 +149,13 @@ object WorkshopColors {
             OkSoft = Color(0xFFD1FAE5)
             WarnSoft = Color(0xFFFEF3C7)
             DangerSoft = Color(0xFFFEE4E2)
-            NeutralSoft = Color(0xFFECEFE3)
+            NeutralSoft = Color(0xFFF3F4F6)
             OnKraft = Color.White
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
             )
             DarkGradient = Brush.linearGradient(
-                listOf(Color(0xFF111408), Color(0xFF111408)),
+                listOf(Color(0xFF111111), Color(0xFF111111)),
             )
             CardGradient = Brush.linearGradient(
                 listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF)),
@@ -220,18 +222,18 @@ private val LightColors = lightColorScheme(
     primary = Color(0xFF4D7C0F),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE9F5C8),
-    onPrimaryContainer = Color(0xFF111408),
-    secondary = Color(0xFF4E5546),
+    onPrimaryContainer = Color(0xFF111111),
+    secondary = Color(0xFF5B6472),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFECEFE3),
-    onSecondaryContainer = Color(0xFF111408),
-    background = Color(0xFFF7F7F2),
-    onBackground = Color(0xFF111408),
+    secondaryContainer = Color(0xFFF3F4F6),
+    onSecondaryContainer = Color(0xFF111111),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF111111),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF111408),
-    surfaceVariant = Color(0xFFEFF3E4),
-    onSurfaceVariant = Color(0xFF4E5546),
-    outline = Color(0xFFD9DFC9),
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFF3F4F6),
+    onSurfaceVariant = Color(0xFF5B6472),
+    outline = Color(0xFFD9DEE6),
     error = Color(0xFFB42318),
     onError = Color.White,
 )
@@ -287,7 +289,7 @@ private fun appTypography(fontFamily: FontFamily): Typography {
 }
 
 /**
- * تم برنامه؛ فونت وزیرمتن از ماژول app داده می‌شود (فایل فونت آنجاست)،
+ * تم برنامه؛ فونت وزیرمتن از ماژول app داده می‌شود (فایل فونت در همین ماژول است)،
  * جهت چیدمان همیشه راست‌به‌چپ است و تم روشن/تیره/سیستم از تنظیمات می‌آید.
  */
 @Composable
