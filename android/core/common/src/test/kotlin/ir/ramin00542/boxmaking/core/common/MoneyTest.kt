@@ -58,6 +58,21 @@ class MoneyTest {
     }
 
     @Test
+    fun `rolling cells for 37 million rial read left to right`() {
+        // باگ نمایش راست‌چین: ۳۷٬۰۰۰٬۰۰۰ ریال برعکس دیده می‌شد.
+        // خانه‌ها باید از چپ به راست همین ترتیب را داشته باشند و
+        // RollingMoney آن‌ها را در ردیف چپ‌چین می‌چیند.
+        val rendered = moneyDigitCells(37_000_000).joinToString("") { cell ->
+            when (cell) {
+                is MoneyDigitCell.Digit -> cell.digit.toString()
+                is MoneyDigitCell.Fixed -> cell.text
+            }
+        }
+        assertEquals("۳۷٬۰۰۰٬۰۰۰", rendered)
+        assertEquals("۳۷٬۰۰۰٬۰۰۰ ریال", 3_700_000L.toMoneyText(CurrencyUnit.RIAL))
+    }
+
+    @Test
     fun `display money value converts rial without overflow crash`() {
         assertEquals(850_000L, 85_000L.toDisplayMoneyValue(CurrencyUnit.RIAL))
         assertEquals(85_000L, 85_000L.toDisplayMoneyValue(CurrencyUnit.TOMAN))

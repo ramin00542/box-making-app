@@ -123,4 +123,44 @@ class TemplateListScreenTest {
         composeRule.onNodeWithTag(TemplateListTestTags.EMPTY).assertIsDisplayed()
         composeRule.onNodeWithText("هنوز قالبی ثبت نشده").assertIsDisplayed()
     }
+
+    @Test
+    fun editAndDeleteIconsWorkWithoutOpeningDetail() {
+        var editedTemplateId: Long? = null
+        var deletedTemplateId: Long? = null
+        var openedTemplateId: Long? = null
+        composeRule.setContent {
+            BoxMakingTheme {
+                TemplateListScreen(
+                    uiState = TemplateListUiState(
+                        isLoading = false,
+                        templates = listOf(
+                            CuttingTemplate(
+                                id = 7,
+                                code = "D-7",
+                                name = "قالب نمونه",
+                                boxType = "درب‌دار",
+                            ),
+                        ),
+                    ),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddTemplate = {},
+                    onOpenTemplate = { openedTemplateId = it },
+                    onEditTemplate = { editedTemplateId = it },
+                    onDeleteTemplate = { deletedTemplateId = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("ویرایش قالب").performClick()
+        assertTrue(editedTemplateId == 7L)
+        assertTrue(openedTemplateId == null)
+
+        composeRule.onNodeWithContentDescription("حذف قالب").performClick()
+        composeRule.onNodeWithText("حذف قالب").assertIsDisplayed()
+        composeRule.onNodeWithText("حذف کن").performClick()
+        assertTrue(deletedTemplateId == 7L)
+        assertTrue(openedTemplateId == null)
+    }
 }

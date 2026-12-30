@@ -208,7 +208,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۸٫۰",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۸٫۱",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,

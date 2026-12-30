@@ -2,7 +2,7 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +44,8 @@ import kotlinx.coroutines.launch
  *
  * [content] برای هر ردیف یک Modifier دسته می‌گیرد؛ همان را روی دسته
  * کشیدن بگذار تا فقط از دسته کشیده شود و اسکرول فرم خراب نشود.
+ * کشیدن با نگه‌داشتن طولانی دسته شروع می‌شود تا اسکرول عمودی فرم
+ * ژست را از دسته نگیرد.
  */
 @Composable
 fun <T> DragReorderColumn(
@@ -80,7 +82,7 @@ fun <T> DragReorderColumn(
                 val dragHandle = Modifier
                     .semantics { contentDescription = "کشیدن برای جابه‌جایی ردیف" }
                     .pointerInput(rowKey) {
-                        detectVerticalDragGestures(
+                        detectVerticalDragGesturesAfterLongPress(
                             onDragStart = {
                                 draggingKey = rowKey
                                 dragOffset = 0f

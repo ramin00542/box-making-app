@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.customers.presentation.list
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +73,11 @@ fun CustomerListScreen(
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
 ) {
+    // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
+    // فقط از تب اصلی بدون جستجو است.
+    BackHandler(enabled = searchQuery.isNotBlank()) {
+        onSearchQueryChange("")
+    }
     WorkshopListScaffold(
         title = "مشتری‌ها",
         subtitle = "برند و قالب‌های هر مشتری",

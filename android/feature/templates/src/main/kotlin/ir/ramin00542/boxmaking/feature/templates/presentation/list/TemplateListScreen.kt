@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.list
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,6 +127,11 @@ fun TemplateListScreen(
     onStarredOnlyChange: (Boolean) -> Unit = {},
     onToggleStarred: (CuttingTemplate) -> Unit = {},
 ) {
+    // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
+    // فقط از تب اصلی بدون جستجو است.
+    BackHandler(enabled = searchQuery.isNotBlank()) {
+        onSearchQueryChange("")
+    }
     var templateToDelete by remember { mutableStateOf<CuttingTemplate?>(null) }
 
     WorkshopListScaffold(

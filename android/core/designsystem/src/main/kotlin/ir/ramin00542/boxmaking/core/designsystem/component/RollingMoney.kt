@@ -14,6 +14,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.SideEffect
@@ -21,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,6 +91,12 @@ fun RollingAmountText(
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // خانه‌های رقم از چپ به راست ساخته می‌شوند؛ در چیدمان راست‌چین
+        // فارسی، ردیف آن‌ها را برعکس می‌چید (۳۷٬۰۰۰٬۰۰۰ به شکل
+        // ۰۰۰٬۰۰۰٬۳۷ دیده می‌شد). فقط ردیف رقم‌ها چپ‌چین می‌شود تا
+        // ترتیب عدد درست شود و واحد پول در جای راست‌چین خودش بماند.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
         cells.forEach { cell ->
             when (cell) {
                 is MoneyDigitCell.Fixed -> Text(
@@ -133,6 +142,8 @@ fun RollingAmountText(
                         )
                     }
                 }
+            }
+        }
             }
         }
         Spacer(modifier = Modifier.width(5.dp))

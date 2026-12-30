@@ -452,16 +452,15 @@ fun InvoiceDetailScreen(
                         GhostPillButton(
                             text = "تسویه کامل",
                             onClick = {
-                                // چک ناقص اول خطای همان فیلد را نشان می‌دهد،
-                                // نه پنجره تأیید تسویه را.
+                                // چک ناقص تسویه را گیر نمی‌اندازد: نوع پرداخت
+                                // به نقدی برمی‌گردد و تأیید تسویه نقدی می‌آید.
                                 if (uiState.paymentType == PaymentType.CHECK &&
                                     (uiState.checkNumber.isBlank() ||
                                         uiState.checkDueAtMillis == null)
                                 ) {
-                                    onMarkPaid()
-                                } else {
-                                    showMarkPaidConfirm = true
+                                    onPaymentTypeChange(PaymentType.CASH)
                                 }
+                                showMarkPaidConfirm = true
                             },
                             enabled = !uiState.isBusy,
                         )

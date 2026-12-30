@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -119,6 +121,11 @@ fun InvoiceListScreen(
     quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
     onQuickFilterChange: (InvoiceQuickFilter) -> Unit = {},
 ) {
+    // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
+    // فقط از تب اصلی بدون جستجو است.
+    BackHandler(enabled = searchQuery.isNotBlank()) {
+        onSearchQueryChange("")
+    }
     var filtersOpen by remember { mutableStateOf(false) }
     val hasActiveFilter = searchQuery.isNotBlank() ||
         statusFilter != null || typeFilter != null || deliveryFilter != null ||

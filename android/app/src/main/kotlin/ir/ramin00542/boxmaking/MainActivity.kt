@@ -200,6 +200,15 @@ private fun BoxMakingApp() {
         navController.navigate(route) { launchSingleTop = true }
     }
 
+    // برگشت فقط وقتی صفحه‌ای روی پشته هست؛ دوبار زدن برگشت یا برگشت
+    // خودکار بعد از ذخیره، صفحه اصلی را از پشته بیرون نمی‌اندازد و
+    // برنامه فقط از تب اصلی با برگشت سیستم بسته می‌شود.
+    fun popBack() {
+        if (navController.currentDestination?.route != Routes.MAIN) {
+            navController.popBackStack()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -261,7 +270,7 @@ private fun BoxMakingApp() {
                 }
             }
             page(Routes.TEMPLATE_NEW) {
-                TemplateEditRoute(onBack = { navController.popBackStack() })
+                TemplateEditRoute(onBack = { popBack() })
             }
             page(
                 route = Routes.TEMPLATE_DETAIL,
@@ -272,7 +281,7 @@ private fun BoxMakingApp() {
                 ),
             ) {
                 TemplateDetailRoute(
-                    onBack = { navController.popBackStack() },
+                    onBack = { popBack() },
                     onEditTemplate = { id ->
                         navigateSingle(Routes.templateEdit(id))
                     },
@@ -286,11 +295,11 @@ private fun BoxMakingApp() {
                     },
                 ),
             ) {
-                TemplateEditRoute(onBack = { navController.popBackStack() })
+                TemplateEditRoute(onBack = { popBack() })
             }
 
             page(Routes.CUSTOMER_NEW) {
-                CustomerEditRoute(onBack = { navController.popBackStack() })
+                CustomerEditRoute(onBack = { popBack() })
             }
             page(
                 route = Routes.CUSTOMER_DETAIL,
@@ -301,7 +310,7 @@ private fun BoxMakingApp() {
                 ),
             ) {
                 CustomerDetailRoute(
-                    onBack = { navController.popBackStack() },
+                    onBack = { popBack() },
                     onEditCustomer = { id ->
                         navigateSingle(Routes.customerEdit(id))
                     },
@@ -324,7 +333,7 @@ private fun BoxMakingApp() {
                     },
                 ),
             ) {
-                CustomerEditRoute(onBack = { navController.popBackStack() })
+                CustomerEditRoute(onBack = { popBack() })
             }
 
             page(
@@ -336,7 +345,7 @@ private fun BoxMakingApp() {
                     },
                 ),
             ) {
-                InvoiceEditRoute(onBack = { navController.popBackStack() })
+                InvoiceEditRoute(onBack = { popBack() })
             }
             page(
                 route = Routes.INVOICE_DETAIL,
@@ -347,7 +356,7 @@ private fun BoxMakingApp() {
                 ),
             ) {
                 InvoiceDetailRoute(
-                    onBack = { navController.popBackStack() },
+                    onBack = { popBack() },
                     onEditInvoice = { id ->
                         navigateSingle(Routes.invoiceEdit(id))
                     },
@@ -361,7 +370,7 @@ private fun BoxMakingApp() {
                     },
                 ),
             ) {
-                InvoiceEditRoute(onBack = { navController.popBackStack() })
+                InvoiceEditRoute(onBack = { popBack() })
             }
         }
 

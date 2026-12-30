@@ -186,6 +186,9 @@ class InvoiceDetailViewModel @Inject constructor(
                             checkNumberError = null,
                             checkDueError = null,
                             paymentDone = true,
+                            // بعد از هر پرداخت نوع به نقدی برمی‌گردد تا
+                            // تسویه بعدی با چک ناقص گیر نکند.
+                            paymentType = PaymentType.CASH,
                         )
                     }
                     is RecordPaymentResult.Invalid -> local.update {
@@ -200,7 +203,23 @@ class InvoiceDetailViewModel @Inject constructor(
 
     fun onMarkPaid() {
         if (local.value.isBusy) return
-        if (!validateCheckFields()) return
+        // تسویه کامل نباید با چک ناقص (مثلاً بعد از پرداخت چکی قبلی که
+        // نوع پرداخت روی چک مانده) گیر کند؛ در این حالت تسویه نقدی است.
+        // چک کامل با شماره و سررسید همچنان با همان چک تسویه می‌شود.
+        if (local.value.paymentType == PaymentType.CHECK &&
+            (local.value.checkNumber.isBlank() ||
+                local.value.checkDueAtMillis == null)
+        ) {
+            local.update {
+                it.copy(
+                    paymentType = PaymentType.CASH,
+                    checkNumber = "",
+                    checkDueAtMillis = null,
+                    checkNumberError = null,
+                    checkDueError = null,
+                )
+            }
+        }
         local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
@@ -221,6 +240,9 @@ class InvoiceDetailViewModel @Inject constructor(
                             checkNumberError = null,
                             checkDueError = null,
                             paymentDone = true,
+                            // بعد از هر پرداخت نوع به نقدی برمی‌گردد تا
+                            // تسویه بعدی با چک ناقص گیر نکند.
+                            paymentType = PaymentType.CASH,
                         )
                     }
                     is RecordPaymentResult.Invalid -> local.update {
