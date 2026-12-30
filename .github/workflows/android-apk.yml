@@ -36,9 +36,9 @@ jobs:
       run:
         working-directory: android
     env:
-      # PR از fork به secret دسترسی ندارد؛ آنجا امضای ثابت خواسته نمی‌شود
+      # PR از fork و Dependabot به secret دسترسی ندارند؛ آنجا امضای ثابت خواسته نمی‌شود
       # تا PR خارجی بی‌دلیل قرمز نشود. در بقیه حالت‌ها نبود کلید خطاست.
-      BOXMAKING_REQUIRE_FIXED_SIGNING: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      BOXMAKING_REQUIRE_FIXED_SIGNING: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: گرفتن کد
         uses: actions/checkout@v4
