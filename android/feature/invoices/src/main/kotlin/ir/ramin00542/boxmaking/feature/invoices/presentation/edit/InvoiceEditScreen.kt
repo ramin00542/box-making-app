@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,14 +36,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
-import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
+import ir.ramin00542.boxmaking.core.designsystem.component.DragHandleDots
+import ir.ramin00542.boxmaking.core.designsystem.component.DragReorderColumn
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingAmountText
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
+import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
@@ -64,7 +65,11 @@ fun InvoiceEditRoute(
     val customerOptions by viewModel.customerOptions.collectAsStateWithLifecycle()
     val templateOptions by viewModel.templateOptions.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isSaved) {
-        if (uiState.isSaved) onBack()
+        // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
+        if (uiState.isSaved) {
+            kotlinx.coroutines.delay(650)
+            onBack()
+        }
     }
     InvoiceEditScreen(
         uiState = uiState,
@@ -73,6 +78,7 @@ fun InvoiceEditRoute(
         onUpdate = viewModel::update,
         onAddRow = viewModel::addRow,
         onRemoveRow = viewModel::removeRow,
+        onMoveRow = viewModel::moveRow,
         onUpdateRow = viewModel::updateRow,
         onPickTemplate = viewModel::pickTemplate,
         onSave = viewModel::save,
@@ -88,6 +94,7 @@ fun InvoiceEditScreen(
     onUpdate: ((InvoiceEditUiState) -> InvoiceEditUiState) -> Unit,
     onAddRow: () -> Unit,
     onRemoveRow: (Int) -> Unit,
+    onMoveRow: (Int, Int) -> Unit,
     onUpdateRow: (Int, (InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
     onPickTemplate: (Int, InvoiceTemplateOption?, String?) -> Unit,
     onSave: () -> Unit,
@@ -267,8 +274,16 @@ fun InvoiceEditScreen(
                 uiState.fieldErrors["items"]?.let { error ->
                     Text(text = error, color = WorkshopColors.Danger)
                 }
-                uiState.rows.forEachIndexed { index, row ->
-                    key(row.rowId) {
+                Text(
+                    text = "برای مرتب‌کردن ردیف‌ها، دسته کنار هر ردیف را بکش.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WorkshopColors.Muted,
+                )
+                DragReorderColumn(
+                    items = uiState.rows,
+                    itemKey = { it.rowId },
+                    onMove = onMoveRow,
+                ) { row, index, dragHandle ->
                     InvoiceRowEditor(
                         currencyLabel = uiState.currencyUnit.label,
                         index = index,
@@ -276,13 +291,13 @@ fun InvoiceEditScreen(
                         templateOptions = templateOptions,
                         error = uiState.fieldErrors["item-$index"],
                         canRemove = uiState.rows.size > 1,
+                        dragHandle = dragHandle,
                         onUpdateRow = { transform -> onUpdateRow(index, transform) },
                         onPickTemplate = { template, previous ->
                             onPickTemplate(index, template, previous)
                         },
                         onRemove = { onRemoveRow(index) },
                     )
-                    }
                 }
                 GhostPillButton(
                     text = "افزودن ردیف",
@@ -319,18 +334,30 @@ fun InvoiceEditScreen(
                         )
                     }
                 }
-                DetailRow(
-                    label = "جمع ردیف‌ها",
-                    value = "${uiState.subtotal.toPersianText()} ${uiState.currencyUnit.label}",
-                )
-                DetailRow(
-                    label = "جمع کل",
-                    value = "${uiState.total.toPersianText()} ${uiState.currencyUnit.label}",
-                )
-                DetailRow(
-                    label = "مانده",
-                    value = "${uiState.remaining.toPersianText()} ${uiState.currencyUnit.label}",
-                )
+                DetailRow(label = "جمع ردیف‌ها") {
+                    RollingAmountText(
+                        displayValue = uiState.subtotal,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                DetailRow(label = "جمع کل") {
+                    RollingAmountText(
+                        displayValue = uiState.total,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                DetailRow(label = "مانده") {
+                    RollingAmountText(
+                        displayValue = uiState.remaining,
+                        unitLabel = uiState.currencyUnit.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 WorkshopTextField(
                     label = "توضیحات",
                     value = uiState.notes,
@@ -351,11 +378,15 @@ fun InvoiceEditScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        PrimaryPillButton(
-            text = if (uiState.isSaving) "در حال ذخیره…" else "ذخیره فاکتور",
+        SavePillButton(
+            text = "ذخیره فاکتور",
+            state = when {
+                uiState.isSaved -> SaveButtonState.SUCCESS
+                uiState.isSaving -> SaveButtonState.SAVING
+                else -> SaveButtonState.IDLE
+            },
             onClick = onSave,
-            enabled = !uiState.isSaving && !uiState.notFound,
-            icon = Icons.Filled.Check,
+            enabled = !uiState.notFound,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -372,6 +403,7 @@ private fun InvoiceRowEditor(
     templateOptions: List<InvoiceTemplateOption>,
     error: String?,
     canRemove: Boolean,
+    dragHandle: Modifier,
     onUpdateRow: ((InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
     onPickTemplate: (InvoiceTemplateOption?, String?) -> Unit,
     onRemove: () -> Unit,
@@ -422,6 +454,27 @@ private fun InvoiceRowEditor(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = dragHandle
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(WorkshopColors.KraftSoft)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                DragHandleDots()
+            }
+            Spacer(modifier = Modifier.padding(horizontal = 5.dp))
+            Text(
+                text = "ردیف ${index + 1}",
+                style = MaterialTheme.typography.labelLarge,
+                color = WorkshopColors.KraftDeep,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
         val selectedTemplate = templateOptions.firstOrNull { it.id == row.templateId }
         WorkshopDropdown(
             label = "قالب برش (اختیاری)",
@@ -488,8 +541,10 @@ private fun InvoiceRowEditor(
                     style = MaterialTheme.typography.bodySmall,
                     color = WorkshopColors.Muted,
                 )
-                Text(
-                    text = "${lineTotal.toPersianText()} $currencyLabel",
+                RollingAmountText(
+                    displayValue = lineTotal,
+                    unitLabel = currencyLabel,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }

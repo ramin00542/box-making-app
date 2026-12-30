@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
-import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -43,7 +42,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
+import ir.ramin00542.boxmaking.core.designsystem.component.SummaryMoneyChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
@@ -116,8 +117,10 @@ fun InvoiceListScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SummaryChip(
-                        text = "مانده کل ${uiState.openRemaining.toMoneyText(LocalCurrencyUnit.current)}",
+                    SummaryMoneyChip(
+                        label = "مانده کل",
+                        amountToman = uiState.openRemaining,
+                        unit = LocalCurrencyUnit.current,
                         emphasized = true,
                     )
                     SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
@@ -274,24 +277,49 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "جمع کل ${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
-                fontWeight = FontWeight.Bold,
+            Row(
                 modifier = Modifier.weight(1f),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "جمع کل ", fontWeight = FontWeight.Bold)
+                RollingMoneyText(
+                    amountToman = invoice.total,
+                    unit = LocalCurrencyUnit.current,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             when {
                 invoice.remaining > 0 &&
                     invoice.status != InvoiceStatus.CANCELLED &&
-                    invoice.status != InvoiceStatus.DRAFT -> Text(
-                    text = "مانده ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}" +
-                        if (overdue) " · سررسید گذشته" else "",
-                    color = if (overdue) {
+                    invoice.status != InvoiceStatus.DRAFT -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val remainingColor = if (overdue) {
                         WorkshopColors.Danger
                     } else {
                         WorkshopColors.Warn
-                    },
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                    }
+                    Text(
+                        text = "مانده ",
+                        color = remainingColor,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    RollingMoneyText(
+                        amountToman = invoice.remaining,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = remainingColor,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (overdue) {
+                        Text(
+                            text = " · سررسید گذشته",
+                            color = remainingColor,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
                 invoice.status == InvoiceStatus.PAID -> Text(
                     text = "تسویه‌شده",
                     color = WorkshopColors.Ok,

@@ -12,6 +12,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.nextInvoiceNumber
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.InvoiceItemRowState
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.moveInvoiceRow
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceResult
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SaveInvoiceUseCase
 import kotlinx.coroutines.flow.Flow
@@ -150,5 +152,26 @@ class InvoiceLogicTest {
             InvoiceStatus.DRAFT,
             deriveStatus(InvoiceStatus.DRAFT, total = 0, paidAmount = 0),
         )
+    }
+
+    @Test
+    fun `moving invoice row keeps every row and order`() {
+        val rows = listOf(
+            InvoiceItemRowState(rowId = 1, description = "الف"),
+            InvoiceItemRowState(rowId = 2, description = "ب"),
+            InvoiceItemRowState(rowId = 3, description = "ج"),
+        )
+        assertEquals(
+            listOf(2L, 3L, 1L),
+            moveInvoiceRow(rows, fromIndex = 0, toIndex = 2).map { it.rowId },
+        )
+        assertEquals(
+            listOf(3L, 1L, 2L),
+            moveInvoiceRow(rows, fromIndex = 2, toIndex = 0).map { it.rowId },
+        )
+        // شاخص نامعتبر و جابه‌جایی به همان جا فهرست را دست نمی‌زند.
+        assertEquals(rows, moveInvoiceRow(rows, fromIndex = 0, toIndex = 0))
+        assertEquals(rows, moveInvoiceRow(rows, fromIndex = -1, toIndex = 1))
+        assertEquals(rows, moveInvoiceRow(rows, fromIndex = 0, toIndex = 9))
     }
 }

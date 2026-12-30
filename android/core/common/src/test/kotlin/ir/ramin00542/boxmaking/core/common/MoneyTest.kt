@@ -24,4 +24,46 @@ class MoneyTest {
             parseMoneyInput("850005", CurrencyUnit.RIAL)
         }
     }
+
+    @Test
+    fun `rolling digit cells keep places and separators fixed`() {
+        assertEquals(
+            listOf(
+                MoneyDigitCell.Digit(7, '۱'),
+                MoneyDigitCell.Digit(6, '۲'),
+                MoneyDigitCell.Fixed("sep-6", "٬"),
+                MoneyDigitCell.Digit(5, '۴'),
+                MoneyDigitCell.Digit(4, '۸'),
+                MoneyDigitCell.Digit(3, '۰'),
+                MoneyDigitCell.Fixed("sep-3", "٬"),
+                MoneyDigitCell.Digit(2, '۰'),
+                MoneyDigitCell.Digit(1, '۰'),
+                MoneyDigitCell.Digit(0, '۰'),
+            ),
+            moneyDigitCells(12_480_000),
+        )
+        assertEquals(
+            listOf(MoneyDigitCell.Digit(0, '۰')),
+            moneyDigitCells(0),
+        )
+        // جایگاه یکان همیشه ۰ است تا فقط رقم عوض‌شده بغلتد.
+        assertEquals(
+            MoneyDigitCell.Digit(0, '۵'),
+            moneyDigitCells(85).last(),
+        )
+        assertEquals(
+            MoneyDigitCell.Fixed("sign", "-"),
+            moneyDigitCells(-500).first(),
+        )
+    }
+
+    @Test
+    fun `display money value converts rial without overflow crash`() {
+        assertEquals(850_000L, 85_000L.toDisplayMoneyValue(CurrencyUnit.RIAL))
+        assertEquals(85_000L, 85_000L.toDisplayMoneyValue(CurrencyUnit.TOMAN))
+        assertEquals(
+            Long.MAX_VALUE,
+            Long.MAX_VALUE.toDisplayMoneyValue(CurrencyUnit.RIAL),
+        )
+    }
 }

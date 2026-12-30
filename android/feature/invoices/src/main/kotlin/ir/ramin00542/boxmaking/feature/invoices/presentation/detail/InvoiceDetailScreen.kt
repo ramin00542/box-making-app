@@ -48,6 +48,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
@@ -166,8 +167,10 @@ fun InvoiceDetailScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "${item.lineTotal.toMoneyText(LocalCurrencyUnit.current)}",
+                        RollingMoneyText(
+                            amountToman = item.lineTotal,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
@@ -175,24 +178,40 @@ fun InvoiceDetailScreen(
             }
 
             FormSection(title = "مبلغ‌ها") {
-                DetailRow(
-                    label = "جمع ردیف‌ها",
-                    value = "${invoice.subtotal.toMoneyText(LocalCurrencyUnit.current)}",
-                )
-                if (invoice.discount > 0) {
-                    DetailRow(
-                        label = "تخفیف",
-                        value = "${invoice.discount.toMoneyText(LocalCurrencyUnit.current)}",
+                DetailRow(label = "جمع ردیف‌ها") {
+                    RollingMoneyText(
+                        amountToman = invoice.subtotal,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
-                DetailRow(
-                    label = "جمع کل",
-                    value = "${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
-                )
-                DetailRow(
-                    label = "پرداخت‌شده",
-                    value = "${invoice.paidAmount.toMoneyText(LocalCurrencyUnit.current)}",
-                )
+                if (invoice.discount > 0) {
+                    DetailRow(label = "تخفیف") {
+                        RollingMoneyText(
+                            amountToman = invoice.discount,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                DetailRow(label = "جمع کل") {
+                    RollingMoneyText(
+                        amountToman = invoice.total,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                DetailRow(label = "پرداخت‌شده") {
+                    RollingMoneyText(
+                        amountToman = invoice.paidAmount,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -209,8 +228,10 @@ fun InvoiceDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(text = "مانده", fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        text = "${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}",
+                    RollingMoneyText(
+                        amountToman = invoice.remaining,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (invoice.remaining > 0) {
                             WorkshopColors.Warn

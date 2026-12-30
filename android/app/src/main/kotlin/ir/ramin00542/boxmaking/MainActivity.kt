@@ -7,8 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -53,6 +51,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.BottomNavItem
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingBottomNav
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopBackground
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.feature.customers.presentation.detail.CustomerDetailRoute
 import ir.ramin00542.boxmaking.feature.customers.presentation.detail.CustomerDetailViewModel
 import ir.ramin00542.boxmaking.feature.customers.presentation.edit.CustomerEditRoute
@@ -105,19 +104,19 @@ private object Routes {
 private const val TAB_COUNT = 4
 
 /**
- * زبان حرکت برنامه، با الهام از نرمی Carbon (بدون کپی کد یا دارایی):
+ * زبان حرکت برنامه با منحنی دقیق Carbon یعنی cubic-bezier(0.2, 0, 0, 1)
+ * از توکن WorkshopMotion (بدون کپی کد یا دارایی):
  * چهار تب اصلی داخل HorizontalPager هستند تا تعویض تب پیوسته و فنری
  * باشد و با کشیدن انگشت هم کار کند. فرم و جزئیات مثل برگه‌ای مات از
  * پایین روی صفحه فعلی می‌آیند و برگشت معکوس همان حرکت است؛ صفحه زیر
  * ثابت می‌ماند تا متن‌ها روی هم نیفتند و شبح نسازند.
  */
-private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private const val DETAIL_TRANSITION_MS = 300
 
 /** ورود فرم و جزئیات: اسلاید نرم از پایین. */
 private fun pageEnter(): EnterTransition =
     slideInVertically(
-        animationSpec = tween(DETAIL_TRANSITION_MS, easing = EmphasizedEasing),
+        animationSpec = WorkshopMotion.pageSpec(),
     ) { height -> height }
 
 /** صفحه زیر برگه ثابت می‌ماند؛ محوشدنش شبح متن می‌ساخت. */
@@ -128,7 +127,7 @@ private fun pagePopEnter(): EnterTransition = EnterTransition.None
 
 private fun pagePopExit(): ExitTransition =
     slideOutVertically(
-        animationSpec = tween(280, easing = EmphasizedEasing),
+        animationSpec = WorkshopMotion.pageExitSpec(),
     ) { height -> height }
 
 /**
@@ -348,13 +347,13 @@ private fun BoxMakingApp() {
             // هم‌زمان و هم‌جهت با گذار صفحه: هنگام رفتن به فرم به پایین
             // می‌لغزد و هنگام برگشت از پایین برمی‌گردد.
             enter = slideInVertically(
-                animationSpec = tween(280, easing = EmphasizedEasing),
+                animationSpec = WorkshopMotion.pageExitSpec(),
             ) { height -> height } +
-                fadeIn(animationSpec = tween(240, easing = EmphasizedEasing)),
+                fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
             exit = slideOutVertically(
-                animationSpec = tween(240, easing = EmphasizedEasing),
+                animationSpec = WorkshopMotion.sectionSpec(),
             ) { height -> height } +
-                fadeOut(animationSpec = tween(180, easing = EmphasizedEasing)),
+                fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Box(
@@ -376,10 +375,7 @@ private fun BoxMakingApp() {
                         scope.launch {
                             pagerState.animateScrollToPage(
                                 index,
-                                animationSpec = tween(
-                                    durationMillis = 380,
-                                    easing = EmphasizedEasing,
-                                ),
+                                animationSpec = WorkshopMotion.indicatorSpec(),
                             )
                         }
                     },

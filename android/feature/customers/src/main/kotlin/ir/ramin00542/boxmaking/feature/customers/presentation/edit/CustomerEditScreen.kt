@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +29,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
+import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 
@@ -42,7 +41,11 @@ fun CustomerEditRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.isSaved) {
-        if (uiState.isSaved) onBack()
+        // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
+        if (uiState.isSaved) {
+            kotlinx.coroutines.delay(650)
+            onBack()
+        }
     }
     CustomerEditScreen(
         uiState = uiState,
@@ -181,11 +184,15 @@ fun CustomerEditScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        PrimaryPillButton(
-            text = if (uiState.isSaving) "در حال ذخیره…" else "ذخیره مشتری",
+        SavePillButton(
+            text = "ذخیره مشتری",
+            state = when {
+                uiState.isSaved -> SaveButtonState.SUCCESS
+                uiState.isSaving -> SaveButtonState.SAVING
+                else -> SaveButtonState.IDLE
+            },
             onClick = onSave,
-            enabled = !uiState.isSaving && !uiState.notFound,
-            icon = Icons.Filled.Check,
+            enabled = !uiState.notFound,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),

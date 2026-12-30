@@ -2,11 +2,14 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 
 import android.icu.text.DateFormat
 import android.icu.util.ULocale
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -90,7 +94,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import java.util.Date
 
@@ -255,7 +261,7 @@ private fun Modifier.pressClickable(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+        animationSpec = WorkshopMotion.pressSpring(),
         label = "pressScale",
     )
     this
@@ -859,7 +865,7 @@ fun WorkshopDropdown(
     val focusManager = LocalFocusManager.current
     val chevronRotation by animateFloatAsState(
         targetValue = if (sheetOpen) 180f else 0f,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = WorkshopMotion.sectionSpec(),
         label = "dropdownChevron",
     )
     val borderColor by animateColorAsState(
@@ -868,7 +874,7 @@ fun WorkshopDropdown(
             sheetOpen -> WorkshopColors.Kraft
             else -> WorkshopColors.Line
         },
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = WorkshopMotion.sectionSpec(),
         label = "dropdownBorder",
     )
     Column(modifier = modifier) {
@@ -1071,6 +1077,33 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
             )
+        }
+        DashedDivider()
+    }
+}
+
+/** ردیف جزئیات با مقدار کامپوزبل، برای مبلغ غلتان کنار برچسب. */
+@Composable
+fun DetailRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    value: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = WorkshopColors.Muted,
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            value()
         }
         DashedDivider()
     }
@@ -1345,5 +1378,221 @@ fun FloatingBottomNav(
                 }
             }
         }
+    }
+}
+
+/** حالت دکمه ذخیره فرم‌ها. */
+enum class SaveButtonState { IDLE, SAVING, SUCCESS }
+
+/**
+ * دکمه ذخیره فرم‌ها با ریزتعامل سه‌حالته: آماده، در حال ذخیره با
+ * چرخانک و موفقیت کوتاه با تیک فنری. در حالت ذخیره و موفقیت کلیک
+ * بسته است تا دوبار کلیک رکورد تکراری نسازد.
+ */
+@Composable
+fun SavePillButton(
+    text: String,
+    state: SaveButtonState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val busy = state != SaveButtonState.IDLE
+    Box(
+        modifier = modifier
+            .height(WorkshopSizes.HeaderActionHeight)
+            .clip(RoundedCornerShape(50))
+            .background(WorkshopColors.KraftGradient)
+            .alpha(if (enabled || busy) 1f else 0.55f)
+            .semantics { role = Role.Button }
+            .pressClickable(enabled = enabled && !busy) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = {
+                (fadeIn(WorkshopMotion.sectionSpec()) +
+                    scaleIn(WorkshopMotion.pressSpring(), initialScale = 0.85f))
+                    .togetherWith(fadeOut(WorkshopMotion.sectionSpec()))
+            },
+            label = "saveButtonState",
+        ) { current ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when (current) {
+                    SaveButtonState.IDLE -> Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = WorkshopColors.OnKraft,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    SaveButtonState.SAVING -> CircularProgressIndicator(
+                        color = WorkshopColors.OnKraft,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    SaveButtonState.SUCCESS -> Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = WorkshopColors.OnKraft,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(7.dp))
+                Text(
+                    text = when (current) {
+                        SaveButtonState.IDLE -> text
+                        SaveButtonState.SAVING -> "در حال ذخیره…"
+                        SaveButtonState.SUCCESS -> "ذخیره شد"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.OnKraft,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * انتخاب‌گر لغزان تنظیمات، مثل انتخاب تومان/ریال و تم در تست تعاملی:
+ * نشان طلایی با فنر تنظیم‌شده بین گزینه‌ها می‌لغزد و متن گزینه انتخاب‌شده
+ * تدریجی عوض می‌شود. در راست‌چین گزینه اول سمت راست است، پس جای نشان
+ * فیزیکی از لبه چپ حساب می‌شود تا آینه‌شدن خودکار آن را برعکس نکند.
+ */
+@Composable
+fun WorkshopSegmentedSelector(
+    label: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    helper: String? = null,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(50))
+                .background(WorkshopColors.Surface2)
+                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                .padding(5.dp),
+        ) {
+            val gap = 4.dp
+            val itemWidth = (maxWidth - gap * (options.size - 1)) / options.size
+            val physicalIndex = (options.size - 1) - selectedIndex
+            val indicatorOffset by animateDpAsState(
+                targetValue = (itemWidth + gap) * physicalIndex,
+                animationSpec = WorkshopMotion.selectorSpring(),
+                label = "segmentedIndicator",
+            )
+            Box(
+                modifier = Modifier
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(50))
+                    .background(WorkshopColors.KraftGradient),
+            )
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                options.forEachIndexed { index, option ->
+                    val selected = index == selectedIndex
+                    val textColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            WorkshopColors.OnKraft
+                        } else {
+                            WorkshopColors.Muted
+                        },
+                        animationSpec = WorkshopMotion.sectionSpec(),
+                        label = "segmentedText-$index",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(50))
+                            .semantics {
+                                role = Role.Tab
+                                this.selected = selected
+                                contentDescription = "$label: $option"
+                            }
+                            .pressClickable { onSelectIndex(index) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = textColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        if (helper != null) {
+            Text(
+                text = helper,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            )
+        }
+    }
+}
+
+/** چیپ مانده با رقم‌های غلتان؛ برچسب و مبلغ کنار هم در یک قرص. */
+@Composable
+fun SummaryMoneyChip(
+    label: String,
+    amountToman: Long,
+    unit: CurrencyUnit,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (emphasized) WorkshopColors.DarkGradient else WorkshopColors.CardGradient,
+            )
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val contentColor = if (emphasized) Color(0xFFF0D98C) else WorkshopColors.Ink
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(7.dp))
+        RollingMoneyText(
+            amountToman = amountToman,
+            unit = unit,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            fontWeight = FontWeight.ExtraBold,
+        )
     }
 }

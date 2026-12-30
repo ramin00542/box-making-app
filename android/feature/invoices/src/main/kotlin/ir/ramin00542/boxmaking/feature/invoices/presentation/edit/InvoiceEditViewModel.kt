@@ -221,6 +221,13 @@ class InvoiceEditViewModel @Inject constructor(
         update { it.copy(rows = it.rows + InvoiceItemRowState()) }
     }
 
+    /** جابه‌جایی ردیف با کشیدن؛ ترتیب تازه در ذخیره با sortOrder می‌ماند. */
+    fun moveRow(fromIndex: Int, toIndex: Int) {
+        update { state ->
+            state.copy(rows = moveInvoiceRow(state.rows, fromIndex, toIndex))
+        }
+    }
+
     fun removeRow(index: Int) {
         update { state ->
             if (state.rows.size <= 1) {
@@ -360,4 +367,21 @@ class InvoiceEditViewModel @Inject constructor(
         const val ARG_INVOICE_ID = "invoiceId"
         const val ARG_CUSTOMER_ID = "customerId"
     }
+}
+
+/** جابه‌جایی یک ردیف در فهرست فرم؛ شاخص نامعتبر فهرست را دست نمی‌زند. */
+fun moveInvoiceRow(
+    rows: List<InvoiceItemRowState>,
+    fromIndex: Int,
+    toIndex: Int,
+): List<InvoiceItemRowState> {
+    if (fromIndex !in rows.indices || toIndex !in rows.indices ||
+        fromIndex == toIndex
+    ) {
+        return rows
+    }
+    val reordered = rows.toMutableList()
+    val row = reordered.removeAt(fromIndex)
+    reordered.add(toIndex, row)
+    return reordered
 }

@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
-import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.CodePill
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
@@ -49,7 +48,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.MeasurePill
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
+import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
+import ir.ramin00542.boxmaking.core.designsystem.component.SummaryMoneyChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
@@ -128,8 +129,10 @@ fun CustomerDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SummaryChip(
-                    text = "مانده حساب ${uiState.invoices.totalRemaining.toMoneyText(LocalCurrencyUnit.current)}",
+                SummaryMoneyChip(
+                    label = "مانده حساب",
+                    amountToman = uiState.invoices.totalRemaining,
+                    unit = LocalCurrencyUnit.current,
                     emphasized = true,
                 )
                 SummaryChip(
@@ -312,19 +315,33 @@ private fun CustomerInvoiceCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "جمع کل ${invoice.total.toMoneyText(LocalCurrencyUnit.current)}",
-                fontWeight = FontWeight.Bold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "جمع کل ", fontWeight = FontWeight.Bold)
+                RollingMoneyText(
+                    amountToman = invoice.total,
+                    unit = LocalCurrencyUnit.current,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             if (invoice.remaining > 0 &&
                 invoice.statusValue != "cancelled" &&
                 invoice.statusValue != "draft"
             ) {
-                Text(
-                    text = "مانده ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}",
-                    color = WorkshopColors.Warn,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "مانده ",
+                        color = WorkshopColors.Warn,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    RollingMoneyText(
+                        amountToman = invoice.remaining,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = WorkshopColors.Warn,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
             } else if (invoice.statusValue == "paid") {
                 Text(
                     text = "تسویه‌شده",

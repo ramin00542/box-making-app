@@ -27,6 +27,7 @@ import ir.ramin00542.boxmaking.core.common.ThemeMode
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 
@@ -97,19 +98,17 @@ fun SettingsScreen(
                 )
             }
             FormSection(title = "ظاهر و پول") {
-                WorkshopDropdown(
+                WorkshopSegmentedSelector(
                     label = "تم برنامه",
-                    selectedText = settings.themeMode.label,
                     selectedIndex = ThemeMode.entries.indexOf(settings.themeMode),
-                    options = ThemeMode.entries.map { it.label },
-                    helper = "تم تیره با همان رنگ‌های کرافت و گرافیت کارگاه است",
+                    options = listOf("سیستم", "روشن", "تیره"),
+                    helper = "تم تیره با همان رنگ‌های سیاه و طلایی کارگاه است",
                     onSelectIndex = { index ->
                         onThemeModeChange(ThemeMode.entries[index])
                     },
                 )
-                WorkshopDropdown(
+                WorkshopSegmentedSelector(
                     label = "واحد پول",
-                    selectedText = settings.currencyUnit.label,
                     selectedIndex = CurrencyUnit.entries.indexOf(settings.currencyUnit),
                     options = CurrencyUnit.entries.map { it.label },
                     helper = "مبلغ‌های فاکتور و مانده‌ها با این واحد نشان داده و وارد می‌شوند",
@@ -119,7 +118,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۴٫۰",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۶٫۰",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,
