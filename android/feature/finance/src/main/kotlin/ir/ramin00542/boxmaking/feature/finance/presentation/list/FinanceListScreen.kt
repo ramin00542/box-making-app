@@ -60,7 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.drawscope.drawText
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -1296,7 +1296,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
     var selectedIndex by remember(points) {
         mutableStateOf((points.size - 1).coerceAtLeast(0))
     }
-    val selected = points.getOrNull(selectedIndex)
+    val selectedPoint = points.getOrNull(selectedIndex)
     val previous = points.getOrNull(selectedIndex - 1)
     val maxPositive = points.maxOfOrNull {
         max(max(it.sales, it.expenses), it.profit)
@@ -1325,7 +1325,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
             LegendDot(color = expenseColor, text = "خرج‌ها")
             LegendDot(color = profitColor, text = "سود خالص")
         }
-        selected?.let { point ->
+        selectedPoint?.let { point ->
             Spacer(modifier = Modifier.height(12.dp))
             // حباب مقدار دقیق ماه انتخاب‌شده با تغییر سود نسبت به ماه قبل.
             Row(
@@ -1400,7 +1400,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                             "ستون سبز فروش، ستون قرمز خرج‌ها و ستون " +
                             "سبز یا قرمز سود خالص است و محور مبلغ " +
                             "به ${unit.label} خوانده می‌شود" +
-                            (selected?.let {
+                            (selectedPoint?.let {
                                 "؛ ماه انتخاب‌شده ${it.label} با سود " +
                                     it.profit.toMoneyText(unit)
                             } ?: "")
@@ -1622,7 +1622,7 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                 )
             }
         }
-        selected?.let { point ->
+        selectedPoint?.let { point ->
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
