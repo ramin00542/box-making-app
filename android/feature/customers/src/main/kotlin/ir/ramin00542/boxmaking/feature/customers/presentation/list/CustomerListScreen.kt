@@ -92,6 +92,7 @@ fun CustomerListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با نام، برند یا موبایل",
         searchTestTag = CustomerListTestTags.SEARCH_FIELD,
+        isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.customers.isNotEmpty(),
     ) {
         when {

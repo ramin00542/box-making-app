@@ -149,6 +149,7 @@ fun TemplateListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با کد، نام یا ابعاد",
         searchTestTag = TemplateListTestTags.SEARCH_FIELD,
+        isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.templates.isNotEmpty(),
         extra = {
             // فیلتر ستاره‌دارها کنار جستجو؛ روی نتیجه جستجو اعمال می‌شود.

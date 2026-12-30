@@ -145,6 +145,7 @@ fun InvoiceListScreen(
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با شماره یا مشتری",
         searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
+        isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.invoices.isNotEmpty(),
         extra = {
             if (!uiState.isLoading) {

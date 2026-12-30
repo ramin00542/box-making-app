@@ -2,6 +2,7 @@ package ir.ramin00542.boxmaking.core.designsystem.component
 
 import android.icu.text.DateFormat
 import android.icu.util.ULocale
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -23,6 +24,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +78,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
@@ -88,7 +94,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -1200,34 +1209,46 @@ fun ConfirmDialog(
 }
 
 /**
- * جستجوی بسته‌شونده: وقتی استفاده نمی‌شود فقط دکمه ذره‌بین است و با زدن
- * رویش با منحنی Carbon تا عرض کامل باز می‌شود و فوکوس می‌گیرد. وقتی متن
- * خالی است و فوکوس از دست می‌رود، دوباره بسته می‌شود. متن راهنما و
- * تایپ‌شده مثل PillSearchField وسط‌چین عمودی است و بریده نمی‌شود.
+ * جستجوی بسته‌شونده با حالت کنترل‌شده از اسکلت فهرست: وقتی استفاده
+ * نمی‌شود فقط دکمه ذره‌بین است و با زدن رویش با منحنی Carbon تا عرض
+ * کامل باز می‌شود و فوکوس می‌گیرد. پس‌زمینه‌اش کاملاً مات است تا عنوان
+ * سربرگ از پشت آن دیده نشود. وقتی متن دارد ضربدر فقط متن را پاک
+ * می‌کند؛ وقتی متن خالی است همان دکمه واضح بستن جستجوست. متن راهنما و
+ * تایپ‌شده وسط‌چین عمودی است و بریده نمی‌شود.
  */
 @Composable
 fun CollapsibleSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     testTag: String? = null,
 ) {
-    var expanded by remember { mutableStateOf(value.isNotEmpty()) }
     var focusWanted by remember { mutableStateOf(false) }
     // فیلد هنگام ساخته‌شدن اول رویداد «فوکوس ندارد» می‌گیرد؛ اگر همان‌جا
     // بسته شود، جستجو اصلاً باز نمی‌شود. فقط بعد از گرفتن فوکوس و از
-    // دست دادنش بسته می‌شود.
+    // دست دادنش، آن هم با متن خالی، بسته می‌شود.
     var wasFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(value) {
-        if (value.isNotEmpty()) expanded = true
+    fun closeSearch() {
+        if (value.isNotEmpty()) return
+        wasFocused = false
+        focusWanted = false
+        focusManager.clearFocus()
+        onExpandedChange(false)
     }
+
     LaunchedEffect(expanded, focusWanted) {
         if (expanded && focusWanted) {
             focusRequester.requestFocus()
+            focusWanted = false
+        }
+        if (!expanded) {
+            wasFocused = false
             focusWanted = false
         }
     }
@@ -1245,7 +1266,7 @@ fun CollapsibleSearchField(
                 .width(animatedWidth)
                 .height(WorkshopSizes.SearchHeight)
                 .clip(RoundedCornerShape(24.dp))
-                .background(WorkshopColors.Surface.copy(alpha = 0.88f))
+                .background(WorkshopColors.Surface)
                 .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
@@ -1256,8 +1277,8 @@ fun CollapsibleSearchField(
                                 contentDescription = "جستجو"
                             }
                             .clickable {
-                                expanded = true
                                 focusWanted = true
+                                onExpandedChange(true)
                             }
                     } else {
                         Modifier
@@ -1296,8 +1317,7 @@ fun CollapsibleSearchField(
                                 if (state.isFocused) {
                                     wasFocused = true
                                 } else if (wasFocused && value.isEmpty()) {
-                                    wasFocused = false
-                                    expanded = false
+                                    closeSearch()
                                 }
                             },
                         singleLine = true,
@@ -1305,25 +1325,44 @@ fun CollapsibleSearchField(
                         cursorBrush = SolidColor(WorkshopColors.KraftDeep),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
-                            onSearch = { focusManager.clearFocus() },
+                            onSearch = {
+                                if (value.isEmpty()) {
+                                    closeSearch()
+                                } else {
+                                    // با متن، جستجو باز می‌ماند تا فیلتر فعال
+                                    // پنهان نشود؛ فقط صفحه‌کلید کنار می‌رود.
+                                    focusManager.clearFocus()
+                                }
+                            },
                         ),
                     )
                 }
-                if (value.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .semantics { role = Role.Button }
-                            .clickable { onValueChange("") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "پاک‌کردن جستجو",
-                            tint = WorkshopColors.Muted,
-                        )
-                    }
+                // دکمه انتهایی همیشه هست تا کاربر در جستجو گیر نکند: با
+                // متن، پاک‌کردن است و بعد از پاک‌شدن، بستن جستجو می‌شود.
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(WorkshopColors.Surface2)
+                        .semantics { role = Role.Button }
+                        .clickable {
+                            if (value.isNotEmpty()) {
+                                onValueChange("")
+                            } else {
+                                closeSearch()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = if (value.isNotEmpty()) {
+                            "پاک‌کردن جستجو"
+                        } else {
+                            "بستن جستجو"
+                        },
+                        tint = WorkshopColors.Muted,
+                    )
                 }
             }
         }
@@ -1427,7 +1466,16 @@ fun SwipeBackContainer(
  * بسته‌شونده و بخش اضافه زیر آن. دکمه اقدام نوشته‌دار سربرگ حذف شده؛
  * وقتی داده هست دکمه + شناور پایین صفحه می‌آید و وقتی داده نیست دکمه
  * افزودن وسط حالت خالی است (خود صفحه‌ها آن را در EmptyState می‌گذارند).
+ *
+ * حالت باز جستجو همین‌جا نگه داشته می‌شود تا با عنوان سربرگ هماهنگ
+ * حرکت کند: بازشدن جستجو عنوان و زیرعنوان را با منحنی Carbon به چپ
+ * می‌راند و محو می‌کند و کادر مات جستجو جایشان را می‌گیرد؛ بسته‌شدن،
+ * عنوان را از چپ و از پشت کادر جستجو به جلو برمی‌گرداند. جستجوی خالی
+ * با لمس بیرون، دکمه جستجوی صفحه‌کلید، برگشت و رفتن به تب دیگر بسته
+ * می‌شود و هر تب هنگام ورود با جستجوی بسته شروع می‌شود، مگر اینکه
+ * خودش متن جستجو داشته باشد.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkshopListScaffold(
     title: String,
@@ -1439,35 +1487,143 @@ fun WorkshopListScaffold(
     onSearchValueChange: (String) -> Unit,
     searchPlaceholder: String,
     modifier: Modifier = Modifier,
+    isActiveTab: Boolean = true,
     hasData: Boolean = false,
     actionTestTag: String? = null,
     searchTestTag: String? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    var searchExpanded by remember { mutableStateOf(searchValue.isNotEmpty()) }
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+
+    fun closeSearchIfEmpty() {
+        if (searchValue.isEmpty()) {
+            focusManager.clearFocus()
+            searchExpanded = false
+        }
+    }
+
+    // متن جستجو یعنی فیلتر فعال؛ کادرش باید باز دیده شود تا پنهان نماند.
+    LaunchedEffect(searchValue) {
+        if (searchValue.isNotEmpty()) searchExpanded = true
+    }
+
+    // حالت باز جستجو بین تب‌ها نمی‌ماند: تب خالی هنگام خروج و ورود
+    // بسته است؛ فقط تبی که خودش متن دارد با کادر باز دیده می‌شود.
+    LaunchedEffect(isActiveTab) {
+        if (!isActiveTab) {
+            focusManager.clearFocus()
+            if (searchValue.isEmpty()) searchExpanded = false
+        } else if (searchValue.isEmpty()) {
+            searchExpanded = false
+        } else {
+            searchExpanded = true
+        }
+    }
+
+    // برگشت با جستجوی باز و خالی اول جستجو را می‌بندد. وقتی صفحه‌کلید
+    // باز است برگشت را خود صفحه‌کلید می‌گیرد و فقط خودش بسته می‌شود؛
+    // آن بسته‌شدن هم اینجا دیده و به بسته‌شدن جستجو تبدیل می‌شود.
+    BackHandler(enabled = isActiveTab && searchExpanded && searchValue.isEmpty()) {
+        closeSearchIfEmpty()
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible, searchExpanded, searchValue) {
+        when {
+            !searchExpanded -> imeWasVisible = false
+            imeVisible -> imeWasVisible = true
+            imeWasVisible -> {
+                imeWasVisible = false
+                if (searchValue.isEmpty()) {
+                    closeSearchIfEmpty()
+                } else {
+                    focusManager.clearFocus()
+                }
+            }
+        }
+    }
+
+    // پیشرفت بازشدن جستجو؛ عنوان با همین پیشرفت به چپ می‌رود و محو
+    // می‌شود و عرض کادر جستجو هم با همان مشخصات حرکت می‌کند.
+    val searchProgress by animateFloatAsState(
+        targetValue = if (searchExpanded) 1f else 0f,
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "searchHeaderProgress",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            // لمس بیرون جستجو فقط مشاهده می‌شود و مصرف نمی‌شود تا کلیک
+            // کارت‌ها و فیلترها و اسکرول دست نخورند؛ جستجوی خالی با آن
+            // بسته می‌شود و با متن فقط فوکوس و صفحه‌کلید کنار می‌روند.
+            .pointerInput(searchExpanded, searchValue.isEmpty(), isActiveTab) {
+                if (!searchExpanded || !isActiveTab) return@pointerInput
+                val headerBottomPx = with(density) {
+                    (WorkshopSizes.HeaderHeight +
+                        WorkshopSizes.HeaderVerticalPadding * 2).toPx()
+                }
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = event.changes.firstOrNull { it.changedToDown() }
+                            ?: continue
+                        if (down.position.y > headerBottomPx) {
+                            if (searchValue.isEmpty()) {
+                                closeSearchIfEmpty()
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        }
+                    }
+                }
+            },
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // عنوان و زیرعنوان و دایره جستجو در یک ردیف‌اند تا سربرگ
-            // بلند نشود و فهرست بالاتر بیاید؛ جستجوی بازشده روی همان
-            // ردیف تا عرض کامل باز می‌شود.
-            Box(
+            // بلند نشود و فهرست بالاتر بیاید. با بازشدن جستجو عنوان به
+            // چپ و بیرون کادر می‌رود و محو می‌شود و کادر مات جستجو روی
+            // آن تا عرض کامل باز می‌شود؛ هیچ متنی از پشت آن دیده نمی‌شود.
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clipToBounds()
                     .padding(
                         horizontal = WorkshopSizes.ScreenPadding,
                         vertical = WorkshopSizes.HeaderVerticalPadding,
                     ),
             ) {
-                CurvedHeader(
-                    title = title,
-                    subtitle = subtitle,
-                    modifier = Modifier.padding(end = 62.dp),
-                )
+                val headerTravelPx = with(density) { (maxWidth * 0.9f).toPx() }
+                if (!searchExpanded || searchProgress < 0.99f) {
+                    CurvedHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        modifier = Modifier
+                            .padding(end = 62.dp)
+                            .graphicsLayer {
+                                translationX = -searchProgress * headerTravelPx
+                                alpha = 1f - searchProgress
+                            },
+                    )
+                }
                 CollapsibleSearchField(
                     value = searchValue,
                     onValueChange = onSearchValueChange,
                     placeholder = searchPlaceholder,
-                    modifier = Modifier.align(Alignment.CenterEnd),
+                    expanded = searchExpanded,
+                    onExpandedChange = { expanded ->
+                        if (expanded) {
+                            searchExpanded = true
+                        } else {
+                            closeSearchIfEmpty()
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .zIndex(1f),
                     testTag = searchTestTag,
                 )
             }
