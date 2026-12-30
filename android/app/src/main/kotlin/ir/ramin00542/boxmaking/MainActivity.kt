@@ -295,7 +295,7 @@ private fun BoxMakingApp() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = 108.dp),
+                            .padding(bottom = 74.dp),
                     ) {
                         when (tab) {
                             0 -> TemplateListRoute(

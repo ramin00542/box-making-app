@@ -1215,6 +1215,10 @@ fun CollapsibleSearchField(
 ) {
     var expanded by remember { mutableStateOf(value.isNotEmpty()) }
     var focusWanted by remember { mutableStateOf(false) }
+    // فیلد هنگام ساخته‌شدن اول رویداد «فوکوس ندارد» می‌گیرد؛ اگر همان‌جا
+    // بسته شود، جستجو اصلاً باز نمی‌شود. فقط بعد از گرفتن فوکوس و از
+    // دست دادنش بسته می‌شود.
+    var wasFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
@@ -1289,7 +1293,10 @@ fun CollapsibleSearchField(
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
                             .onFocusChanged { state ->
-                                if (!state.isFocused && value.isEmpty()) {
+                                if (state.isFocused) {
+                                    wasFocused = true
+                                } else if (wasFocused && value.isEmpty()) {
+                                    wasFocused = false
                                     expanded = false
                                 }
                             },
@@ -1359,11 +1366,11 @@ fun FloatingAddButton(
 }
 
 /**
- * کشیدن از لبه چپ به راست برای برگشت در جزئیات و فرم‌ها. فقط کششی که از
- * لبه چپ شروع شود صفحه را همراهش می‌کشد؛ از آستانه که رد شود برگشت
+ * کشیدن از هر جای صفحه به راست برای برگشت در جزئیات و فرم‌ها؛ کشش
+ * افقی غالب صفحه را همراهش می‌کشد و از آستانه که رد شود برگشت
  * اجرا می‌شود و اگر کامل کشیده نشود صفحه با فنر سر جایش برمی‌گردد.
  * اسکرول عمودی و کشیدن عمودی ردیف‌های فاکتور دست نمی‌خورند، چون این
- * ژست فقط افقی و فقط از لبه است. برگشت از راه همان مسیر برگشت سیستم
+ * ژست فقط افقی است و حرکت عمودی اسکرول می‌ماند. برگشت از راه مسیر سیستم
  * می‌رود تا هشدار تغییرات ذخیره‌نشده فرم حفظ شود.
  */
 @Composable
@@ -1375,19 +1382,17 @@ fun SwipeBackContainer(
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val currentOnBack by rememberUpdatedState(onBack)
-    var edgeStarted by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                val edgePx = 56.dp.toPx()
                 val thresholdPx = 96.dp.toPx()
+                // detectHorizontalDragGestures فقط وقتی حرکت افقی از
+                // آستانه لمس رد شود ژست را می‌گیرد؛ حرکت عمودی اسکرول
+                // صفحه و کشیدن عمودی ردیف‌ها سر جایشان می‌مانند.
                 detectHorizontalDragGestures(
-                    onDragStart = { position ->
-                        edgeStarted = position.x <= edgePx
-                    },
                     onHorizontalDrag = { change, dragAmount ->
-                        if (edgeStarted) {
+                        if (dragAmount > 0f || offset.value > 0f) {
                             change.consume()
                             scope.launch {
                                 offset.snapTo(
@@ -1397,16 +1402,14 @@ fun SwipeBackContainer(
                         }
                     },
                     onDragEnd = {
-                        if (edgeStarted && offset.value >= thresholdPx) {
+                        if (offset.value >= thresholdPx) {
                             currentOnBack()
                         }
-                        edgeStarted = false
                         scope.launch {
                             offset.animateTo(0f, WorkshopMotion.selectorSpring())
                         }
                     },
                     onDragCancel = {
-                        edgeStarted = false
                         scope.launch {
                             offset.animateTo(0f, WorkshopMotion.selectorSpring())
                         }
@@ -1444,21 +1447,30 @@ fun WorkshopListScaffold(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            CurvedHeader(
-                title = title,
-                subtitle = subtitle,
-                modifier = Modifier.padding(
-                    horizontal = WorkshopSizes.ScreenPadding,
-                    vertical = WorkshopSizes.HeaderVerticalPadding,
-                ),
-            )
-            CollapsibleSearchField(
-                value = searchValue,
-                onValueChange = onSearchValueChange,
-                placeholder = searchPlaceholder,
-                modifier = Modifier.padding(horizontal = WorkshopSizes.ScreenPadding),
-                testTag = searchTestTag,
-            )
+            // عنوان و زیرعنوان و دایره جستجو در یک ردیف‌اند تا سربرگ
+            // بلند نشود و فهرست بالاتر بیاید؛ جستجوی بازشده روی همان
+            // ردیف تا عرض کامل باز می‌شود.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = WorkshopSizes.ScreenPadding,
+                        vertical = WorkshopSizes.HeaderVerticalPadding,
+                    ),
+            ) {
+                CurvedHeader(
+                    title = title,
+                    subtitle = subtitle,
+                    modifier = Modifier.padding(end = 62.dp),
+                )
+                CollapsibleSearchField(
+                    value = searchValue,
+                    onValueChange = onSearchValueChange,
+                    placeholder = searchPlaceholder,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    testTag = searchTestTag,
+                )
+            }
             if (extra != null) {
                 Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
                 Column(
@@ -1478,7 +1490,7 @@ fun WorkshopListScaffold(
                 testTag = actionTestTag,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 16.dp),
+                    .padding(end = 16.dp, bottom = 8.dp),
             )
         }
     }
