@@ -130,6 +130,14 @@ data class InvoiceEditUiState(
             }
         }
 
+    /** درصد اضافه خوانده‌شده؛ متن خالی صفر و متن نامعتبر null است. */
+    val surchargeBasisPoints: Int?
+        get() = if (surchargePercentText.isBlank()) {
+            0
+        } else {
+            parseSurchargePercentText(surchargePercentText)
+        }
+
     /** درصد مالیات خوانده‌شده؛ متن خالی پیش‌فرض و متن نامعتبر null است. */
     val vatBasisPoints: Int?
         get() = if (vatPercentText.isBlank()) {
