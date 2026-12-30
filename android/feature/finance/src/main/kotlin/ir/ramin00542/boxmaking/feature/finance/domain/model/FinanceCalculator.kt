@@ -1,0 +1,676 @@
+package ir.ramin00542.boxmaking.feature.finance.domain.model
+
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.JalaliCalendar
+import ir.ramin00542.boxmaking.core.common.JalaliDate
+import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import java.math.BigInteger
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** بازه گزارش: از [startMillis] شامل تا [endMillis] ناشامل. */
+data class FinancePeriodRange(
+    val label: String,
+    val startMillis: Long,
+    val endMillis: Long,
+) {
+    operator fun contains(millis: Long): Boolean =
+        millis in startMillis until endMillis
+}
+
+/** انتخاب بازه گزارش حساب کارگاه. */
+enum class FinancePeriod(val label: String) {
+    TODAY("امروز"),
+    WEEK("این هفته"),
+    MONTH("این ماه"),
+    CUSTOM("بازه دلخواه"),
+}
+
+/** خلاصه دوره: فروش، دریافتی، خرج، سود خالص و مانده طلب. */
+data class FinanceSummary(
+    val sales: Long = 0,
+    val received: Long = 0,
+    val expenses: Long = 0,
+    val generalExpenses: Long = 0,
+    val netProfit: Long = 0,
+    val receivable: Long = 0,
+    val profitPercentBasisPoints: Long? = null,
+)
+
+/** سود یک فاکتور صادرشده؛ خرجش فقط خرج‌های وصل به همان فاکتور است. */
+data class InvoiceProfit(
+    val invoiceId: Long,
+    val number: String,
+    val customerName: String,
+    val sales: Long,
+    val expenses: Long,
+    val profit: Long,
+    val profitPercentBasisPoints: Long?,
+    val received: Long,
+    val remaining: Long,
+    val issuedAt: Long,
+)
+
+/** سود مشتری از فاکتورهای صادرشده و خرج‌های وصل به او یا فاکتورهایش. */
+data class CustomerProfit(
+    val key: String,
+    val label: String,
+    val sales: Long,
+    val expenses: Long,
+    val profit: Long,
+    val profitPercentBasisPoints: Long?,
+    val received: Long,
+    val invoiceCount: Int,
+)
+
+/**
+ * سود قالب؛ فروشش جمع ردیف‌های فاکتور وصل به قالب است و خرجش فقط
+ * خرج مستقیم وصل به قالب، تا خرج یک فاکتور بین چند قالب دوبار شمرده نشود.
+ */
+data class TemplateProfit(
+    val templateId: Long,
+    val label: String,
+    val sales: Long,
+    val expenses: Long,
+    val profit: Long,
+    val profitPercentBasisPoints: Long?,
+)
+
+/** سهم یک دسته از خرج دوره. */
+data class CategoryShare(
+    val categoryName: String,
+    val amount: Long,
+    val percentBasisPoints: Long?,
+)
+
+/** یک ماه نمودار فروش و خرج و سود. */
+data class MonthlyFinancePoint(
+    val label: String,
+    val sales: Long,
+    val expenses: Long,
+    val profit: Long,
+)
+
+/** چک پیش‌رو؛ دریافتی از مشتری یا پرداختی خرج کارگاه. */
+data class UpcomingCheck(
+    val title: String,
+    val amount: Long,
+    val dueAt: Long,
+    val isOutgoing: Boolean,
+    val checkNumber: String?,
+)
+
+/** فاکتور صادرشده مانده‌دار. */
+data class OutstandingInvoice(
+    val invoiceId: Long,
+    val number: String,
+    val customerName: String,
+    val remaining: Long,
+    val dueAt: Long?,
+)
+
+/** خرج تکرارشونده و سررسید بعدی و وضعیت ثبت این ماهش. */
+data class RecurringExpenseDue(
+    val definition: Expense,
+    val nextDueAt: Long,
+    val createdThisMonth: Boolean,
+    val overdueThisMonth: Boolean,
+)
+
+/**
+ * محاسبه‌های حساب کارگاه، خالص و تست‌پذیر.
+ *
+ * تصمیم‌های محاسبه:
+ * - فروش و سود فقط فاکتور صادرشده است (issued/partial/paid)؛ پیش‌فاکتور،
+ *   پیش‌نویس و لغوشده نمی‌آیند. تاریخ فروش همان تاریخ صدور سند است.
+ * - دریافتی دوره از دفتر پرداخت همان فاکتورها و با تاریخ پرداخت است و
+ *   از فروش و سود جدا دیده می‌شود؛ پرداخت قدیمی بدون دفتر در دریافتی
+ *   دوره نمی‌آید چون تاریخش معلوم نیست، ولی در مانده طلب حساب است.
+ * - سود خالص دوره = فروش دوره − همه خرج‌های دوره (عمومی و وصل‌شده).
+ * - سود فاکتور = جمع کل فاکتور − خرج وصل به همان فاکتور.
+ * - سود مشتری خرج وصل به مشتری یا فاکتورهایش را یک بار می‌شمارد.
+ * - سود قالب فروش ردیف‌های وصل به قالب منهای خرج مستقیم قالب است.
+ * - درصد سود بر حسب یک‌صدم درصد است و وقتی فروش صفر است null می‌شود.
+ * - جمع و تفریق مبلغ‌ها اشباع می‌شود تا سرریز، سود را برعکس نشان ندهد.
+ */
+object FinanceCalculator {
+
+    fun saturatingSum(values: Iterable<Long>): Long {
+        var total = BigInteger.ZERO
+        for (value in values) total += BigInteger.valueOf(value)
+        return total.coerceIn(
+            BigInteger.valueOf(Long.MIN_VALUE),
+            BigInteger.valueOf(Long.MAX_VALUE),
+        ).toLong()
+    }
+
+    fun saturatingSubtract(a: Long, b: Long): Long =
+        (BigInteger.valueOf(a) - BigInteger.valueOf(b)).coerceIn(
+            BigInteger.valueOf(Long.MIN_VALUE),
+            BigInteger.valueOf(Long.MAX_VALUE),
+        ).toLong()
+
+    /** درصد سود بر حسب یک‌صدم درصد؛ فروش صفر یا منفی یعنی درصد تعریف‌نشده. */
+    fun profitPercentBasisPoints(profit: Long, sales: Long): Long? {
+        if (sales <= 0L) return null
+        return (BigInteger.valueOf(profit) * BigInteger.valueOf(10_000) /
+            BigInteger.valueOf(sales)).coerceIn(
+            BigInteger.valueOf(Long.MIN_VALUE),
+            BigInteger.valueOf(Long.MAX_VALUE),
+        ).toLong()
+    }
+
+    /** نمایش درصد سود با یک رقم اعشار فارسی؛ تعریف‌نشده خط تیره است. */
+    fun formatProfitPercent(basisPoints: Long?): String {
+        if (basisPoints == null) return "—"
+        val sign = if (basisPoints < 0) "-" else ""
+        val abs = kotlin.math.abs(basisPoints)
+        // گرد کردن به دهم درصد: 1234 یک‌صدم درصد یعنی ۱۲٫۳ درصد.
+        val tenths = (abs + 5) / 10
+        val whole = tenths / 10
+        val fraction = tenths % 10
+        return "$sign$whole٫$fraction٪".toPersianDigits()
+    }
+
+    // ---------- تاریخ شمسی و بازه‌ها ----------
+
+    fun millisToJalali(millis: Long, zone: ZoneId = ZoneId.systemDefault()): JalaliDate {
+        val date = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+        return JalaliCalendar.fromGregorian(date.year, date.monthValue, date.dayOfMonth)
+    }
+
+    fun jalaliToMillis(date: JalaliDate, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val (year, month, day) = JalaliCalendar.toGregorian(date)
+        return LocalDate.of(year, month, day).atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
+    fun startOfDayMillis(millis: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+
+    private fun plusDays(millis: Long, days: Long, zone: ZoneId): Long =
+        Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().plusDays(days)
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** بازه امروز، هفته (از شنبه) یا ماه شمسی جاری. */
+    fun periodRange(
+        period: FinancePeriod,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): FinancePeriodRange {
+        val todayStart = startOfDayMillis(now, zone)
+        return when (period) {
+            FinancePeriod.TODAY -> FinancePeriodRange(
+                label = "امروز",
+                startMillis = todayStart,
+                endMillis = plusDays(todayStart, 1, zone),
+            )
+            FinancePeriod.WEEK -> {
+                val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+                // شنبه آغاز هفته فارسی است؛ DayOfWeek شنبه=۶.
+                val daysSinceSaturday = (date.dayOfWeek.value - 6 + 7) % 7
+                val start = plusDays(todayStart, -daysSinceSaturday.toLong(), zone)
+                FinancePeriodRange(
+                    label = "این هفته",
+                    startMillis = start,
+                    endMillis = plusDays(start, 7, zone),
+                )
+            }
+            FinancePeriod.MONTH, FinancePeriod.CUSTOM -> {
+                val jalali = millisToJalali(now, zone)
+                monthRange(jalali.year, jalali.month, zone)
+            }
+        }
+    }
+
+    /** بازه یک ماه شمسی کامل. */
+    fun monthRange(
+        year: Int,
+        month: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): FinancePeriodRange {
+        val start = jalaliToMillis(JalaliDate(year, month, 1), zone)
+        val (nextYear, nextMonth) = JalaliCalendar.shiftMonth(year, month, 1)
+        val end = jalaliToMillis(JalaliDate(nextYear, nextMonth, 1), zone)
+        return FinancePeriodRange(
+            label = "${JalaliDate(year, month, 1).monthName} $year".toPersianDigits(),
+            startMillis = start,
+            endMillis = end,
+        )
+    }
+
+    /** بازه دلخواه از روز آغاز تا پایان روز پایان، هر دو شامل. */
+    fun customRange(
+        fromMillis: Long,
+        toMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): FinancePeriodRange {
+        val start = startOfDayMillis(minOf(fromMillis, toMillis), zone)
+        val endDay = startOfDayMillis(maxOf(fromMillis, toMillis), zone)
+        return FinancePeriodRange(
+            label = "بازه دلخواه",
+            startMillis = start,
+            endMillis = plusDays(endDay, 1, zone),
+        )
+    }
+
+    fun monthKey(date: JalaliDate): String =
+        "${date.year}-${date.month.toString().padStart(2, '0')}"
+
+    // ---------- خلاصه و سودها ----------
+
+    fun summary(data: FinanceData, range: FinancePeriodRange): FinanceSummary {
+        val issued = data.invoices.filter { it.isIssuedSale }
+        val issuedIds = issued.mapTo(HashSet()) { it.id }
+        val sales = saturatingSum(
+            issued.filter { it.issuedAt in range }.map { it.total },
+        )
+        val received = saturatingSum(
+            data.payments
+                .filter { it.invoiceId in issuedIds && it.paidAt in range }
+                .map { it.amount },
+        )
+        val periodExpenses = data.expenses.filter { it.expenseAt in range }
+        val expenses = saturatingSum(periodExpenses.map { it.amount })
+        val general = saturatingSum(
+            periodExpenses.filter { it.isGeneral }.map { it.amount },
+        )
+        val net = saturatingSubtract(sales, expenses)
+        val receivable = saturatingSum(issued.map { it.remaining })
+        return FinanceSummary(
+            sales = sales,
+            received = received,
+            expenses = expenses,
+            generalExpenses = general,
+            netProfit = net,
+            receivable = receivable,
+            profitPercentBasisPoints = profitPercentBasisPoints(net, sales),
+        )
+    }
+
+    fun invoiceProfits(data: FinanceData): List<InvoiceProfit> {
+        val expensesByInvoice = data.expenses
+            .filter { it.invoiceId != null }
+            .groupBy { it.invoiceId!! }
+        return data.invoices.filter { it.isIssuedSale }.map { invoice ->
+            val expenses = saturatingSum(
+                expensesByInvoice[invoice.id].orEmpty().map { it.amount },
+            )
+            val profit = saturatingSubtract(invoice.total, expenses)
+            InvoiceProfit(
+                invoiceId = invoice.id,
+                number = invoice.number,
+                customerName = invoice.customerName?.takeIf { it.isNotBlank() }
+                    ?: "بدون مشتری",
+                sales = invoice.total,
+                expenses = expenses,
+                profit = profit,
+                profitPercentBasisPoints =
+                    profitPercentBasisPoints(profit, invoice.total),
+                received = invoice.paidAmount,
+                remaining = invoice.remaining,
+                issuedAt = invoice.issuedAt,
+            )
+        }.sortedWith(
+            compareByDescending<InvoiceProfit> { it.profit }
+                .thenByDescending { it.issuedAt },
+        )
+    }
+
+    /** سود یک فاکتور برای جزئیات خودش؛ پیش‌فاکتور و لغوشده null است. */
+    fun invoiceProfit(data: FinanceData, invoiceId: Long): InvoiceProfit? =
+        invoiceProfits(data).firstOrNull { it.invoiceId == invoiceId }
+
+    fun customerProfits(data: FinanceData): List<CustomerProfit> {
+        val issued = data.invoices.filter { it.isIssuedSale }
+        val invoiceCustomer = issued.associate { it.id to it.customerId }
+        val groups = issued.groupBy { invoice ->
+            invoice.customerId?.let { "id:$it" }
+                ?: "name:${invoice.customerName?.trim().orEmpty()}"
+        }
+        return groups.map { (key, invoices) ->
+            val customerId = invoices.first().customerId
+            val invoiceIds = invoices.mapTo(HashSet()) { it.id }
+            // خرج وصل به مشتری یا فاکتورهایش فقط یک بار شمرده می‌شود.
+            val expenses = saturatingSum(
+                data.expenses.filter { expense ->
+                    (customerId != null && expense.customerId == customerId) ||
+                        expense.invoiceId in invoiceIds ||
+                        (customerId == null &&
+                            expense.invoiceId != null &&
+                            invoiceCustomer[expense.invoiceId] == null &&
+                            expense.invoiceId in invoiceIds)
+                }.map { it.amount },
+            )
+            val sales = saturatingSum(invoices.map { it.total })
+            val profit = saturatingSubtract(sales, expenses)
+            CustomerProfit(
+                key = key,
+                label = invoices.first().customerName?.takeIf { it.isNotBlank() }
+                    ?: "بدون مشتری",
+                sales = sales,
+                expenses = expenses,
+                profit = profit,
+                profitPercentBasisPoints = profitPercentBasisPoints(profit, sales),
+                received = saturatingSum(invoices.map { it.paidAmount }),
+                invoiceCount = invoices.size,
+            )
+        }.sortedByDescending { it.profit }
+    }
+
+    fun templateProfits(data: FinanceData): List<TemplateProfit> {
+        val issuedIds = data.invoices.filter { it.isIssuedSale }
+            .mapTo(HashSet()) { it.id }
+        val salesByTemplate = data.items
+            .filter { it.templateId != null && it.invoiceId in issuedIds }
+            .groupBy { it.templateId!! }
+        val expensesByTemplate = data.expenses
+            .filter { it.templateId != null }
+            .groupBy { it.templateId!! }
+        val templateIds = salesByTemplate.keys + expensesByTemplate.keys
+        val labels = data.templateOptions.associate { it.id to it.label }
+        return templateIds.map { templateId ->
+            val sales = saturatingSum(
+                salesByTemplate[templateId].orEmpty().map { it.lineTotal },
+            )
+            val expenses = saturatingSum(
+                expensesByTemplate[templateId].orEmpty().map { it.amount },
+            )
+            val profit = saturatingSubtract(sales, expenses)
+            TemplateProfit(
+                templateId = templateId,
+                label = labels[templateId]
+                    ?: expensesByTemplate[templateId]?.firstOrNull()?.templateName
+                    ?: "قالب حذف‌شده",
+                sales = sales,
+                expenses = expenses,
+                profit = profit,
+                profitPercentBasisPoints = profitPercentBasisPoints(profit, sales),
+            )
+        }.sortedByDescending { it.profit }
+    }
+
+    fun categoryShares(
+        data: FinanceData,
+        range: FinancePeriodRange,
+    ): List<CategoryShare> {
+        val periodExpenses = data.expenses.filter { it.expenseAt in range }
+        val total = saturatingSum(periodExpenses.map { it.amount })
+        return periodExpenses.groupBy { it.categoryName }
+            .map { (name, expenses) ->
+                val amount = saturatingSum(expenses.map { it.amount })
+                CategoryShare(
+                    categoryName = name,
+                    amount = amount,
+                    percentBasisPoints = profitPercentBasisPoints(amount, total),
+                )
+            }
+            .sortedByDescending { it.amount }
+    }
+
+    /** نمودار چند ماه شمسی اخیر تا ماه جاری، از قدیمی به تازه. */
+    fun monthlyPoints(
+        data: FinanceData,
+        now: Long,
+        months: Int = 6,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<MonthlyFinancePoint> {
+        val current = millisToJalali(now, zone)
+        return (months - 1 downTo 0).map { back ->
+            val (year, month) = JalaliCalendar.shiftMonth(
+                current.year,
+                current.month,
+                -back,
+            )
+            val range = monthRange(year, month, zone)
+            val summary = summary(data, range)
+            MonthlyFinancePoint(
+                label = JalaliDate(year, month, 1).monthName,
+                sales = summary.sales,
+                expenses = summary.expenses,
+                profit = summary.netProfit,
+            )
+        }
+    }
+
+    // ---------- پیش‌روها ----------
+
+    /**
+     * چک‌های سررسیدگذشته و نزدیک: چک دریافتی دفتر پرداخت فاکتور
+     * صادرشده و چک پرداختی خرج‌ها، تا [withinDays] روز آینده.
+     */
+    fun upcomingChecks(
+        data: FinanceData,
+        now: Long,
+        withinDays: Int = 30,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<UpcomingCheck> {
+        val todayStart = startOfDayMillis(now, zone)
+        val horizon = plusDays(todayStart, withinDays.toLong() + 1, zone)
+        val issuedById = data.invoices.filter { it.isIssuedSale }
+            .associateBy { it.id }
+        val incoming = data.payments
+            .filter {
+                it.type == "check" && it.checkDueAt != null &&
+                    it.invoiceId in issuedById && it.checkDueAt < horizon
+            }
+            .map { payment ->
+                val invoice = issuedById.getValue(payment.invoiceId)
+                UpcomingCheck(
+                    title = "چک دریافتی فاکتور ${invoice.number.toPersianDigits()}",
+                    amount = payment.amount,
+                    dueAt = payment.checkDueAt!!,
+                    isOutgoing = false,
+                    checkNumber = payment.checkNumber,
+                )
+            }
+        val outgoing = data.expenses
+            .filter {
+                it.paymentType == ExpensePaymentType.CHECK &&
+                    it.checkDueAt != null && it.checkDueAt < horizon
+            }
+            .map { expense ->
+                UpcomingCheck(
+                    title = "چک پرداختی ${expense.title}",
+                    amount = expense.amount,
+                    dueAt = expense.checkDueAt!!,
+                    isOutgoing = true,
+                    checkNumber = expense.checkNumber,
+                )
+            }
+        return (incoming + outgoing).sortedBy { it.dueAt }
+    }
+
+    fun outstandingInvoices(data: FinanceData): List<OutstandingInvoice> =
+        data.invoices
+            .filter { it.isIssuedSale && it.remaining > 0 }
+            .map { invoice ->
+                OutstandingInvoice(
+                    invoiceId = invoice.id,
+                    number = invoice.number,
+                    customerName = invoice.customerName?.takeIf { it.isNotBlank() }
+                        ?: "بدون مشتری",
+                    remaining = invoice.remaining,
+                    dueAt = invoice.dueAt,
+                )
+            }
+            .sortedWith(
+                compareBy<OutstandingInvoice> { it.dueAt ?: Long.MAX_VALUE }
+                    .thenByDescending { it.remaining },
+            )
+
+    // ---------- خرج تکرارشونده ----------
+
+    /**
+     * وضعیت خرج‌های تکرارشونده: اگر خرج این ماه ساخته نشده باشد سررسید
+     * همین ماه است (حتی اگر گذشته باشد) وگرنه سررسید ماه بعد.
+     */
+    fun recurringDues(
+        data: FinanceData,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<RecurringExpenseDue> {
+        val today = millisToJalali(now, zone)
+        val todayStart = startOfDayMillis(now, zone)
+        val currentKey = monthKey(today)
+        return data.expenses.filter { it.isRecurring }.map { definition ->
+            val day = (definition.recurringDay ?: today.day).coerceIn(1, 31)
+            val createdThisMonth =
+                monthKey(millisToJalali(definition.expenseAt, zone)) == currentKey ||
+                    data.expenses.any {
+                        it.recurringSourceId == definition.id &&
+                            it.recurringMonthKey == currentKey
+                    }
+            val dueThisMonth = jalaliToMillis(
+                JalaliDate(
+                    today.year,
+                    today.month,
+                    minOf(day, JalaliCalendar.daysInMonth(today.year, today.month)),
+                ),
+                zone,
+            )
+            val nextDueAt = if (createdThisMonth) {
+                val (year, month) = JalaliCalendar.shiftMonth(today.year, today.month, 1)
+                jalaliToMillis(
+                    JalaliDate(
+                        year,
+                        month,
+                        minOf(day, JalaliCalendar.daysInMonth(year, month)),
+                    ),
+                    zone,
+                )
+            } else {
+                dueThisMonth
+            }
+            RecurringExpenseDue(
+                definition = definition,
+                nextDueAt = nextDueAt,
+                createdThisMonth = createdThisMonth,
+                overdueThisMonth = !createdThisMonth && dueThisMonth < todayStart,
+            )
+        }.sortedBy { it.nextDueAt }
+    }
+
+    /**
+     * نمونه خرج این ماه از روی تعریف تکرارشونده؛ اگر این ماه قبلاً ساخته
+     * شده باشد null است و ایندکس یکتای دیتابیس هم جلوی تکراری را می‌گیرد.
+     * عکس رسید و شماره چک کپی نمی‌شود؛ چک تازه شماره خودش را می‌خواهد و
+     * بعد از ساخت در فرم ویرایش ثبت می‌شود.
+     */
+    fun recurringInstanceForCurrentMonth(
+        data: FinanceData,
+        definition: Expense,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Expense? {
+        if (!definition.isRecurring) return null
+        val due = recurringDues(data, now, zone)
+            .firstOrNull { it.definition.id == definition.id } ?: return null
+        if (due.createdThisMonth) return null
+        val today = millisToJalali(now, zone)
+        return definition.copy(
+            id = 0,
+            expenseAt = due.nextDueAt,
+            checkNumber = null,
+            checkDueAt = if (definition.paymentType == ExpensePaymentType.CHECK) {
+                due.nextDueAt
+            } else {
+                null
+            },
+            receiptPhotoPath = null,
+            isRecurring = false,
+            recurringDay = null,
+            recurringSourceId = definition.id,
+            recurringMonthKey = monthKey(today),
+            createdAt = now,
+            updatedAt = now,
+        )
+    }
+
+    // ---------- گزارش متنی ----------
+
+    /** گزارش متنی فارسی دوره برای اشتراک‌گذاری. */
+    fun reportText(
+        data: FinanceData,
+        range: FinancePeriodRange,
+        unit: CurrencyUnit,
+    ): String {
+        val summary = summary(data, range)
+        val shares = categoryShares(data, range)
+        val builder = StringBuilder()
+        builder.appendLine("گزارش حساب کارگاه — ${range.label}")
+        builder.appendLine("فروش: ${summary.sales.toMoneyText(unit)}")
+        builder.appendLine("دریافتی واقعی: ${summary.received.toMoneyText(unit)}")
+        builder.appendLine("خرج‌ها: ${summary.expenses.toMoneyText(unit)}")
+        builder.appendLine(
+            "خرج عمومی کارگاه: ${summary.generalExpenses.toMoneyText(unit)}",
+        )
+        builder.appendLine(
+            "سود خالص دوره: ${summary.netProfit.toMoneyText(unit)}" +
+                " (${formatProfitPercent(summary.profitPercentBasisPoints)})",
+        )
+        builder.appendLine("مانده طلب مشتری‌ها: ${summary.receivable.toMoneyText(unit)}")
+        if (shares.isNotEmpty()) {
+            builder.appendLine()
+            builder.appendLine("خرج به تفکیک دسته:")
+            shares.forEach { share ->
+                builder.appendLine(
+                    "- ${share.categoryName}: ${share.amount.toMoneyText(unit)}" +
+                        " (${formatProfitPercent(share.percentBasisPoints)})",
+                )
+            }
+        }
+        val topInvoices = invoiceProfits(data).take(5)
+        if (topInvoices.isNotEmpty()) {
+            builder.appendLine()
+            builder.appendLine("پرسودترین فاکتورها:")
+            topInvoices.forEach { profit ->
+                builder.appendLine(
+                    "- فاکتور ${profit.number.toPersianDigits()} " +
+                        "(${profit.customerName}): سود " +
+                        "${profit.profit.toMoneyText(unit)}" +
+                        " (${formatProfitPercent(profit.profitPercentBasisPoints)})",
+                )
+            }
+        }
+        return builder.toString().trim()
+    }
+}
+
+/** اعتبارسنجی خرج؛ خطا کنار همان فیلد برمی‌گردد. */
+object ExpenseValidator {
+
+    fun validate(expense: Expense): Map<String, String> {
+        val errors = mutableMapOf<String, String>()
+        if (expense.title.isBlank()) {
+            errors["title"] = "عنوان خرج را وارد کن."
+        }
+        if (expense.amount <= 0L) {
+            errors["amount"] = "مبلغ خرج باید بیشتر از صفر باشد."
+        }
+        if (expense.categoryName.isBlank()) {
+            errors["category"] = "دسته خرج را انتخاب کن."
+        }
+        if (expense.expenseAt <= 0L) {
+            errors["expenseAt"] = "تاریخ خرج را از تقویم شمسی انتخاب کن."
+        }
+        if (expense.paymentType == ExpensePaymentType.CHECK) {
+            if (expense.checkNumber.isNullOrBlank()) {
+                errors["checkNumber"] = "شماره چک را وارد کن."
+            }
+            if (expense.checkDueAt == null) {
+                errors["checkDueAt"] = "سررسید چک را از تقویم شمسی انتخاب کن."
+            }
+        }
+        if (expense.isRecurring) {
+            val day = expense.recurringDay
+            if (day == null || day !in 1..31) {
+                errors["recurringDay"] =
+                    "روز سررسید ماه شمسی باید بین ۱ تا ۳۱ باشد."
+            }
+        }
+        return errors
+    }
+}

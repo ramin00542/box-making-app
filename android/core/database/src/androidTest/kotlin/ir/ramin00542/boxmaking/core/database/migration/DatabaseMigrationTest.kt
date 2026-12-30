@@ -15,13 +15,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۵.
+ * تست مهاجرت Room با اسکیماهای commit‌شده نسخه‌های ۱ تا ۶.
  *
  * اسکیمای نسخه ۱ از موجودیت کامیت 23d4c83 و نسخه ۲ از موجودیت‌های کامیت
  * 50be7f3 بازسازی شده‌اند، نسخه ۳ اسکیمای تحویل‌شده قبلی است و نسخه ۴
  * درصد اضافه و دفتر پرداخت و شمارنده شماره سند را اضافه می‌کند و نسخه ۵
  * واحد و تخفیف واحد ردیف، هزینه اضافی، مالیات، توضیحات چاپی و ستاره
- * قالب را می‌آورد. داده‌ها
+ * قالب را می‌آورد و نسخه ۶ جدول خرج و دسته خرج حساب کارگاه را اضافه
+ * می‌کند. داده‌ها
  * واقعی‌نما هستند: متن فارسی، ابعاد اعشاری، مقدارهای null و مانده فاکتور.
  * حذف مخرب ممنوع است؛ این تست‌ها ثابت می‌کنند داده کاربر در هر مسیر
  * مهاجرت می‌ماند و جدول‌ها و ایندکس‌ها و کلیدهای خارجی درست ساخته می‌شوند.
@@ -433,6 +434,126 @@ class DatabaseMigrationTest {
         assertEquals(2, count(db, "cutting_templates"))
         assertEquals(0, count(db, "invoices"))
         assertEquals(0, count(db, "invoice_items"))
+        db.query("SELECT name, isStarred FROM cutting_templates WHERE id = 1")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("قالب جعبه پستی", cursor.getString(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+    }
+
+    @Test
+    fun migrate5To6_preservesDataCreatesExpensesAndSeedsCategories() {
+        helper.createDatabase(TEST_DB, 5).apply {
+            insertTemplateV1(this)
+            execSQL(
+                "INSERT INTO customers (id, name, brand, mobile, phone, address, notes, isSample, createdAt, updatedAt) " +
+                    "VALUES (1, 'مشتری نمونه', 'برند نمونه', '09120000000', NULL, NULL, NULL, 0, 1000, 2000)",
+            )
+            execSQL(
+                "INSERT INTO invoices (id, number, type, status, issuedAt, dueAt, customerId, customerName, " +
+                    "discount, subtotal, total, paidAmount, notes, isSample, createdAt, updatedAt, " +
+                    "surchargeBasisPoints, surchargeAmount, deliveryStatus, extraFee, vatEnabled, " +
+                    "vatBasisPoints, vatAmount) " +
+                    "VALUES (1, '1001', 'invoice', 'partial', 3000, 4000, 1, 'مشتری نمونه', " +
+                    "0, 1500000, 1500000, 500000, NULL, 0, 3000, 3000, 0, 0, 'sent', 0, 0, 1000, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 6, true, MIGRATION_5_6)
+
+        // داده قبلی مانده و جدول‌های حساب کارگاه ساخته شده‌اند.
+        assertEquals(1, count(db, "cutting_templates"))
+        assertEquals(1, count(db, "customers"))
+        assertEquals(
+            1_000_000L,
+            singleLong(db, "SELECT total - paidAmount FROM invoices WHERE id = 1"),
+        )
+        assertEquals(0, count(db, "expenses"))
+        assertEquals(11, count(db, "expense_categories"))
+        assertEquals(
+            "مقوا و ورق",
+            singleString(
+                db,
+                "SELECT name FROM expense_categories ORDER BY sortOrder ASC LIMIT 1",
+            ),
+        )
+        assertTrue(indexExists(db, "index_expenses_expenseAt"))
+        assertTrue(indexExists(db, "index_expenses_invoiceId"))
+        assertTrue(
+            indexExists(db, "index_expenses_recurringSourceId_recurringMonthKey"),
+        )
+        assertTrue(indexExists(db, "index_expense_categories_name"))
+
+        // خرج وصل به مشتری و قالب و فاکتور ثبت می‌شود و حذف آن‌ها خرج را
+        // نمی‌برد، فقط اتصال جدا می‌شود و نام snapshot می‌ماند.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO expenses (id, title, amount, categoryName, expenseAt, paymentType, " +
+                "customerId, customerName, templateId, templateName, invoiceId, invoiceNumber, " +
+                "isRecurring, recurringDay, createdAt, updatedAt) " +
+                "VALUES (1, 'خرید مقوا', 300000, 'مقوا و ورق', 5000, 'cash', " +
+                "1, 'مشتری نمونه', 1, 'قالب جعبه پستی (D-101)', 1, '1001', 0, NULL, 5000, 5000)",
+        )
+        db.execSQL("DELETE FROM customers WHERE id = 1")
+        db.execSQL("DELETE FROM cutting_templates WHERE id = 1")
+        db.execSQL("DELETE FROM invoices WHERE id = 1")
+        assertEquals(1, count(db, "expenses"))
+        db.query(
+            "SELECT customerId, customerName, templateId, templateName, " +
+                "invoiceId, invoiceNumber, amount FROM expenses WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.isNull(0))
+            assertEquals("مشتری نمونه", cursor.getString(1))
+            assertTrue(cursor.isNull(2))
+            assertEquals("قالب جعبه پستی (D-101)", cursor.getString(3))
+            assertTrue(cursor.isNull(4))
+            assertEquals("1001", cursor.getString(5))
+            assertEquals(300_000L, cursor.getLong(6))
+        }
+
+        // نمونه ماهانه خرج تکرارشونده برای یک ماه دوبار ساخته نمی‌شود.
+        db.execSQL(
+            "INSERT INTO expenses (title, amount, categoryName, expenseAt, paymentType, " +
+                "isRecurring, recurringSourceId, recurringMonthKey, createdAt, updatedAt) " +
+                "VALUES ('اجاره', 2000000, 'اجاره', 6000, 'cash', 0, 99, '1405-10', 6000, 6000)",
+        )
+        try {
+            db.execSQL(
+                "INSERT INTO expenses (title, amount, categoryName, expenseAt, paymentType, " +
+                    "isRecurring, recurringSourceId, recurringMonthKey, createdAt, updatedAt) " +
+                    "VALUES ('اجاره', 2000000, 'اجاره', 6000, 'cash', 0, 99, '1405-10', 6000, 6000)",
+            )
+            fail("خرج تکرارشونده یک ماه نباید دوبار ساخته شود")
+        } catch (expected: SQLiteConstraintException) {
+            // رفتار درست ایندکس یکتا.
+        }
+    }
+
+    @Test
+    fun migrate1To6_preservesTemplates() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            6,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+        )
+
+        assertEquals(2, count(db, "cutting_templates"))
+        assertEquals(0, count(db, "expenses"))
+        assertEquals(11, count(db, "expense_categories"))
         db.query("SELECT name, isStarred FROM cutting_templates WHERE id = 1")
             .use { cursor ->
                 assertTrue(cursor.moveToFirst())

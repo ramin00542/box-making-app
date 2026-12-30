@@ -13,12 +13,15 @@ import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_BASE
 import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_KEY
 import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
+import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_2_3
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_3_4
+import ir.ramin00542.boxmaking.core.database.entity.DEFAULT_EXPENSE_CATEGORIES
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_4_5
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_5_6
 import javax.inject.Singleton
 
 @Module
@@ -34,7 +37,13 @@ object DatabaseModule {
             BoxMakingDatabase.NAME,
         )
             // مهاجرت واقعی تا داده قالب‌های نسخه ۱ کاربر پاک نشود.
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+            )
             .addCallback(
                 object : RoomDatabase.Callback() {
                     // نصب تازه: شمارنده شماره سند از مقدار پایه شروع می‌شود
@@ -48,6 +57,15 @@ object DatabaseModule {
                                 INVOICE_NUMBER_COUNTER_BASE,
                             ),
                         )
+                        // نصب تازه: دسته‌های آماده خرج کارگاه از اول هست.
+                        DEFAULT_EXPENSE_CATEGORIES.forEachIndexed { index, name ->
+                            db.execSQL(
+                                "INSERT OR IGNORE INTO `expense_categories` " +
+                                    "(`name`, `isCustom`, `sortOrder`, `createdAt`) " +
+                                    "VALUES (?, 0, ?, 0)",
+                                arrayOf(name, index),
+                            )
+                        }
                     }
                 },
             )
@@ -64,4 +82,8 @@ object DatabaseModule {
     @Provides
     fun provideInvoiceDao(database: BoxMakingDatabase): InvoiceDao =
         database.invoiceDao()
+
+    @Provides
+    fun provideFinanceDao(database: BoxMakingDatabase): FinanceDao =
+        database.financeDao()
 }

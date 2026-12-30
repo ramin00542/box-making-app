@@ -1,0 +1,446 @@
+package ir.ramin00542.boxmaking.feature.finance
+
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.JalaliDate
+import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
+import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpenseValidator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoice
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoiceItem
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FinanceCalculatorTest {
+
+    private val zone: ZoneId = ZoneId.of("Asia/Tehran")
+
+    private fun jalali(year: Int, month: Int, day: Int): Long =
+        FinanceCalculator.jalaliToMillis(JalaliDate(year, month, day), zone)
+
+    private fun invoice(
+        id: Long = 1,
+        total: Long = 1_000_000,
+        paid: Long = 400_000,
+        type: String = "invoice",
+        status: String = "partial",
+        issuedAt: Long = jalali(1405, 10, 5),
+        customerId: Long? = 7,
+        customerName: String? = "مشتری الف",
+    ) = FinanceInvoice(
+        id = id,
+        number = (1000 + id).toString(),
+        type = type,
+        status = status,
+        issuedAt = issuedAt,
+        dueAt = null,
+        customerId = customerId,
+        customerName = customerName,
+        total = total,
+        paidAmount = paid,
+    )
+
+    private fun expense(
+        id: Long = 1,
+        amount: Long = 300_000,
+        at: Long = jalali(1405, 10, 6),
+        category: String = "مقوا و ورق",
+        invoiceId: Long? = null,
+        customerId: Long? = null,
+        templateId: Long? = null,
+        isRecurring: Boolean = false,
+        recurringDay: Int? = null,
+    ) = Expense(
+        id = id,
+        title = "خرج $id",
+        amount = amount,
+        categoryName = category,
+        expenseAt = at,
+        invoiceId = invoiceId,
+        invoiceNumber = invoiceId?.let { (1000 + it).toString() },
+        customerId = customerId,
+        customerName = customerId?.let { "مشتری الف" },
+        templateId = templateId,
+        templateName = templateId?.let { "قالب $it" },
+        isRecurring = isRecurring,
+        recurringDay = recurringDay,
+    )
+
+    @Test
+    fun summary_countsOnlyIssuedSalesAndLedgerReceived() {
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1, total = 1_000_000, paid = 400_000),
+                invoice(id = 2, total = 500_000, paid = 0, type = "proforma", status = "issued"),
+                invoice(id = 3, total = 700_000, paid = 0, status = "cancelled"),
+                invoice(id = 4, total = 200_000, paid = 0, status = "draft"),
+                invoice(
+                    id = 5,
+                    total = 900_000,
+                    paid = 900_000,
+                    status = "paid",
+                    issuedAt = jalali(1405, 9, 20),
+                ),
+            ),
+            payments = listOf(
+                FinancePayment(1, 400_000, "cash", null, null, jalali(1405, 10, 7)),
+                FinancePayment(2, 100_000, "cash", null, null, jalali(1405, 10, 7)),
+                FinancePayment(5, 900_000, "cash", null, null, jalali(1405, 9, 21)),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, invoiceId = 1),
+                expense(id = 2, amount = 100_000, category = "اجاره"),
+                expense(id = 3, amount = 50_000, at = jalali(1405, 9, 10)),
+            ),
+        )
+        val range = FinanceCalculator.monthRange(1405, 10, zone)
+        val summary = FinanceCalculator.summary(data, range)
+
+        assertEquals(1_000_000L, summary.sales)
+        assertEquals(400_000L, summary.received)
+        assertEquals(400_000L, summary.expenses)
+        assertEquals(100_000L, summary.generalExpenses)
+        assertEquals(600_000L, summary.netProfit)
+        assertEquals(6_000L, summary.profitPercentBasisPoints)
+        // مانده طلب همه فاکتورهای صادرشده است، نه فقط دوره.
+        assertEquals(600_000L, summary.receivable)
+    }
+
+    @Test
+    fun summary_expenseMoreThanSales_negativeProfitAndPercent() {
+        val data = FinanceData(
+            invoices = listOf(invoice(total = 100_000, paid = 0)),
+            expenses = listOf(expense(amount = 250_000)),
+        )
+        val summary = FinanceCalculator.summary(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+        )
+        assertEquals(-150_000L, summary.netProfit)
+        assertEquals(-15_000L, summary.profitPercentBasisPoints)
+        assertEquals(
+            "-۱۵۰٫۰٪",
+            FinanceCalculator.formatProfitPercent(summary.profitPercentBasisPoints),
+        )
+    }
+
+    @Test
+    fun percent_zeroSalesIsNullAndZeroProfitIsZero() {
+        assertNull(FinanceCalculator.profitPercentBasisPoints(-100, 0))
+        assertNull(FinanceCalculator.profitPercentBasisPoints(0, 0))
+        assertEquals(0L, FinanceCalculator.profitPercentBasisPoints(0, 100_000))
+        assertEquals("—", FinanceCalculator.formatProfitPercent(null))
+        assertEquals("۰٫۰٪", FinanceCalculator.formatProfitPercent(0))
+        assertEquals("۱۲٫۳٪", FinanceCalculator.formatProfitPercent(1234))
+    }
+
+    @Test
+    fun sums_saturateOnOverflow() {
+        assertEquals(
+            Long.MAX_VALUE,
+            FinanceCalculator.saturatingSum(listOf(Long.MAX_VALUE, 1)),
+        )
+        assertEquals(
+            Long.MIN_VALUE,
+            FinanceCalculator.saturatingSubtract(Long.MIN_VALUE, 1),
+        )
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1, total = Long.MAX_VALUE, paid = 0),
+                invoice(id = 2, total = Long.MAX_VALUE, paid = 0),
+            ),
+        )
+        val summary = FinanceCalculator.summary(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+        )
+        assertEquals(Long.MAX_VALUE, summary.sales)
+        assertEquals(Long.MAX_VALUE, summary.receivable)
+    }
+
+    @Test
+    fun invoiceProfit_linkedExpenseOnly_generalSeparate() {
+        val data = FinanceData(
+            invoices = listOf(
+                invoice(id = 1),
+                invoice(id = 2, type = "proforma", status = "issued"),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, invoiceId = 1),
+                expense(id = 2, amount = 100_000, category = "اجاره"),
+                expense(id = 3, amount = 50_000, invoiceId = 2),
+            ),
+        )
+        val profit = FinanceCalculator.invoiceProfit(data, 1)!!
+        assertEquals(1_000_000L, profit.sales)
+        assertEquals(300_000L, profit.expenses)
+        assertEquals(700_000L, profit.profit)
+        assertEquals(400_000L, profit.received)
+        assertEquals(600_000L, profit.remaining)
+        assertNull(FinanceCalculator.invoiceProfit(data, 2))
+    }
+
+    @Test
+    fun customerProfit_countsLinkedExpenseOnce() {
+        val data = FinanceData(
+            invoices = listOf(invoice(id = 1), invoice(id = 2, total = 500_000, paid = 500_000, status = "paid")),
+            expenses = listOf(
+                // هم به مشتری و هم به فاکتور او وصل است؛ یک بار شمرده شود.
+                expense(id = 1, amount = 200_000, invoiceId = 1, customerId = 7),
+                expense(id = 2, amount = 100_000, customerId = 7),
+                expense(id = 3, amount = 999_000, category = "اجاره"),
+            ),
+        )
+        val profits = FinanceCalculator.customerProfits(data)
+        assertEquals(1, profits.size)
+        assertEquals(1_500_000L, profits[0].sales)
+        assertEquals(300_000L, profits[0].expenses)
+        assertEquals(1_200_000L, profits[0].profit)
+        assertEquals(900_000L, profits[0].received)
+    }
+
+    @Test
+    fun templateProfit_itemSalesMinusDirectExpense() {
+        val data = FinanceData(
+            invoices = listOf(invoice(id = 1)),
+            items = listOf(
+                FinanceInvoiceItem(invoiceId = 1, templateId = 9, lineTotal = 600_000),
+                FinanceInvoiceItem(invoiceId = 1, templateId = null, lineTotal = 400_000),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 150_000, templateId = 9),
+                expense(id = 2, amount = 300_000, invoiceId = 1),
+            ),
+            templateOptions = listOf(FinanceLinkOption(9, "جعبه مادر (D55)")),
+        )
+        val profits = FinanceCalculator.templateProfits(data)
+        assertEquals(1, profits.size)
+        assertEquals(600_000L, profits[0].sales)
+        assertEquals(150_000L, profits[0].expenses)
+        assertEquals(450_000L, profits[0].profit)
+    }
+
+    @Test
+    fun periods_todayWeekMonthCustom() {
+        // ۵ دی ۱۴۰۵؛ ماه و بازه دلخواه و امروز از همان روز حساب می‌شود.
+        val now = jalali(1405, 10, 5) + 12 * 60 * 60 * 1000L
+        val today = FinanceCalculator.periodRange(FinancePeriod.TODAY, now, zone)
+        assertTrue(jalali(1405, 10, 5) in today)
+        assertFalse(jalali(1405, 10, 6) in today)
+
+        val month = FinanceCalculator.periodRange(FinancePeriod.MONTH, now, zone)
+        assertTrue(jalali(1405, 10, 1) in month)
+        assertTrue(jalali(1405, 10, 30) in month)
+        assertFalse(jalali(1405, 11, 1) in month)
+        assertFalse(jalali(1405, 9, 30) in month)
+
+        val week = FinanceCalculator.periodRange(FinancePeriod.WEEK, now, zone)
+        assertTrue(now in week)
+        assertEquals(7L * 24 * 60 * 60 * 1000L, week.endMillis - week.startMillis)
+
+        val custom = FinanceCalculator.customRange(
+            jalali(1405, 10, 3),
+            jalali(1405, 10, 5),
+            zone,
+        )
+        assertTrue(jalali(1405, 10, 3) in custom)
+        assertTrue(jalali(1405, 10, 5) + 23 * 60 * 60 * 1000L in custom)
+        assertFalse(jalali(1405, 10, 6) in custom)
+        // برعکس دادن از و تا هم همان بازه است.
+        val reversed = FinanceCalculator.customRange(
+            jalali(1405, 10, 5),
+            jalali(1405, 10, 3),
+            zone,
+        )
+        assertEquals(custom.startMillis, reversed.startMillis)
+        assertEquals(custom.endMillis, reversed.endMillis)
+    }
+
+    @Test
+    fun monthlyPoints_sixMonthsEndingCurrent() {
+        val data = FinanceData(
+            invoices = listOf(invoice(total = 1_000_000)),
+            expenses = listOf(expense(amount = 400_000)),
+        )
+        val points = FinanceCalculator.monthlyPoints(
+            data,
+            jalali(1405, 10, 15),
+            months = 6,
+            zone = zone,
+        )
+        assertEquals(6, points.size)
+        assertEquals("دی", points.last().label)
+        assertEquals(1_000_000L, points.last().sales)
+        assertEquals(400_000L, points.last().expenses)
+        assertEquals(600_000L, points.last().profit)
+        assertEquals(0L, points.first().sales)
+    }
+
+    @Test
+    fun categoryShares_percentOfPeriodExpenses() {
+        val data = FinanceData(
+            expenses = listOf(
+                expense(id = 1, amount = 300_000, category = "مقوا و ورق"),
+                expense(id = 2, amount = 100_000, category = "اجاره"),
+                expense(id = 3, amount = 999_000, at = jalali(1405, 9, 1)),
+            ),
+        )
+        val shares = FinanceCalculator.categoryShares(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+        )
+        assertEquals(2, shares.size)
+        assertEquals("مقوا و ورق", shares[0].categoryName)
+        assertEquals(7_500L, shares[0].percentBasisPoints)
+        assertEquals(2_500L, shares[1].percentBasisPoints)
+    }
+
+    @Test
+    fun upcomingChecks_incomingAndOutgoingSorted() {
+        val now = jalali(1405, 10, 10)
+        val data = FinanceData(
+            invoices = listOf(invoice(id = 1)),
+            payments = listOf(
+                FinancePayment(
+                    1, 200_000, "check", "111", jalali(1405, 10, 20), jalali(1405, 10, 5),
+                ),
+                FinancePayment(
+                    1, 50_000, "check", "112", jalali(1405, 12, 20), jalali(1405, 10, 5),
+                ),
+            ),
+            expenses = listOf(
+                expense(id = 1, amount = 80_000).copy(
+                    paymentType = ExpensePaymentType.CHECK,
+                    checkNumber = "222",
+                    checkDueAt = jalali(1405, 10, 12),
+                ),
+            ),
+        )
+        val checks = FinanceCalculator.upcomingChecks(data, now, zone = zone)
+        assertEquals(2, checks.size)
+        assertTrue(checks[0].isOutgoing)
+        assertEquals(80_000L, checks[0].amount)
+        assertFalse(checks[1].isOutgoing)
+        assertEquals(200_000L, checks[1].amount)
+    }
+
+    @Test
+    fun recurring_dueAndInstanceNoDuplicateMonth() {
+        val definition = expense(
+            id = 5,
+            amount = 2_000_000,
+            at = jalali(1405, 9, 1),
+            category = "اجاره",
+            isRecurring = true,
+            recurringDay = 1,
+        )
+        val now = jalali(1405, 10, 10)
+        val data = FinanceData(expenses = listOf(definition))
+        val dues = FinanceCalculator.recurringDues(data, now, zone)
+        assertEquals(1, dues.size)
+        assertFalse(dues[0].createdThisMonth)
+        assertTrue(dues[0].overdueThisMonth)
+        assertEquals(jalali(1405, 10, 1), dues[0].nextDueAt)
+
+        val instance = FinanceCalculator.recurringInstanceForCurrentMonth(
+            data, definition, now, zone,
+        )!!
+        assertEquals(0L, instance.id)
+        assertEquals(5L, instance.recurringSourceId)
+        assertEquals("1405-10", instance.recurringMonthKey)
+        assertFalse(instance.isRecurring)
+        assertEquals(jalali(1405, 10, 1), instance.expenseAt)
+
+        val withInstance = FinanceData(
+            expenses = listOf(definition, instance.copy(id = 6)),
+        )
+        assertNull(
+            FinanceCalculator.recurringInstanceForCurrentMonth(
+                withInstance, definition, now, zone,
+            ),
+        )
+        val duesAfter = FinanceCalculator.recurringDues(withInstance, now, zone)
+        assertTrue(duesAfter[0].createdThisMonth)
+        assertEquals(jalali(1405, 11, 1), duesAfter[0].nextDueAt)
+    }
+
+    @Test
+    fun recurring_dayClampedInShortMonth() {
+        val definition = expense(
+            id = 5,
+            at = jalali(1405, 10, 31),
+            isRecurring = true,
+            recurringDay = 31,
+        )
+        val data = FinanceData(expenses = listOf(definition))
+        // اسفند ۱۴۰۵ کوتاه‌تر از ۳۱ روز است؛ سررسید آخرین روز ماه می‌شود.
+        val dues = FinanceCalculator.recurringDues(
+            data,
+            jalali(1405, 12, 5),
+            zone,
+        )
+        val dueDate = FinanceCalculator.millisToJalali(dues[0].nextDueAt, zone)
+        assertEquals(12, dueDate.month)
+        assertTrue(dueDate.day in 29..30)
+    }
+
+    @Test
+    fun validator_expenseCheckAndRecurring() {
+        val valid = expense(amount = 100_000)
+        assertTrue(ExpenseValidator.validate(valid).isEmpty())
+
+        val invalid = valid.copy(
+            title = " ",
+            amount = 0,
+            categoryName = "",
+            expenseAt = 0,
+            paymentType = ExpensePaymentType.CHECK,
+            checkNumber = null,
+            checkDueAt = null,
+            isRecurring = true,
+            recurringDay = 32,
+        )
+        val errors = ExpenseValidator.validate(invalid)
+        assertTrue("title" in errors)
+        assertTrue("amount" in errors)
+        assertTrue("category" in errors)
+        assertTrue("expenseAt" in errors)
+        assertTrue("checkNumber" in errors)
+        assertTrue("checkDueAt" in errors)
+        assertTrue("recurringDay" in errors)
+
+        val checkValid = valid.copy(
+            paymentType = ExpensePaymentType.CHECK,
+            checkNumber = "123",
+            checkDueAt = jalali(1405, 11, 1),
+            isRecurring = true,
+            recurringDay = 15,
+        )
+        assertTrue(ExpenseValidator.validate(checkValid).isEmpty())
+    }
+
+    @Test
+    fun reportText_containsSummaryAndCategories() {
+        val data = FinanceData(
+            invoices = listOf(invoice()),
+            expenses = listOf(expense(amount = 300_000, invoiceId = 1)),
+        )
+        val text = FinanceCalculator.reportText(
+            data,
+            FinanceCalculator.monthRange(1405, 10, zone),
+            CurrencyUnit.TOMAN,
+        )
+        assertTrue(text.contains("گزارش حساب کارگاه"))
+        assertTrue(text.contains("سود خالص دوره"))
+        assertTrue(text.contains("مقوا و ورق"))
+        assertTrue(text.contains("پرسودترین فاکتورها"))
+    }
+}

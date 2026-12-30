@@ -72,6 +72,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceDeliver
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.invoices.presentation.preview.InvoicePreviewDialog
 
 @Composable
@@ -371,6 +372,60 @@ fun InvoiceDetailScreen(
                         } else {
                             WorkshopColors.Ok
                         },
+                    )
+                }
+            }
+
+            uiState.profit?.let { profit ->
+                FormSection(title = "سود این فاکتور") {
+                    DetailRow(label = "فروش") {
+                        RollingMoneyText(
+                            amountToman = profit.sales,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    DetailRow(label = "خرج وصل‌شده به فاکتور") {
+                        RollingMoneyText(
+                            amountToman = profit.expenses,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    DetailRow(label = "سود ناخالص") {
+                        RollingMoneyText(
+                            amountToman = profit.profit,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (profit.profit < 0) {
+                                WorkshopColors.Danger
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                        )
+                    }
+                    DetailRow(
+                        label = "درصد سود",
+                        value = FinanceCalculator.formatProfitPercent(
+                            profit.profitPercentBasisPoints,
+                        ),
+                    )
+                    DetailRow(label = "دریافتی واقعی") {
+                        RollingMoneyText(
+                            amountToman = profit.received,
+                            unit = LocalCurrencyUnit.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        text = "خرج عمومی کارگاه در سود این فاکتور نیست و " +
+                            "در گزارش حساب کارگاه جدا حساب می‌شود.",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }

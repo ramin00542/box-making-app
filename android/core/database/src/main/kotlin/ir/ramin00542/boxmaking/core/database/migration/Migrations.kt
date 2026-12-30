@@ -218,3 +218,110 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۵ به ۶: بخش حساب کارگاه اضافه می‌شود؛ جدول خرج‌ها
+ * (`expenses`) و دسته‌های خرج (`expense_categories`) با دسته‌های آماده
+ * کارگاه ساخته می‌شوند. اتصال خرج به مشتری و قالب و فاکتور اختیاری و
+ * حذف آن‌ها فقط اتصال را جدا می‌کند (SET NULL) و نام snapshot روی خرج
+ * می‌ماند. داده موجود دست نمی‌خورد؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `expense_categories` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `isCustom` INTEGER NOT NULL DEFAULT 0,
+                `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                `createdAt` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_expense_categories_name` " +
+                "ON `expense_categories` (`name`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `expenses` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `amount` INTEGER NOT NULL,
+                `categoryName` TEXT NOT NULL,
+                `expenseAt` INTEGER NOT NULL,
+                `paymentType` TEXT NOT NULL,
+                `checkNumber` TEXT,
+                `checkDueAt` INTEGER,
+                `customerId` INTEGER,
+                `customerName` TEXT,
+                `templateId` INTEGER,
+                `templateName` TEXT,
+                `invoiceId` INTEGER,
+                `invoiceNumber` TEXT,
+                `receiptPhotoPath` TEXT,
+                `notes` TEXT,
+                `isRecurring` INTEGER NOT NULL DEFAULT 0,
+                `recurringDay` INTEGER,
+                `recurringSourceId` INTEGER,
+                `recurringMonthKey` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                FOREIGN KEY(`customerId`) REFERENCES `customers`(`id`)
+                    ON UPDATE NO ACTION ON DELETE SET NULL,
+                FOREIGN KEY(`templateId`) REFERENCES `cutting_templates`(`id`)
+                    ON UPDATE NO ACTION ON DELETE SET NULL,
+                FOREIGN KEY(`invoiceId`) REFERENCES `invoices`(`id`)
+                    ON UPDATE NO ACTION ON DELETE SET NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_expenses_expenseAt` " +
+                "ON `expenses` (`expenseAt`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_expenses_categoryName` " +
+                "ON `expenses` (`categoryName`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_expenses_customerId` " +
+                "ON `expenses` (`customerId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_expenses_templateId` " +
+                "ON `expenses` (`templateId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_expenses_invoiceId` " +
+                "ON `expenses` (`invoiceId`)",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_expenses_recurringSourceId_recurringMonthKey` " +
+                "ON `expenses` (`recurringSourceId`, `recurringMonthKey`)",
+        )
+        // دسته‌های آماده خرج کارگاه؛ نام‌ها با DEFAULT_EXPENSE_CATEGORIES یکی است.
+        val defaultCategories = listOf(
+            "مقوا و ورق",
+            "چاپ",
+            "تیغ و قالب‌سازی",
+            "چسب و ملزومات",
+            "دستمزد",
+            "اجاره",
+            "برق و گاز",
+            "حمل‌ونقل",
+            "تعمیر دستگاه",
+            "خرید ابزار",
+            "سایر",
+        )
+        defaultCategories.forEachIndexed { index, name ->
+            db.execSQL(
+                "INSERT OR IGNORE INTO `expense_categories` " +
+                    "(`name`, `isCustom`, `sortOrder`, `createdAt`) VALUES (?, 0, ?, 0)",
+                arrayOf(name, index),
+            )
+        }
+    }
+}

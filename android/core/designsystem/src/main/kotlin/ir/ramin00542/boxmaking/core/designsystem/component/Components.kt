@@ -1738,13 +1738,15 @@ fun FloatingBottomNav(
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier
-                                .size(20.dp)
+                                // با پنج تب آیکون و برچسب کمی کوچک‌تر
+                                // می‌شوند تا ناوبری شلوغ و ریز نشود.
+                                .size(if (items.size > 4) 19.dp else 20.dp)
                                 .scale(iconScale),
                         )
                         Spacer(modifier = Modifier.height(1.dp))
                         Text(
                             text = item.label,
-                            fontSize = 11.sp,
+                            fontSize = if (items.size > 4) 10.sp else 11.sp,
                             lineHeight = 14.sp,
                             fontWeight = if (selected) {
                                 FontWeight.ExtraBold

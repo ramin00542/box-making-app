@@ -40,6 +40,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
@@ -75,6 +79,11 @@ import ir.ramin00542.boxmaking.feature.templates.presentation.detail.TemplateDet
 import ir.ramin00542.boxmaking.feature.templates.presentation.detail.TemplateDetailViewModel
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.edit.TemplateEditViewModel
+import ir.ramin00542.boxmaking.feature.finance.presentation.detail.ExpenseDetailRoute
+import ir.ramin00542.boxmaking.feature.finance.presentation.detail.ExpenseDetailViewModel
+import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditRoute
+import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditViewModel
+import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListRoute
 import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListRoute
 
@@ -110,17 +119,25 @@ private object Routes {
     fun customerDetail(id: Long): String = "customers/$id"
     fun customerEdit(id: Long): String = "customers/$id/edit"
     fun invoiceNew(customerId: Long = 0): String = "invoices/new?customerId=$customerId"
+    const val EXPENSE_NEW = "finance/new"
+    const val EXPENSE_DETAIL =
+        "finance/{${ExpenseDetailViewModel.ARG_EXPENSE_ID}}"
+    const val EXPENSE_EDIT =
+        "finance/{${ExpenseEditViewModel.ARG_EXPENSE_ID}}/edit"
+
     fun invoiceDetail(id: Long): String = "invoices/$id"
+    fun expenseDetail(id: Long): String = "finance/$id"
+    fun expenseEdit(id: Long): String = "finance/$id/edit"
     fun invoiceEdit(id: Long): String = "invoices/$id/edit"
 }
 
 /** تعداد تب‌های اصلی داخل pager. */
-private const val TAB_COUNT = 4
+private const val TAB_COUNT = 5
 
 /**
  * زبان حرکت برنامه با منحنی دقیق Carbon یعنی cubic-bezier(0.2, 0, 0, 1)
  * از توکن WorkshopMotion (بدون کپی کد یا دارایی):
- * چهار تب اصلی داخل HorizontalPager هستند تا تعویض تب پیوسته و فنری
+ * پنج تب اصلی داخل HorizontalPager هستند تا تعویض تب پیوسته و فنری
  * باشد و با کشیدن انگشت هم کار کند. فرم و جزئیات مثل برگه‌ای مات از
  * پایین روی صفحه فعلی می‌آیند و برگشت معکوس همان حرکت است؛ صفحه زیر
  * ثابت می‌ماند تا متن‌ها روی هم نیفتند و شبح نسازند.
@@ -322,6 +339,18 @@ private fun BoxMakingApp() {
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
                             )
+                            3 -> FinanceListRoute(
+                                isActiveTab = pagerState.currentPage == 3,
+                                onAddExpense = {
+                                    navigateSingle(Routes.EXPENSE_NEW)
+                                },
+                                onOpenExpense = { id ->
+                                    navigateSingle(Routes.expenseDetail(id))
+                                },
+                                onOpenInvoice = { id ->
+                                    navigateSingle(Routes.invoiceDetail(id))
+                                },
+                            )
                             else -> SettingsRoute()
                         }
                     }
@@ -430,6 +459,35 @@ private fun BoxMakingApp() {
             ) {
                 InvoiceEditRoute(onBack = { popBack() })
             }
+
+            page(Routes.EXPENSE_NEW) {
+                ExpenseEditRoute(onBack = { popBack() })
+            }
+            page(
+                route = Routes.EXPENSE_DETAIL,
+                arguments = listOf(
+                    navArgument(ExpenseDetailViewModel.ARG_EXPENSE_ID) {
+                        type = NavType.LongType
+                    },
+                ),
+            ) {
+                ExpenseDetailRoute(
+                    onBack = { popBack() },
+                    onEditExpense = { id ->
+                        navigateSingle(Routes.expenseEdit(id))
+                    },
+                )
+            }
+            page(
+                route = Routes.EXPENSE_EDIT,
+                arguments = listOf(
+                    navArgument(ExpenseEditViewModel.ARG_EXPENSE_ID) {
+                        type = NavType.LongType
+                    },
+                ),
+            ) {
+                ExpenseEditRoute(onBack = { popBack() })
+            }
         }
 
         // ناوبری پایین در کامپوزابل جدا خوانده می‌شود تا خواندن موقعیت
@@ -489,6 +547,7 @@ private fun WorkshopBottomNav(
                     BottomNavItem("قالب‌های برش", Icons.Filled.Build),
                     BottomNavItem("مشتری‌ها", Icons.Filled.Person),
                     BottomNavItem("فاکتور", Icons.Filled.ShoppingCart),
+                    BottomNavItem("حساب کارگاه", FinanceChartIcon),
                     BottomNavItem("تنظیمات", Icons.Filled.Settings),
                 ),
                 selectedIndex = pagerState.currentPage,
@@ -502,3 +561,39 @@ private fun WorkshopBottomNav(
     }
 
 }
+
+/**
+ * آیکون نمودار ستونی حساب کارگاه؛ با رسم برداری خود برنامه ساخته می‌شود
+ * تا وابستگی آیکون تازه لازم نباشد.
+ */
+private val FinanceChartIcon: ImageVector =
+    ImageVector.Builder(
+        name = "FinanceChart",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(4f, 20f)
+            verticalLineTo(11f)
+            horizontalLineTo(7.5f)
+            verticalLineTo(20f)
+            close()
+            moveTo(10.25f, 20f)
+            verticalLineTo(4f)
+            horizontalLineTo(13.75f)
+            verticalLineTo(20f)
+            close()
+            moveTo(16.5f, 20f)
+            verticalLineTo(14f)
+            horizontalLineTo(20f)
+            verticalLineTo(20f)
+            close()
+            moveTo(3f, 21.5f)
+            horizontalLineTo(21f)
+            verticalLineTo(20f)
+            horizontalLineTo(3f)
+            close()
+        }
+    }.build()

@@ -1,0 +1,202 @@
+package ir.ramin00542.boxmaking.feature.finance.presentation.list
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.feature.finance.domain.model.CategoryShare
+import ir.ramin00542.boxmaking.feature.finance.domain.model.CustomerProfit
+import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
+import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
+import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceSummary
+import ir.ramin00542.boxmaking.feature.finance.domain.model.InvoiceProfit
+import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyFinancePoint
+import ir.ramin00542.boxmaking.feature.finance.domain.model.OutstandingInvoice
+import ir.ramin00542.boxmaking.feature.finance.domain.model.RecurringExpenseDue
+import ir.ramin00542.boxmaking.feature.finance.domain.model.TemplateProfit
+import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingCheck
+import ir.ramin00542.boxmaking.feature.finance.domain.usecase.CreateRecurringExpenseUseCase
+import ir.ramin00542.boxmaking.feature.finance.domain.usecase.ObserveFinanceDataUseCase
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** فیلترهای فهرست خرج‌ها؛ خالی یعنی همه. */
+data class FinanceFilters(
+    val categoryName: String? = null,
+    val paymentType: ExpensePaymentType? = null,
+    val customerId: Long? = null,
+    val fromMillis: Long? = null,
+    val toMillis: Long? = null,
+) {
+    val isActive: Boolean
+        get() = categoryName != null || paymentType != null ||
+            customerId != null || fromMillis != null || toMillis != null
+}
+
+data class FinanceUiState(
+    val isLoading: Boolean = true,
+    val data: FinanceData = FinanceData(),
+    val period: FinancePeriod = FinancePeriod.MONTH,
+    val range: FinancePeriodRange = FinanceCalculator.periodRange(
+        FinancePeriod.MONTH,
+        System.currentTimeMillis(),
+    ),
+    val summary: FinanceSummary = FinanceSummary(),
+    val categoryShares: List<CategoryShare> = emptyList(),
+    val monthlyPoints: List<MonthlyFinancePoint> = emptyList(),
+    val invoiceProfits: List<InvoiceProfit> = emptyList(),
+    val customerProfits: List<CustomerProfit> = emptyList(),
+    val templateProfits: List<TemplateProfit> = emptyList(),
+    val upcomingChecks: List<UpcomingCheck> = emptyList(),
+    val outstanding: List<OutstandingInvoice> = emptyList(),
+    val recurringDues: List<RecurringExpenseDue> = emptyList(),
+    val filteredExpenses: List<Expense> = emptyList(),
+    val filters: FinanceFilters = FinanceFilters(),
+    val message: String? = null,
+) {
+    val hasAnyData: Boolean
+        get() = data.expenses.isNotEmpty() ||
+            data.invoices.any { it.isIssuedSale }
+}
+
+@HiltViewModel
+class FinanceListViewModel @Inject constructor(
+    observeData: ObserveFinanceDataUseCase,
+    private val createRecurring: CreateRecurringExpenseUseCase,
+) : ViewModel() {
+
+    private data class Controls(
+        val query: String = "",
+        val period: FinancePeriod = FinancePeriod.MONTH,
+        val customFrom: Long? = null,
+        val customTo: Long? = null,
+        val filters: FinanceFilters = FinanceFilters(),
+        val message: String? = null,
+    )
+
+    private val controls = MutableStateFlow(Controls())
+    val searchQuery: StateFlow<String> = controls
+        .map { it.query }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    val uiState: StateFlow<FinanceUiState> = combine(
+        observeData(),
+        controls,
+    ) { data, control ->
+        val now = System.currentTimeMillis()
+        val range = if (control.period == FinancePeriod.CUSTOM &&
+            control.customFrom != null && control.customTo != null
+        ) {
+            FinanceCalculator.customRange(control.customFrom, control.customTo)
+        } else if (control.period == FinancePeriod.CUSTOM) {
+            FinanceCalculator.periodRange(FinancePeriod.MONTH, now)
+                .copy(label = "بازه دلخواه")
+        } else {
+            FinanceCalculator.periodRange(control.period, now)
+        }
+        FinanceUiState(
+            isLoading = false,
+            data = data,
+            period = control.period,
+            range = range,
+            summary = FinanceCalculator.summary(data, range),
+            categoryShares = FinanceCalculator.categoryShares(data, range),
+            monthlyPoints = FinanceCalculator.monthlyPoints(data, now),
+            invoiceProfits = FinanceCalculator.invoiceProfits(data),
+            customerProfits = FinanceCalculator.customerProfits(data),
+            templateProfits = FinanceCalculator.templateProfits(data),
+            upcomingChecks = FinanceCalculator.upcomingChecks(data, now),
+            outstanding = FinanceCalculator.outstandingInvoices(data),
+            recurringDues = FinanceCalculator.recurringDues(data, now),
+            filteredExpenses = filterExpenses(data.expenses, control),
+            filters = control.filters,
+            message = control.message,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FinanceUiState(),
+    )
+
+    private fun filterExpenses(
+        expenses: List<Expense>,
+        control: Controls,
+    ): List<Expense> {
+        val query = control.query.trim()
+        val digits = normalizeNumberText(query).filter { it.isDigit() }
+        val filters = control.filters
+        val from = filters.fromMillis?.let {
+            FinanceCalculator.startOfDayMillis(it)
+        }
+        val toExclusive = filters.toMillis?.let {
+            FinanceCalculator.customRange(it, it).endMillis
+        }
+        return expenses.filter { expense ->
+            (filters.categoryName == null ||
+                expense.categoryName == filters.categoryName) &&
+                (filters.paymentType == null ||
+                    expense.paymentType == filters.paymentType) &&
+                (filters.customerId == null ||
+                    expense.customerId == filters.customerId) &&
+                (from == null || expense.expenseAt >= from) &&
+                (toExclusive == null || expense.expenseAt < toExclusive) &&
+                (query.isBlank() ||
+                    expense.title.contains(query, ignoreCase = true) ||
+                    expense.categoryName.contains(query, ignoreCase = true) ||
+                    expense.customerName?.contains(query, ignoreCase = true) == true ||
+                    expense.templateName?.contains(query, ignoreCase = true) == true ||
+                    expense.notes?.contains(query, ignoreCase = true) == true ||
+                    (digits.isNotEmpty() && (
+                        expense.invoiceNumber?.contains(digits) == true ||
+                            expense.checkNumber?.contains(digits) == true
+                        )))
+        }
+    }
+
+    fun onSearchQueryChange(query: String) =
+        controls.update { it.copy(query = query) }
+
+    fun onPeriodChange(period: FinancePeriod) =
+        controls.update { it.copy(period = period, message = null) }
+
+    fun onCustomFromChange(millis: Long?) = controls.update {
+        it.copy(customFrom = millis, period = FinancePeriod.CUSTOM)
+    }
+
+    fun onCustomToChange(millis: Long?) = controls.update {
+        it.copy(customTo = millis, period = FinancePeriod.CUSTOM)
+    }
+
+    fun onFiltersChange(filters: FinanceFilters) =
+        controls.update { it.copy(filters = filters) }
+
+    fun clearFilters() = controls.update { it.copy(filters = FinanceFilters()) }
+
+    fun onCreateRecurring(definitionId: Long) {
+        viewModelScope.launch {
+            val created = createRecurring(definitionId)
+            controls.update {
+                it.copy(
+                    message = if (created) {
+                        "خرج این ماه ساخته شد."
+                    } else {
+                        "خرج این ماه قبلاً ساخته شده بود."
+                    },
+                )
+            }
+        }
+    }
+
+    fun clearMessage() = controls.update { it.copy(message = null) }
+}

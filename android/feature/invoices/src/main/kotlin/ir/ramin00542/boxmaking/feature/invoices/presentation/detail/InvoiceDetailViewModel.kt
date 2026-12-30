@@ -22,6 +22,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentUseC
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RevertInvoiceToProformaUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetDeliveryStatusUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetInvoiceStatusUseCase
+import ir.ramin00542.boxmaking.feature.finance.domain.model.InvoiceProfit
+import ir.ramin00542.boxmaking.feature.finance.domain.usecase.ObserveInvoiceProfitUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetReceiptPhotoPathUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,8 @@ data class InvoiceDetailUiState(
     /** خطای کارهای سند (صدور، برگرداندن، ارسال، عکس) برای نمایش در صفحه. */
     val actionError: String? = null,
     val isDeleted: Boolean = false,
+    /** سود این فاکتور از حساب کارگاه؛ پیش‌فاکتور و لغوشده null است. */
+    val profit: InvoiceProfit? = null,
     val isBusy: Boolean = false,
 )
 
@@ -61,6 +65,7 @@ class InvoiceDetailViewModel @Inject constructor(
     private val setDeliveryStatus: SetDeliveryStatusUseCase,
     private val setReceiptPhotoPath: SetReceiptPhotoPathUseCase,
     private val deleteInvoice: DeleteInvoiceUseCase,
+    observeInvoiceProfit: ObserveInvoiceProfitUseCase,
     private val settingsRepository: SettingsRepository,
     private val application: Application,
 ) : ViewModel() {
@@ -74,9 +79,10 @@ class InvoiceDetailViewModel @Inject constructor(
 
     val uiState: StateFlow<InvoiceDetailUiState> = combine(
         observeInvoice(invoiceId),
+        observeInvoiceProfit(invoiceId),
         local,
-    ) { invoice, localState ->
-        localState.copy(isLoading = false, invoice = invoice)
+    ) { invoice, profit, localState ->
+        localState.copy(isLoading = false, invoice = invoice, profit = profit)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
