@@ -1,8 +1,13 @@
 name: تست رابط کاربری روی شبیه‌ساز
 
-# اجرای واقعی UI Testها روی شبیه‌ساز؛ جدا از workflow اصلی تا PRها کند نشوند.
-# دستی و هفتگی اجرا می‌شود.
+# اجرای واقعی تست‌های ابزاری روی شبیه‌ساز.
+# روی Pull Request فقط تست مهاجرت Room اجرا می‌شود تا داده کاربر در هر PR
+# بررسی شود و PRها با همه UI Testها کند نشوند؛ دستی و هفتگی همه اجرا می‌شوند.
 on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ui-tests.yml"
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 5"
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   ui-tests:
-    name: UI Test روی شبیه‌ساز
+    name: تست ابزاری روی شبیه‌ساز
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,11 +47,11 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: اجرای UI Testها روی شبیه‌ساز
+      - name: اجرای تست‌های ابزاری روی شبیه‌ساز
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_6
           working-directory: android
-          script: gradle connectedDebugAndroidTest --stacktrace
+          script: if [ "${{ github.event_name }}" = "pull_request" ]; then gradle :core:database:connectedDebugAndroidTest --stacktrace; else gradle connectedDebugAndroidTest --stacktrace; fi
