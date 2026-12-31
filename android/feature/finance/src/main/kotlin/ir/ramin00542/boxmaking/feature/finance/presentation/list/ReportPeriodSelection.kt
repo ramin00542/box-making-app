@@ -38,8 +38,8 @@ fun reportCustomRangeLabel(fromMillis: Long, toMillis: Long): String {
             "${from.day} تا ${to.day} ${from.monthName} ${from.year}"
                 .toPersianDigits()
         from.year == to.year ->
-            "${from.day} ${from.monthName} تا ${to.day} ${to.monthName} " +
-                "${from.year}".toPersianDigits()
+            "${from.day} ${from.monthName} تا ${to.day} ${to.monthName} ${from.year}"
+                .toPersianDigits()
         else -> "${reportDayLabel(from)} تا ${reportDayLabel(to)}"
     }
 }
