@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "PLACEHOLDER_IDENTITY_HASH_V9_REGENERATE_WITH_ROOM",
+    "identityHash": "368cd0aa2d973f199e540fe9b148a839",
     "entities": [
       {
         "tableName": "cutting_templates",
@@ -1159,7 +1159,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'PLACEHOLDER_IDENTITY_HASH_V9_REGENERATE_WITH_ROOM')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '368cd0aa2d973f199e540fe9b148a839')"
     ]
   }
 }
