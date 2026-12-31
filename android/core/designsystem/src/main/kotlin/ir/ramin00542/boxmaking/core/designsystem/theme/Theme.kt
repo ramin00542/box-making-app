@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.DEFAULT_ACCENT_ARGB
+import ir.ramin00542.boxmaking.core.common.deriveAccentPalette
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 
 /**
@@ -50,9 +52,10 @@ object WorkshopColors {
     var Ink by mutableStateOf(Color(0xFF111111))
     var Muted by mutableStateOf(Color(0xFF5B6472))
     var Line by mutableStateOf(Color(0xFFD9DEE6))
-    // Kraft نام تاریخی توکن رنگ اصلی است؛ از نسخه 0.9.3 مقدارش سبز است:
-    // در تم تیره سبز لیمویی روشن با متن مشکی و در تم روشن سبز تیره‌تر
-    // با متن سفید تا کنتراست AA در هر دو حفظ شود.
+    // Kraft نام تاریخی توکن رنگ تأکید است؛ کاربر آن را از پالت
+    // تنظیمات عوض می‌کند و مقدار هر تم نسخه خوانای همان رنگ است
+    // (پیش‌فرض لیمویی: در تم تیره روشن با متن مشکی و در تم روشن
+    // تیره‌تر با متن سفید) تا کنتراست AA در هر دو حفظ شود.
     var Kraft by mutableStateOf(Color(0xFF4D7C0F))
     var KraftDeep by mutableStateOf(Color(0xFF3F6212))
     var KraftSoft by mutableStateOf(Color(0xFFE9F5C8))
@@ -78,7 +81,9 @@ object WorkshopColors {
     var GlassHighlight by mutableStateOf(Color(0xFFFFFFFF))
     val HeaderText = Color(0xFFF5F5F0)
     val HeaderSub = Color(0xFFC9D6B8)
-    val HeaderButtonText = Color(0xFF0A0F02)
+    // متن روی دکمه سربرگ و آواتار؛ همراه رنگ تأکید عوض می‌شود تا
+    // روی هر رنگ انتخابی خوانا بماند.
+    var HeaderButtonText by mutableStateOf(Color(0xFF0A0F02))
 
     // سطح‌ها تخت و بدون گرادیان‌اند (طرح تأییدشده سبز و سیاه با
     // پس‌زمینه ساده)؛ براش‌ها فقط برای سازگاری کامپوننت‌های موجود
@@ -102,14 +107,20 @@ object WorkshopColors {
         Brush.linearGradient(listOf(Color(0xFFB42318), Color(0xFFB42318))),
     )
 
-    private var paletteDark: Boolean? = null
+    private var paletteKey: Pair<Boolean, Long>? = null
 
-    /** اعمال پالت روشن یا تیره؛ هویت مشکی و سبز لیمویی در هر دو می‌ماند. */
-    fun applyPalette(dark: Boolean) {
-        // فقط هنگام تغییر تم؛ وگرنه براش تازه در هر بازترکیب خواننده‌ها
-        // را دوباره باطل می‌کند و حرکت تیک‌تیک می‌شود.
-        if (paletteDark == dark) return
-        paletteDark = dark
+    /**
+     * اعمال پالت روشن یا تیره با رنگ تأکید انتخابی کاربر؛ سطح‌ها و
+     * رنگ‌های وضعیت ثابت‌اند و فقط خانواده Kraft از رنگ انتخابی
+     * مشتق می‌شود تا دکمه اصلی و تب فعال و چیپ و نمودار و نوار
+     * پیشرفت همه‌جا یکدست عوض شوند.
+     */
+    fun applyPalette(dark: Boolean, accentArgb: Long = DEFAULT_ACCENT_ARGB) {
+        // فقط هنگام تغییر تم یا رنگ تأکید؛ وگرنه براش تازه در هر
+        // بازترکیب خواننده‌ها را دوباره باطل می‌کند و حرکت تیک‌تیک می‌شود.
+        val key = dark to accentArgb
+        if (paletteKey == key) return
+        paletteKey = key
         if (dark) {
             // مثل عکس مرجع: پس‌زمینه کاملاً مشکی و ساده، کارت ذغالی
             // گرد، سبز لیمویی برای دکمه و چیپ انتخاب‌شده و تب فعال
@@ -120,9 +131,6 @@ object WorkshopColors {
             Ink = Color(0xFFF2F2F2)
             Muted = Color(0xFFA8A8A8)
             Line = Color(0xFF262626)
-            Kraft = Color(0xFFC8F542)
-            KraftDeep = Color(0xFFD9FF6A)
-            KraftSoft = Color(0xFF26330F)
             Danger = Color(0xFFFF8A75)
             Ok = Color(0xFF34D399)
             Warn = Color(0xFFFFAD1F)
@@ -130,15 +138,11 @@ object WorkshopColors {
             WarnSoft = Color(0xFF3A2A08)
             DangerSoft = Color(0xFF3D1D16)
             NeutralSoft = Color(0xFF262626)
-            OnKraft = Color(0xFF111111)
             // سطح مات روی مشکی خالص، دقیقاً مثل عکس‌های طرح کاربر.
             GlassSurface = Color(0xFF151515)
             SheetSurface = Color(0xFF151515)
             GlassBorder = Color(0xFF262626)
             GlassHighlight = Color(0xFF151515)
-            KraftGradient = Brush.linearGradient(
-                listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
-            )
             DarkGradient = Brush.linearGradient(
                 listOf(Color(0xFF1E1E1E), Color(0xFF1E1E1E)),
             )
@@ -155,9 +159,6 @@ object WorkshopColors {
             Ink = Color(0xFF111111)
             Muted = Color(0xFF5B6472)
             Line = Color(0xFFD9DEE6)
-            Kraft = Color(0xFF4D7C0F)
-            KraftDeep = Color(0xFF3F6212)
-            KraftSoft = Color(0xFFE9F5C8)
             Danger = Color(0xFFB42318)
             Ok = Color(0xFF047857)
             Warn = Color(0xFF92400E)
@@ -165,15 +166,11 @@ object WorkshopColors {
             WarnSoft = Color(0xFFFEF3C7)
             DangerSoft = Color(0xFFFEE4E2)
             NeutralSoft = Color(0xFFF3F4F6)
-            OnKraft = Color.White
             // سطح مات روشن با همان ساختار طرح کاربر.
             GlassSurface = Color(0xFFFFFFFF)
             SheetSurface = Color(0xFFFFFFFF)
             GlassBorder = Color(0xFFD9DEE6)
             GlassHighlight = Color(0xFFFFFFFF)
-            KraftGradient = Brush.linearGradient(
-                listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
-            )
             DarkGradient = Brush.linearGradient(
                 listOf(Color(0xFF111111), Color(0xFF111111)),
             )
@@ -184,12 +181,17 @@ object WorkshopColors {
                 listOf(Color(0xFFB42318), Color(0xFFB42318)),
             )
         }
-        HeaderButtonGradient = Brush.linearGradient(
-            listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
-        )
-        AvatarGradient = Brush.linearGradient(
-            listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
-        )
+        // خانواده رنگ تأکید از یک منبع: نسخه خوانای رنگ انتخابی
+        // برای همین تم، با متن مشکی یا سفید بر اساس روشنایی خودش.
+        val accent = deriveAccentPalette(accentArgb, dark)
+        Kraft = Color(accent.kraftArgb)
+        KraftDeep = Color(accent.kraftDeepArgb)
+        KraftSoft = Color(accent.kraftSoftArgb)
+        OnKraft = Color(accent.onKraftArgb)
+        HeaderButtonText = OnKraft
+        KraftGradient = Brush.linearGradient(listOf(Kraft, Kraft))
+        HeaderButtonGradient = Brush.linearGradient(listOf(Kraft, Kraft))
+        AvatarGradient = Brush.linearGradient(listOf(Kraft, Kraft))
     }
 }
 
@@ -345,6 +347,7 @@ private fun appTypography(fontFamily: FontFamily): Typography {
 fun BoxMakingTheme(
     fontFamily: FontFamily = FontFamily.Default,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    accentColorArgb: Long = DEFAULT_ACCENT_ARGB,
     currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     workshopName: String = "",
     content: @Composable () -> Unit,
@@ -354,7 +357,7 @@ fun BoxMakingTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    WorkshopColors.applyPalette(dark)
+    WorkshopColors.applyPalette(dark, accentColorArgb)
     // حرکت کاهش‌یافته سیستم: مقیاس انیمیشن صفر یعنی کاربر حرکت را در
     // تنظیمات اندروید خاموش کرده؛ مشخصات حرکت برنامه فوری می‌شوند.
     val context = LocalContext.current
@@ -372,7 +375,15 @@ fun BoxMakingTheme(
         LocalWorkshopName provides workshopName,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            // رنگ اصلی متریال هم از همان رنگ تأکید انتخابی می‌آید تا
+            // کامپوننت‌های پیش‌فرض (اسلایدر و نشانگر و مانندشان) از
+            // بقیه برنامه جدا نیفتند.
+            colorScheme = (if (dark) DarkColors else LightColors).copy(
+                primary = WorkshopColors.Kraft,
+                onPrimary = WorkshopColors.OnKraft,
+                primaryContainer = WorkshopColors.KraftSoft,
+                onPrimaryContainer = WorkshopColors.KraftDeep,
+            ),
             shapes = AppShapes,
             typography = appTypography(fontFamily),
         ) {

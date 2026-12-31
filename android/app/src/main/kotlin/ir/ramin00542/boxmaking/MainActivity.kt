@@ -245,6 +245,7 @@ class MainActivity : ComponentActivity() {
             BoxMakingTheme(
                 fontFamily = Vazirmatn,
                 themeMode = settings.themeMode,
+                accentColorArgb = settings.accentColorArgb,
                 currencyUnit = settings.currencyUnit,
                 workshopName = settings.workshopName,
             ) {

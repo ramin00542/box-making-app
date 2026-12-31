@@ -11,6 +11,8 @@ import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.ThemeMode
+import ir.ramin00542.boxmaking.core.common.DEFAULT_ACCENT_ARGB
+import ir.ramin00542.boxmaking.core.common.normalizeAccentArgb
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +38,11 @@ class SettingsRepositoryImpl @Inject constructor(
     private fun read(): AppSettings = AppSettings(
         workshopName = preferences.getString(KEY_WORKSHOP_NAME, "").orEmpty(),
         themeMode = ThemeMode.fromValue(preferences.getString(KEY_THEME, null)),
+        // رنگ تأکید ذخیره‌شده؛ نبودنش یعنی لیمویی پیش‌فرض و آلفایش
+        // همیشه کامل می‌شود تا مقدار قدیمی یا خراب رنگ شفاف نسازد.
+        accentColorArgb = normalizeAccentArgb(
+            preferences.getLong(KEY_ACCENT_COLOR, DEFAULT_ACCENT_ARGB),
+        ),
         currencyUnit = CurrencyUnit.fromValue(
             preferences.getString(KEY_CURRENCY, null),
         ),
@@ -62,6 +69,7 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.edit()
                 .putString(KEY_WORKSHOP_NAME, next.workshopName)
                 .putString(KEY_THEME, next.themeMode.value)
+                .putLong(KEY_ACCENT_COLOR, normalizeAccentArgb(next.accentColorArgb))
                 .putString(KEY_CURRENCY, next.currencyUnit.value)
                 .putString(KEY_DEFAULT_BLADE, next.defaultBladeType?.value)
                 .putString(KEY_DEFAULT_INVOICE_NOTES, next.defaultInvoiceNotes)
@@ -85,6 +93,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val PREFERENCES_NAME = "box-making-settings"
         const val KEY_WORKSHOP_NAME = "workshop_name"
         const val KEY_THEME = "theme_mode"
+        const val KEY_ACCENT_COLOR = "accent_color_argb"
         const val KEY_CURRENCY = "currency_unit"
         const val KEY_DEFAULT_BLADE = "default_blade_type"
         const val KEY_DEFAULT_INVOICE_NOTES = "default_invoice_notes"

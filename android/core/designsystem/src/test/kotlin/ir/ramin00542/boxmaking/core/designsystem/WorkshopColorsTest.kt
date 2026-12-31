@@ -74,6 +74,30 @@ class WorkshopColorsTest {
     }
 
     @Test
+    fun `رنگ تأکید دلخواه در هر دو تم خوانا است و وضعیت‌ها ثابت‌اند`() {
+        // آسمانی آماده و یک رنگ دلخواه خیلی تیره؛ هر دو باید روی
+        // کارت و زمینه نرم و زیر متن دکمه کنتراست AA بگیرند.
+        listOf(0xFF38BDF8L, 0xFF0B1D5CL).forEach { accent ->
+            WorkshopColors.applyPalette(dark = true, accentArgb = accent)
+            assertReadablePairs()
+            // رنگ‌های وضعیت با انتخاب کاربر عوض نمی‌شوند.
+            assertEquals(Color(0xFF34D399), WorkshopColors.Ok)
+            assertEquals(Color(0xFFFFAD1F), WorkshopColors.Warn)
+            assertEquals(Color(0xFFFF8A75), WorkshopColors.Danger)
+
+            WorkshopColors.applyPalette(dark = false, accentArgb = accent)
+            assertReadablePairs()
+            assertEquals(Color(0xFF047857), WorkshopColors.Ok)
+            assertEquals(Color(0xFF92400E), WorkshopColors.Warn)
+            assertEquals(Color(0xFFB42318), WorkshopColors.Danger)
+        }
+        // برگشت به پیش‌فرض لیمویی دقیقاً همان پالت همیشگی است.
+        WorkshopColors.applyPalette(dark = true)
+        assertEquals(Color(0xFFC8F542), WorkshopColors.Kraft)
+        assertEquals(Color(0xFF111111), WorkshopColors.OnKraft)
+    }
+
+    @Test
     fun `رنگ برش‌های دونات روی کارت هر دو تم خوانا است`() {
         listOf(true, false).forEach { dark ->
             WorkshopColors.applyPalette(dark = dark)

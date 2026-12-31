@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.ThemeMode
+import ir.ramin00542.boxmaking.core.common.normalizeAccentArgb
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
@@ -22,6 +23,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) =
         settingsRepository.update { it.copy(themeMode = mode) }
+
+    fun setAccentColor(argb: Long) =
+        settingsRepository.update {
+            it.copy(accentColorArgb = normalizeAccentArgb(argb))
+        }
 
     fun setCurrencyUnit(unit: CurrencyUnit) =
         settingsRepository.update { it.copy(currencyUnit = unit) }

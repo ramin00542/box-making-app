@@ -2,6 +2,7 @@ package ir.ramin00542.boxmaking.feature.settings
 
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.DEFAULT_ACCENT_ARGB
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsViewModel
@@ -34,6 +35,20 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(CurrencyUnit.RIAL, settings.currencyUnit)
         assertEquals("کارگاه نمونه", settings.workshopName)
+    }
+
+    @Test
+    fun `رنگ تأکید انتخابی ذخیره می‌شود و پیش‌فرض لیمویی است`() {
+        val viewModel = SettingsViewModel(FakeSettingsRepository())
+
+        assertEquals(DEFAULT_ACCENT_ARGB, viewModel.settings.value.accentColorArgb)
+
+        viewModel.setAccentColor(0xFF38BDF8L)
+        assertEquals(0xFF38BDF8L, viewModel.settings.value.accentColorArgb)
+
+        // آلفای ناقص رنگ دلخواه کامل می‌شود تا رنگ شفاف ذخیره نشود.
+        viewModel.setAccentColor(0x00F472B6L)
+        assertEquals(0xFFF472B6L, viewModel.settings.value.accentColorArgb)
     }
 
     @Test

@@ -71,6 +71,7 @@ fun SettingsRoute(
         settings = settings,
         onWorkshopNameChange = viewModel::setWorkshopName,
         onThemeModeChange = viewModel::setThemeMode,
+        onAccentColorChange = viewModel::setAccentColor,
         onCurrencyUnitChange = viewModel::setCurrencyUnit,
         onDefaultBladeTypeChange = viewModel::setDefaultBladeType,
         onDefaultInvoiceNotesChange = viewModel::setDefaultInvoiceNotes,
@@ -98,6 +99,7 @@ fun ProfileRoute(
         settings = settings,
         onWorkshopNameChange = viewModel::setWorkshopName,
         onThemeModeChange = viewModel::setThemeMode,
+        onAccentColorChange = viewModel::setAccentColor,
         onCurrencyUnitChange = viewModel::setCurrencyUnit,
         onDefaultBladeTypeChange = viewModel::setDefaultBladeType,
         onDefaultInvoiceNotesChange = viewModel::setDefaultInvoiceNotes,
@@ -117,6 +119,7 @@ fun SettingsScreen(
     settings: AppSettings,
     onWorkshopNameChange: (String) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onAccentColorChange: (Long) -> Unit = {},
     onCurrencyUnitChange: (CurrencyUnit) -> Unit,
     onDefaultBladeTypeChange: (BladeType?) -> Unit,
     onDefaultInvoiceNotesChange: (String) -> Unit = {},
@@ -197,7 +200,7 @@ fun SettingsScreen(
                     text = when (settings.themeMode) {
                         ThemeMode.SYSTEM -> "تم سیستم"
                         ThemeMode.LIGHT -> "تم روشن"
-                        ThemeMode.DARK -> "تم تیره مشکی و سبز لیمویی"
+                        ThemeMode.DARK -> "تم تیره"
                     },
                     color = WorkshopColors.Ok,
                 )
@@ -335,10 +338,14 @@ fun SettingsScreen(
                     label = "تم برنامه",
                     selectedIndex = ThemeMode.entries.indexOf(settings.themeMode),
                     options = listOf("سیستم", "روشن", "تیره"),
-                    helper = "تم تیره مشکی و سبز لیمویی کارگاه است",
+                    helper = "رنگ تأکید هر دو تم از پالت زیر انتخاب می‌شود",
                     onSelectIndex = { index ->
                         onThemeModeChange(ThemeMode.entries[index])
                     },
+                )
+                AccentColorPicker(
+                    selectedArgb = settings.accentColorArgb,
+                    onAccentColorChange = onAccentColorChange,
                 )
                 WorkshopSegmentedSelector(
                     label = "واحد پول",

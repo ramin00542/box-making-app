@@ -49,6 +49,11 @@ enum class BladeType(val value: String, val label: String, val thicknessMm: Doub
 data class AppSettings(
     val workshopName: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /**
+     * رنگ تأکید انتخابی کاربر به صورت ARGB؛ پیش‌فرض لیمویی برنامه
+     * است و نسخه خوانای هر تم از آن مشتق می‌شود (AccentColor.kt).
+     */
+    val accentColorArgb: Long = DEFAULT_ACCENT_ARGB,
     val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val defaultBladeType: BladeType? = null,
     /** توضیحات پیش‌فرضی که در سند تازه از اول نوشته شده است. */

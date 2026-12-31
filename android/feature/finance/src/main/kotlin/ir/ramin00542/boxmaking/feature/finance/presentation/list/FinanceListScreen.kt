@@ -30,16 +30,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -231,17 +226,29 @@ fun FinanceListScreen(
         )
     }
     if (periodSheetOpen) {
-        PeriodPickerSheet(
-            selected = uiState.period,
+        ReportPeriodSheet(
+            period = uiState.period,
             reportYear = uiState.reportYear,
             reportMonth = uiState.reportMonth,
+            customFrom = uiState.customFrom,
+            customTo = uiState.customTo,
             onDismiss = { periodSheetOpen = false },
-            onSelect = { period ->
+            onSelectPeriod = { period ->
                 onPeriodChange(period)
                 periodSheetOpen = false
             },
             onSelectMonth = { year, month ->
                 onReportMonthChange(year, month)
+                periodSheetOpen = false
+            },
+            onSelectCustom = { from, to ->
+                // هر دو سر بازه با هم اعمال می‌شود تا گزارش روی
+                // بازه نیمه‌کاره نرود؛ فیلدهای زیر دکمه هم همان را
+                // نشان می‌دهند.
+                customFrom = from
+                customTo = to
+                onCustomFromChange(from)
+                onCustomToChange(to)
                 periodSheetOpen = false
             },
         )
@@ -268,10 +275,20 @@ fun FinanceListScreen(
                 // برگه پایینی انتخاب می‌شود و فیلترها همان پنل قبلی را
                 // باز و بسته می‌کند.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // برچسب دکمه از همان منطق برگه دوره می‌آید تا
+                    // با انتخاب واقعی هم‌خوان بماند: ماه مشخص نام
+                    // ماه، بازه دلخواه هر دو تاریخش.
+                    val periodLabel = reportPeriodButtonLabel(
+                        period = uiState.period,
+                        reportYear = uiState.reportYear,
+                        reportMonth = uiState.reportMonth,
+                        customFrom = uiState.customFrom,
+                        customTo = uiState.customTo,
+                    )
                     FilterDropdownPill(
-                        text = "دوره: ${if (uiState.reportYear != null) uiState.range.label else uiState.period.label}",
+                        text = "دوره: $periodLabel",
                         contentDescription =
-                            "فیلتر دوره گزارش: ${uiState.range.label}",
+                            "فیلتر دوره گزارش: $periodLabel",
                         selected = true,
                         onClick = { periodSheetOpen = true },
                         modifier = Modifier.weight(1f),
@@ -716,97 +733,6 @@ private fun FilterDropdownPill(
             tint = if (selected) WorkshopColors.OnKraft else WorkshopColors.KraftDeep,
             modifier = Modifier.size(20.dp),
         )
-    }
-}
-
-/** برگه پایینی انتخاب دوره گزارش؛ گزینه انتخاب‌شده تیک و نشان دارد. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PeriodPickerSheet(
-    selected: FinancePeriod,
-    reportYear: Int?,
-    reportMonth: Int?,
-    onDismiss: () -> Unit,
-    onSelect: (FinancePeriod) -> Unit,
-    onSelectMonth: (Int, Int) -> Unit,
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = WorkshopColors.SheetSurface,
-        scrimColor = Color.Black.copy(alpha = 0.62f),
-        dragHandle = { WorkshopSheetDragHandle() },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "دوره گزارش",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                text = "یا ماه گزارش را با چرخ ماه انتخاب کن؛ بازه " +
-                    "دقیقاً همان ماه شمسی می‌شود.",
-                color = WorkshopColors.Muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val today = FinanceCalculator.millisToJalali(
-                System.currentTimeMillis(),
-            )
-            JalaliMonthWheel(
-                selectedYear = reportYear ?: today.year,
-                selectedMonth = reportMonth ?: today.month,
-                onSelectMonth = onSelectMonth,
-            )
-            FinancePeriod.entries.forEach { period ->
-                val isSelected = reportYear == null && period == selected
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            if (isSelected) {
-                                WorkshopColors.KraftSoft
-                            } else {
-                                WorkshopColors.Surface2
-                            },
-                        )
-                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
-                        .semantics {
-                            role = Role.Button
-                            this.selected = isSelected
-                            contentDescription = "دوره گزارش: ${period.label}"
-                        }
-                        .clickable { onSelect(period) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = period.label,
-                        modifier = Modifier.weight(1f),
-                        fontWeight = FontWeight.Bold,
-                        color = WorkshopColors.Ink,
-                        maxLines = 1,
-                    )
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = "انتخاب‌شده",
-                            tint = WorkshopColors.KraftDeep,
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
     }
 }
 
