@@ -122,10 +122,10 @@ object WorkshopColors {
         if (paletteKey == key) return
         paletteKey = key
         if (dark) {
-            // قاب مشکی دور محتوا حذف شد: پس‌زمینه همان رنگ سطح
-            // کارت است تا کارت‌ها مستقیم روی پس‌زمینه بنشینند و
-            // حاشیه #262626 خود کارت مرز آن‌ها باشد.
-            Bg = Color(0xFF151515)
+            // پس‌زمینه اصلی مشکی طرح کاربر است و کارت #151515 با
+            // حاشیه #262626 مستقیم روی آن می‌نشیند؛ هیچ قاب یا
+            // کانتینری دور کل محتوای صفحه نیست.
+            Bg = Color(0xFF000000)
             Surface = Color(0xFF151515)
             Surface2 = Color(0xFF1F1F1F)
             Ink = Color(0xFFF2F2F2)
@@ -298,7 +298,7 @@ private val DarkColors = darkColorScheme(
     onSecondary = Color(0xFF141414),
     secondaryContainer = Color(0xFF1F1F1F),
     onSecondaryContainer = Color(0xFFF2F2F2),
-    background = Color(0xFF151515),
+    background = Color(0xFF000000),
     onBackground = Color(0xFFF2F2F2),
     surface = Color(0xFF151515),
     onSurface = Color(0xFFF2F2F2),

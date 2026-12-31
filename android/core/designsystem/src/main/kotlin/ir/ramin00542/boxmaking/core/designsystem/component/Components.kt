@@ -456,13 +456,16 @@ fun WorkshopCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cardShape = RoundedCornerShape(WorkshopSizes.CardRadius)
+    // قاب دور بخش حذف شد: کارت غیرقابل‌لمس (خلاصه و بخش صفحه) هیچ
+    // پس‌زمینه و حاشیه و گوشه گردی ندارد و محتوا مستقیم روی
+    // پس‌زمینه اصلی صفحه است؛ فقط کارت قابل‌لمس فهرست سطح و حاشیه
+    // خودش را نگه می‌دارد تا معلوم باشد زده می‌شود.
+    val framed = onClick != null
     Box(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (glass) {
-                    Modifier.workshopGlass(cardShape, prominent = true)
-                } else {
+                if (onClick != null) {
                     Modifier
                         .clip(cardShape)
                         .background(WorkshopColors.Surface)
@@ -471,6 +474,8 @@ fun WorkshopCard(
                             WorkshopColors.Line,
                             cardShape,
                         )
+                } else {
+                    Modifier
                 },
             )
             .then(
@@ -482,7 +487,9 @@ fun WorkshopCard(
             ),
     ) {
         Column(
-            modifier = Modifier.padding(WorkshopSizes.CardPadding),
+            modifier = Modifier.padding(
+                if (framed) WorkshopSizes.CardPadding else 0.dp,
+            ),
             content = content,
         )
     }
@@ -766,18 +773,11 @@ fun FormSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
-            .background(WorkshopColors.Surface)
-            .border(
-                1.dp,
-                WorkshopColors.Line.copy(alpha = 0.35f),
-                RoundedCornerShape(WorkshopSizes.CardRadius),
-            ),
-    ) {
-        Column(modifier = Modifier.padding(WorkshopSizes.CardPadding)) {
+    // بخش فرم قاب ندارد: نه پس‌زمینه، نه حاشیه، نه گوشه گرد دور
+    // کل بخش؛ عنوان و فیلدها مستقیم روی پس‌زمینه اصلی صفحه‌اند و
+    // فقط خود فیلدها سطح داخلی خودشان را دارند.
+    Box(modifier = modifier.fillMaxWidth()) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
