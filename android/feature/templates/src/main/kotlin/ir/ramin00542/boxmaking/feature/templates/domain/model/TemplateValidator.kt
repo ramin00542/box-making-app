@@ -35,9 +35,26 @@ object TemplateValidator {
         positive("sheetWidthMm", "عرض ورق", template.sheetWidthMm)
         positive("sheetHeightMm", "طول ورق", template.sheetHeightMm)
         positive("thicknessMm", "ضخامت", template.thicknessMm)
+        positive("glossLengthMm", "طول گلاسه", template.glossLengthMm)
+        positive("glossWidthMm", "عرض گلاسه", template.glossWidthMm)
+        // ابعاد سلفون خالی مجاز است؛ اگر وارد شده باشد باید مثبت باشد.
+        positive(
+            "cellophaneLengthMm",
+            "طول سلفون",
+            template.cellophaneLengthMm,
+        )
+        positive(
+            "cellophaneWidthMm",
+            "عرض سلفون",
+            template.cellophaneWidthMm,
+        )
 
         if (template.perSheet != null && template.perSheet <= 0) {
             errors["perSheet"] = "تعداد در هر ورق باید بزرگ‌تر از صفر باشد."
+        }
+        if (template.perGloss != null && template.perGloss <= 0) {
+            errors["perGloss"] =
+                "تعداد از هر گلاسه باید بزرگ‌تر از صفر باشد."
         }
         if (template.madeCost != null && template.madeCost < 0) {
             errors["madeCost"] = "هزینه ساخت نمی‌تواند منفی باشد."

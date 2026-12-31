@@ -15,9 +15,14 @@ class WorkshopSizesTest {
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
         assertEquals(56.dp, WorkshopSizes.BottomNavHeight)
         assertEquals(46.dp, WorkshopSizes.SearchHeight)
-        // بازطراحی نمونه مرجع: ناوبری شناور پایین‌تر می‌نشیند و
-        // پدینگ پایین فهرست برای دکمه + بیشتر شد.
-        assertEquals(96.dp, WorkshopSizes.ListBottomPadding)
+        // پدینگ پایین اسکرول فهرست تب‌ها منوی شناور و دکمه + بالای
+        // آن و فاصله امن را پوشش می‌دهد تا آخرین کارت زیرشان نرود.
+        assertEquals(
+            WorkshopSizes.BottomNavHeight +
+                WorkshopSizes.BottomNavBottomPadding + 78.dp,
+            WorkshopSizes.ListBottomPadding,
+        )
+        assertEquals(144.dp, WorkshopSizes.ListBottomPadding)
         assertEquals(48.dp, WorkshopSizes.HeaderActionHeight)
     }
 

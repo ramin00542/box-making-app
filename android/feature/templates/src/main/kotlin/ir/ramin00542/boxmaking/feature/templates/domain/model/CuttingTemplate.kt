@@ -50,8 +50,22 @@ data class CuttingTemplate(
     val sheetHeightMm: Double? = null,
     val perSheet: Int? = null,
     val material: String? = null,
+    /** ضخامت قدیمی؛ از فرم حذف شده ولی داده قالب‌های قبلی حفظ می‌شود. */
     val thicknessMm: Double? = null,
+    /** چاپ و روکش قدیمی؛ از فرم حذف شده ولی داده قبلی حفظ می‌شود. */
     val printCoating: String? = null,
+    /** اندازه گلاسه و مقوای خریداری‌شده (میلی‌متر). */
+    val glossLengthMm: Double? = null,
+    val glossWidthMm: Double? = null,
+    /** از هر گلاسه چند عدد درمی‌آید. */
+    val perGloss: Int? = null,
+    /** سلفون دارد یا نه؛ null یعنی هنوز انتخاب نشده. */
+    val hasCellophane: Boolean? = null,
+    /** اندازه سلفون (میلی‌متر)؛ فقط وقتی سلفون دارد. */
+    val cellophaneLengthMm: Double? = null,
+    val cellophaneWidthMm: Double? = null,
+    /** نوع چاپ از لیست سفارشی کاربر؛ null یعنی ثبت نشده. */
+    val printType: String? = null,
     val storageLocation: String? = null,
     val madeAt: Long? = null,
     val maker: String? = null,

@@ -162,6 +162,16 @@ fun BoxTypeOptionField(
     onDeleteOption: suspend (Long) -> Boolean,
     modifier: Modifier = Modifier,
     label: String = "نوع جعبه",
+    /** متن فیلد وقتی چیزی انتخاب نشده است. */
+    placeholderText: String = "انتخاب نوع جعبه",
+    /** متن برگه وقتی لیست کاربر هنوز خالی است. */
+    emptyListText: String =
+        "هنوز گزینه‌ای نساخته‌ای. اولین نوع جعبه را پایین اضافه کن.",
+    /** نمونه داخل فیلد افزودن گزینه تازه. */
+    addPlaceholderText: String = "مثل درب‌دار، کشویی…",
+    /** انتخاب اختیاری است و می‌شود خالی‌اش کرد (مثل نوع چاپ). */
+    allowClear: Boolean = false,
+    clearText: String = "بدون انتخاب",
     // وقتی گزینه انتخاب‌شده ویرایش نام می‌شود، مقدار فرم بدون بسته‌شدن
     // برگه تازه می‌شود تا مدیریت لیست ادامه پیدا کند.
     onSelectedValueRenamed: (String) -> Unit = onSelect,
@@ -213,7 +223,7 @@ fun BoxTypeOptionField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = selectedValue.ifBlank { "انتخاب نوع جعبه" },
+                text = selectedValue.ifBlank { placeholderText },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (selectedValue.isBlank()) {
                     WorkshopColors.Muted
@@ -273,6 +283,10 @@ fun BoxTypeOptionField(
         ) {
             BoxTypeOptionSheet(
                 label = label,
+                emptyListText = emptyListText,
+                addPlaceholderText = addPlaceholderText,
+                allowClear = allowClear,
+                clearText = clearText,
                 selectedValue = selectedValue,
                 options = options,
                 onSelect = { value ->
@@ -292,6 +306,10 @@ fun BoxTypeOptionField(
 @Composable
 private fun BoxTypeOptionSheet(
     label: String,
+    emptyListText: String,
+    addPlaceholderText: String,
+    allowClear: Boolean,
+    clearText: String,
     selectedValue: String,
     options: List<CustomOptionItem>?,
     onSelect: (String) -> Unit,
@@ -381,9 +399,19 @@ private fun BoxTypeOptionSheet(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
+            if (allowClear && selectedValue.isNotBlank()) {
+                // انتخاب اختیاری (مثل نوع چاپ) خالی هم می‌شود.
+                BoxTypeOptionRow(
+                    text = clearText,
+                    selected = false,
+                    badge = null,
+                    onClick = { onSelect("") },
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
             if (loadedOptions.isEmpty()) {
                 Text(
-                    text = "هنوز گزینه‌ای نساخته‌ای. اولین نوع جعبه را پایین اضافه کن.",
+                    text = emptyListText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = WorkshopColors.Muted,
                     modifier = Modifier.padding(vertical = 10.dp),
@@ -494,7 +522,7 @@ private fun BoxTypeOptionSheet(
                 label = "گزینه تازه",
                 value = addText,
                 error = addError,
-                placeholder = "مثل درب‌دار، کشویی…",
+                placeholder = addPlaceholderText,
                 onValueChange = { value ->
                     addText = value
                     addError = null

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,8 +21,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,12 +45,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
-import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabBottomPadding
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
@@ -254,21 +249,80 @@ fun TemplateDetailScreen(
             }
 
             if (!template.material.isNullOrBlank() ||
+                !template.printType.isNullOrBlank() ||
                 template.thicknessMm != null ||
                 !template.printCoating.isNullOrBlank()
             ) {
-                FormSection(title = "جنس و چاپ") {
+                FormSection(title = "جنس و چاپ (نوع چاپ)") {
                     if (!template.material.isNullOrBlank()) {
-                        KpiRow(label = "جنس مقوا یا کارتن", value = template.material)
+                        KpiRow(
+                            label = "مقوا یا کارتن (چاپ)",
+                            value = template.material,
+                        )
                     }
+                    if (!template.printType.isNullOrBlank()) {
+                        KpiRow(label = "نوع چاپ", value = template.printType)
+                    }
+                    // ضخامت و چاپ و روکش از فرم حذف شده‌اند؛ مقدار قدیمی
+                    // قالب‌های قبلی با برچسب روشن اینجا دیده می‌شود.
                     if (template.thicknessMm != null) {
                         KpiRow(
-                            label = "ضخامت",
+                            label = "ضخامت (قدیمی)",
                             value = template.thicknessMm.mmText(),
                         )
                     }
                     if (!template.printCoating.isNullOrBlank()) {
-                        KpiRow(label = "چاپ و روکش", value = template.printCoating)
+                        KpiRow(
+                            label = "چاپ و روکش (قدیمی)",
+                            value = template.printCoating,
+                        )
+                    }
+                }
+            }
+
+            if (template.glossLengthMm != null ||
+                template.glossWidthMm != null ||
+                template.perGloss != null
+            ) {
+                FormSection(title = "اندازه گلاسه و مقوای خریداری‌شده") {
+                    KpiRow(
+                        label = "طول گلاسه",
+                        value = template.glossLengthMm.mmText(),
+                    )
+                    KpiRow(
+                        label = "عرض گلاسه",
+                        value = template.glossWidthMm.mmText(),
+                    )
+                    KpiRow(
+                        label = "از هر گلاسه چند عدد درمی‌آید",
+                        value = template.perGloss?.toPersianText()
+                            ?: "ثبت نشده",
+                    )
+                }
+            }
+
+            if (template.hasCellophane != null ||
+                template.cellophaneLengthMm != null ||
+                template.cellophaneWidthMm != null
+            ) {
+                FormSection(title = "سلفون") {
+                    KpiRow(
+                        label = "سلفون",
+                        value = when (template.hasCellophane) {
+                            true -> "دارد"
+                            false -> "ندارد"
+                            null -> "ثبت نشده"
+                        },
+                    )
+                    if (template.hasCellophane == true) {
+                        KpiRow(
+                            label = "طول سلفون",
+                            value = template.cellophaneLengthMm.mmText(),
+                        )
+                        KpiRow(
+                            label = "عرض سلفون",
+                            value = template.cellophaneWidthMm.mmText(),
+                        )
                     }
                 }
             }
@@ -328,38 +382,25 @@ fun TemplateDetailScreen(
                 }
             }
 
+            // بخش عکس یا نقشه داخل مشخصات قالب می‌ماند و فقط نمایش
+            // است؛ اقدام‌هایش در دکمه شناور اقدام‌هاست.
             FormSection(title = "عکس یا نقشه قالب") {
-                WorkshopPhotoField(
-                    label = "عکس یا نقشه قالب",
-                    photoPath = template.photoPath,
-                    directoryName = "template-photos",
-                    helper = "عکس قالب یا نقشه‌اش از گالری یا فایل انتخاب " +
-                        "می‌شود و داخل برنامه نگه داشته می‌شود؛ حداکثر ۱۰ مگابایت.",
-                    enabled = !uiState.isBusy,
-                    // فایل قبلی بعد از ذخیره موفق مسیر تازه پاک می‌شود.
-                    deleteFileOnRemove = false,
-                    onPhotoPathChange = onPhotoPathChange,
-                )
+                TemplatePhotoDisplay(photoPath = template.photoPath)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryPillButton(
-                    text = "ویرایش قالب",
-                    onClick = onEdit,
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Edit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DangerPillButton(
-                    text = "حذف",
-                    onClick = { showDeleteConfirm = true },
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Delete,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(ExpandableFabBottomPadding))
         }
+    }
+    if (template != null && !uiState.isLoading) {
+        // ویرایش قالب، اقدام‌های عکس یا نقشه و حذف قالب در دکمه
+        // شناور بازشونده سمت چپ پایین؛ هیچ اقدامی گم نشده است.
+        TemplateDetailFab(
+            photoPath = template.photoPath,
+            enabled = !uiState.isBusy,
+            onEdit = onEdit,
+            onDeleteTemplateRequest = { showDeleteConfirm = true },
+            onPhotoPathChange = onPhotoPathChange,
+        )
     }
     }
 

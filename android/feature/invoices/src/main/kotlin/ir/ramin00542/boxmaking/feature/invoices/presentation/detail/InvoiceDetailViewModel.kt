@@ -215,7 +215,13 @@ class InvoiceDetailViewModel @Inject constructor(
         val amount = check.amountToman
         if (check.error != null) {
             local.update {
-                it.copy(paymentError = check.error, paymentDone = false)
+                it.copy(
+                    paymentError = rialMultipleOfTenError(
+                        raw = local.value.paymentText,
+                        unit = unit,
+                    ) ?: check.error,
+                    paymentDone = false,
+                )
             }
             return
         }

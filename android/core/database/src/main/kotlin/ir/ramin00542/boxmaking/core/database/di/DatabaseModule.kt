@@ -25,6 +25,7 @@ import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_4_5
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_5_6
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_6_7
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_7_8
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_8_9
 import javax.inject.Singleton
 
 @Module
@@ -48,6 +49,7 @@ object DatabaseModule {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
             .addCallback(
                 object : RoomDatabase.Callback() {

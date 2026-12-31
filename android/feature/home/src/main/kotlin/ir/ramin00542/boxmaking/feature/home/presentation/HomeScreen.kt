@@ -134,6 +134,10 @@ fun HomeScreen(
             invoice.customerName.contains(searchQuery.trim())
     }
 
+    // محتوا تمام‌قد پشت دکمه‌های پایین خانه و منوی شناور تب‌ها
+    // می‌رود؛ پس‌زمینه یکدست است و نوار خالی جدا نیست. آخرین کارت
+    // با پدینگ پایین اسکرول بالای هر دو دیده می‌شود.
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().scrollChrome(chromeState)) {
         CollapsibleChrome(
             visible = chromeState.visible || searchExpanded ||
@@ -356,20 +360,31 @@ fun HomeScreen(
                 }
             }
             item(key = "bottom") {
-                // پدینگ کافی تا آخرین کارت زیر دکمه‌های ثابت پایین نرود.
-                Spacer(modifier = Modifier.height(WorkshopSpacing.CardGap))
+                // پدینگ پایین اسکرول: منوی شناور و دکمه‌های پایین
+                // خانه و فاصله امن؛ آخرین کارت بالای هر دو می‌ایستد.
+                Spacer(
+                    modifier = Modifier.height(
+                        WorkshopSizes.BottomNavHeight +
+                            WorkshopSizes.BottomNavBottomPadding + 138.dp,
+                    ),
+                )
             }
         }
         }
-        // سه دکمه سریع و شروع سفارش ثابت پایین خانه و بالای منوی
-        // پایین‌اند؛ داخل اسکرول نیستند تا زیر محتوا گم نشوند و قاب
-        // سیاه پشتشان نیست، فقط خود دکمه‌ها دیده می‌شوند.
+    }
+        // سه دکمه سریع و شروع سفارش شناور پایین خانه و بالای منوی
+        // تب‌ها‌اند؛ داخل اسکرول نیستند تا زیر محتوا گم نشوند و قاب
+        // یا نوار سیاه پشتشان نیست، فقط خود دکمه‌ها روی محتوا دیده
+        // می‌شوند.
         Column(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(
-                    horizontal = WorkshopSpacing.ScreenHorizontal,
-                    vertical = 10.dp,
+                    start = WorkshopSpacing.ScreenHorizontal,
+                    end = WorkshopSpacing.ScreenHorizontal,
+                    bottom = WorkshopSizes.BottomNavHeight +
+                        WorkshopSizes.BottomNavBottomPadding + 10.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

@@ -812,6 +812,136 @@ class DatabaseMigrationTest {
             }
     }
 
+    @Test
+    fun migrate8To9_preservesTemplateAndAddsGlossCellophanePrintType() {
+        helper.createDatabase(TEST_DB, 8).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            execSQL(
+                "UPDATE cutting_templates SET bladeType = '2pt', " +
+                    "photoPath = 'templates/d101.jpg', isStarred = 1 " +
+                    "WHERE id = 1",
+            )
+            execSQL(
+                "INSERT INTO custom_options (listKey, value, sortOrder, createdAt) " +
+                    "VALUES ('box_type', 'کشویی', 0, 7000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 9, true, MIGRATION_8_9)
+
+        // قالب قبلی با همه داده‌اش مانده؛ از جمله ضخامت و چاپ و روکش
+        // قدیمی و عکس و ستاره. ستون‌های تازه «ثبت نشده» (null) هستند.
+        assertEquals(2, count(db, "cutting_templates"))
+        db.query(
+            "SELECT code, name, material, thicknessMm, printCoating, " +
+                "bladeType, photoPath, isStarred, glossLengthMm, " +
+                "glossWidthMm, perGloss, hasCellophane, " +
+                "cellophaneLengthMm, cellophaneWidthMm, printType " +
+                "FROM cutting_templates WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("D-101", cursor.getString(0))
+            assertEquals("قالب جعبه پستی", cursor.getString(1))
+            assertEquals("مقوای سه‌لا", cursor.getString(2))
+            assertEquals(1.5, cursor.getDouble(3), 0.0)
+            assertTrue(cursor.isNull(4))
+            assertEquals("2pt", cursor.getString(5))
+            assertEquals("templates/d101.jpg", cursor.getString(6))
+            assertEquals(1, cursor.getInt(7))
+            for (index in 8..14) {
+                assertTrue("ستون تازه $index باید null باشد", cursor.isNull(index))
+            }
+        }
+        // گزینه سفارشی قبلی مانده و لیست نوع چاپ seedی ندارد.
+        assertEquals(1, count(db, "custom_options"))
+        assertEquals(
+            0L,
+            singleLong(
+                db,
+                "SELECT COUNT(*) FROM custom_options " +
+                    "WHERE listKey = 'print_type'",
+            ),
+        )
+
+        // مقدارهای تازه ذخیره و خوانده می‌شوند؛ سلفون دارد با ابعادش.
+        db.execSQL(
+            "UPDATE cutting_templates SET glossLengthMm = 700.0, " +
+                "glossWidthMm = 500.0, perGloss = 6, hasCellophane = 1, " +
+                "cellophaneLengthMm = 720.0, cellophaneWidthMm = 520.0, " +
+                "printType = 'افست' WHERE id = 1",
+        )
+        db.execSQL(
+            "UPDATE cutting_templates SET hasCellophane = 0 WHERE id = 2",
+        )
+        db.query(
+            "SELECT glossLengthMm, glossWidthMm, perGloss, hasCellophane, " +
+                "cellophaneLengthMm, cellophaneWidthMm, printType " +
+                "FROM cutting_templates WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(700.0, cursor.getDouble(0), 0.0)
+            assertEquals(500.0, cursor.getDouble(1), 0.0)
+            assertEquals(6, cursor.getInt(2))
+            assertEquals(1, cursor.getInt(3))
+            assertEquals(720.0, cursor.getDouble(4), 0.0)
+            assertEquals(520.0, cursor.getDouble(5), 0.0)
+            assertEquals("افست", cursor.getString(6))
+        }
+        assertEquals(
+            0L,
+            singleLong(
+                db,
+                "SELECT hasCellophane FROM cutting_templates WHERE id = 2",
+            ),
+        )
+        // گزینه نوع چاپ در همان جدول با کلید خودش می‌نشیند.
+        db.execSQL(
+            "INSERT INTO custom_options (listKey, value, sortOrder, createdAt) " +
+                "VALUES ('print_type', 'افست', 0, 8000)",
+        )
+        assertEquals(2, count(db, "custom_options"))
+    }
+
+    @Test
+    fun migrate1To9_preservesTemplates() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertTemplateV1(this)
+            insertMinimalTemplateV1(this)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            9,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+        )
+
+        assertEquals(2, count(db, "cutting_templates"))
+        assertEquals(0, count(db, "custom_options"))
+        assertEquals(11, count(db, "expense_categories"))
+        db.query(
+            "SELECT name, thicknessMm, glossLengthMm, hasCellophane, " +
+                "printType FROM cutting_templates WHERE id = 1",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("قالب جعبه پستی", cursor.getString(0))
+            assertEquals(1.5, cursor.getDouble(1), 0.0)
+            assertTrue(cursor.isNull(2))
+            assertTrue(cursor.isNull(3))
+            assertTrue(cursor.isNull(4))
+        }
+    }
+
     private fun insertTemplateV1(db: SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO cutting_templates (id, code, name, customerName, customerId, boxType, status, " +

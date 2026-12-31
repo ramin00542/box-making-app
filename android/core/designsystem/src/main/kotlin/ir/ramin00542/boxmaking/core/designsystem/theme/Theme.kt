@@ -255,8 +255,14 @@ object WorkshopSizes {
     val BottomNavBottomPadding = 10.dp
     val FieldHeight = 54.dp
 
-    /** پدینگ پایین فهرست تب‌ها؛ دکمه + شناور روی آخرین کارت نمی‌نشیند. */
-    val ListBottomPadding = 96.dp
+    /**
+     * پدینگ پایین اسکرول فهرست تب‌ها: منوی شناور پایین
+     * (ارتفاع + فاصله از پایین) و دکمه + بالای آن (۵۲ ارتفاع و
+     * ۱۰ فاصله) و ۱۶ فاصله امن؛ آخرین کارت کامل بالای هر دو
+     * دیده می‌شود و محتوا پشت منو هم پس‌زمینه یکدست دارد.
+     */
+    val ListBottomPadding: Dp =
+        BottomNavHeight + BottomNavBottomPadding + 78.dp
 }
 
 // رنگ‌های ثابت روشن؛ از WorkshopColors خوانده نمی‌شود چون آن پالت جاری

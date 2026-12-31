@@ -66,6 +66,9 @@ fun TemplateEditRoute(
     // گزینه‌های «نوع جعبه» ساخته کاربر؛ لیست از خالی شروع می‌شود.
     val boxTypeOptions by boxTypeOptionsViewModel.boxTypeOptions
         .collectAsStateWithLifecycle()
+    // گزینه‌های «نوع چاپ» ساخته کاربر؛ لیست از خالی شروع می‌شود.
+    val printTypeOptions by boxTypeOptionsViewModel.printTypeOptions
+        .collectAsStateWithLifecycle()
 
     // برگشت فقط یک بار: اگر کاربر در مکث «ذخیره شد» خودش برگردد،
     // برگشت خودکار صفحه زیرین را هم بیرون نمی‌اندازد.
@@ -88,6 +91,7 @@ fun TemplateEditRoute(
         uiState = uiState,
         customerOptions = customerOptions,
         boxTypeOptions = boxTypeOptions,
+        printTypeOptions = printTypeOptions,
         onUpdate = viewModel::update,
         onSave = viewModel::save,
         onBack = backOnce,
@@ -97,6 +101,11 @@ fun TemplateEditRoute(
         onRenameBoxType = boxTypeOptionsViewModel::renameBoxType,
         onCountBoxTypeUsage = boxTypeOptionsViewModel::countTemplatesUsingBoxType,
         onDeleteBoxType = boxTypeOptionsViewModel::deleteBoxType,
+        onAddPrintType = boxTypeOptionsViewModel::addPrintType,
+        onRenamePrintType = boxTypeOptionsViewModel::renamePrintType,
+        onCountPrintTypeUsage =
+            boxTypeOptionsViewModel::countTemplatesUsingPrintType,
+        onDeletePrintType = boxTypeOptionsViewModel::deletePrintType,
     )
 }
 
@@ -123,6 +132,19 @@ fun TemplateEditScreen(
         },
     onCountBoxTypeUsage: suspend (String) -> Int = { 0 },
     onDeleteBoxType: suspend (Long) -> Boolean = { false },
+    // گزینه‌های «نوع چاپ» ساخته کاربر؛ مثل نوع جعبه از خالی شروع می‌شود.
+    printTypeOptions: List<CustomOptionItem>? = null,
+    onAddPrintType: suspend (String) -> AddCustomOptionResult = {
+        AddCustomOptionResult.Failure("افزودن گزینه انجام نشد؛ دوباره تلاش کن.")
+    },
+    onRenamePrintType: suspend (Long, String) -> RenameCustomOptionResult =
+        { _, _ ->
+            RenameCustomOptionResult.Failure(
+                "ویرایش گزینه انجام نشد؛ دوباره تلاش کن.",
+            )
+        },
+    onCountPrintTypeUsage: suspend (String) -> Int = { 0 },
+    onDeletePrintType: suspend (Long) -> Boolean = { false },
 ) {
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
@@ -471,36 +493,43 @@ fun TemplateEditScreen(
                 }
             }
 
-            FormSection(title = "جنس و چاپ") {
+            FormSection(title = "جنس و چاپ (نوع چاپ)") {
                 WorkshopTextField(
-                    label = "جنس مقوا یا کارتن",
+                    label = "مقوا یا کارتن (چاپ)",
                     value = uiState.material,
                     onValueChange = { value -> onUpdate { it.copy(material = value) } },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
-                            label = "ضخامت (میلی‌متر)",
-                            value = uiState.thicknessMm,
-                            error = uiState.fieldErrors["thicknessMm"],
-                            keyboardType = KeyboardType.Decimal,
-                            onValueChange = { value ->
-                                onUpdate { it.copy(thicknessMm = value) }
-                            },
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
-                            label = "چاپ و روکش",
-                            value = uiState.printCoating,
-                            helper = "سلفون، یووی، طلاکوب…",
-                            onValueChange = { value ->
-                                onUpdate { it.copy(printCoating = value) }
-                            },
-                        )
-                    }
-                }
+                // نوع چاپ لیست سفارشی کاربر است، مثل نوع جعبه: یک بار
+                // اضافه می‌شود و ماندگار است؛ انتخابش اختیاری است.
+                // ضخامت و چاپ و روکش قدیمی از فرم حذف شده‌اند ولی داده
+                // قالب‌های قبلی در جزئیات قالب حفظ و دیده می‌شود.
+                BoxTypeOptionField(
+                    selectedValue = uiState.printType,
+                    options = printTypeOptions,
+                    error = uiState.fieldErrors["printType"],
+                    onSelect = { value ->
+                        onUpdate { it.copy(printType = value) }
+                    },
+                    onAddOption = onAddPrintType,
+                    onRenameOption = onRenamePrintType,
+                    onCountOptionUsage = onCountPrintTypeUsage,
+                    onDeleteOption = onDeletePrintType,
+                    label = "نوع چاپ",
+                    placeholderText = "انتخاب نوع چاپ (اختیاری)",
+                    emptyListText = "هنوز گزینه‌ای نساخته‌ای. " +
+                        "اولین نوع چاپ را پایین اضافه کن.",
+                    addPlaceholderText = "مثل افست، فلکسو…",
+                    allowClear = true,
+                    clearText = "بدون نوع چاپ",
+                    onSelectedValueRenamed = { value ->
+                        onUpdate { it.copy(printType = value) }
+                    },
+                )
             }
+
+            TemplateGlossSection(uiState = uiState, onUpdate = onUpdate)
+
+            TemplateCellophaneSection(uiState = uiState, onUpdate = onUpdate)
 
             FormSection(title = "نگهداری در کارگاه") {
                 WorkshopTextField(

@@ -12,7 +12,6 @@ import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
-import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_OTHER
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
@@ -41,7 +40,7 @@ data class ExpenseEditUiState(
     val amountText: String = "",
     val categoryName: String = "مقوا و ورق",
     val newCategoryText: String = "",
-    /** تیک‌های دسته تیغ و قالب و زینک و متن گزینه سایر آن. */
+    /** تیک‌های تیغ و قالب و زینک؛ متن «سایر» فقط یادگار خرج قدیمی است. */
     val bladeSelected: Set<String> = emptySet(),
     val bladeOtherText: String = "",
     val expenseAtMillis: Long? = null,
@@ -253,20 +252,8 @@ class ExpenseEditViewModel @Inject constructor(
         } else {
             null
         }
-        if (category == BLADE_CATEGORY_NAME &&
-            BLADE_CATEGORY_OTHER in state.bladeSelected &&
-            state.bladeOtherText.isBlank()
-        ) {
-            local.update {
-                it.copy(
-                    fieldErrors = mapOf(
-                        "categoryDetail" to
-                            "متن گزینه «سایر» دسته تیغ و قالب و زینک را بنویس.",
-                    ),
-                )
-            }
-            return
-        }
+        // «سایر» تازه انتخاب نمی‌شود؛ اگر از خرج قدیمی آمده باشد
+        // متنش در جزئیات حفظ می‌شود و ویرایش را قفل نمی‌کند.
         val recurringDay = state.recurringDayText.trim()
             .let { text ->
                 ir.ramin00542.boxmaking.core.common.normalizeNumberText(text)

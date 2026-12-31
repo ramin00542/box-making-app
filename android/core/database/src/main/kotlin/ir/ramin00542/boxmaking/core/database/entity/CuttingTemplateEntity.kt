@@ -48,4 +48,16 @@ data class CuttingTemplateEntity(
     val photoPath: String? = null,
     /** قالب ستاره‌دار برای دسترسی سریع؛ پیش‌فرض خاموش. */
     @ColumnInfo(defaultValue = "0") val isStarred: Boolean = false,
+    /** اندازه گلاسه و مقوای خریداری‌شده (میلی‌متر)؛ null یعنی ثبت نشده. */
+    val glossLengthMm: Double? = null,
+    val glossWidthMm: Double? = null,
+    /** از هر گلاسه چند عدد درمی‌آید؛ null یعنی ثبت نشده. */
+    val perGloss: Int? = null,
+    /** سلفون دارد یا نه؛ null یعنی هنوز انتخاب نشده (قالب‌های قبلی). */
+    val hasCellophane: Boolean? = null,
+    /** اندازه سلفون (میلی‌متر)؛ فقط وقتی سلفون دارد معنا دارد. */
+    val cellophaneLengthMm: Double? = null,
+    val cellophaneWidthMm: Double? = null,
+    /** نوع چاپ از لیست سفارشی کاربر؛ null یعنی ثبت نشده. */
+    val printType: String? = null,
 )

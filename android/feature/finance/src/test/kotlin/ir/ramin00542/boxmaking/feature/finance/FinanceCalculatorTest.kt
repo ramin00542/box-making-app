@@ -3,6 +3,7 @@ package ir.ramin00542.boxmaking.feature.finance
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.JalaliDate
 import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
+import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_OPTIONS
 import ir.ramin00542.boxmaking.feature.finance.domain.model.LEGACY_BLADE_CATEGORY_NAME
 import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
@@ -1153,10 +1154,16 @@ class FinanceCalculatorTest {
 
     @Test
     fun `blade category detail builds parses and validates`() {
+        // انتخاب‌گر تازه فقط تیغ و قالب و زینک دارد، بدون «سایر».
+        assertEquals(
+            listOf("تیغ", "قالب", "زینک"),
+            BLADE_CATEGORY_OPTIONS,
+        )
         assertEquals(
             "تیغ، زینک",
             buildBladeCategoryDetail(setOf("زینک", "تیغ"), ""),
         )
+        // «سایر» قدیمی در ویرایش حفظ می‌شود تا متن قبلی گم نشود.
         assertEquals(
             "قالب، سایر: برش لیزری",
             buildBladeCategoryDetail(
@@ -1192,6 +1199,22 @@ class FinanceCalculatorTest {
         assertTrue(errors.containsKey("categoryDetail"))
         assertFalse(
             ExpenseValidator.validate(expense)
+                .containsKey("categoryDetail"),
+        )
+        // پیام اعتبارسنجی دیگر «سایر» را گزینه نمی‌داند.
+        assertFalse(
+            errors.getValue("categoryDetail").contains("سایر"),
+        )
+        // خرج قدیمی با «سایر» در نمایش و ویرایش سالم می‌ماند.
+        val legacy = expense.copy(
+            categoryDetail = "قالب، سایر: برش لیزری",
+        )
+        assertEquals(
+            "تیغ و قالب و زینک · قالب، سایر: برش لیزری",
+            legacy.categoryLabel,
+        )
+        assertFalse(
+            ExpenseValidator.validate(legacy)
                 .containsKey("categoryDetail"),
         )
     }

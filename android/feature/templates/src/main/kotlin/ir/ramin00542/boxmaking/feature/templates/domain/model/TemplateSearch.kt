@@ -77,6 +77,7 @@ fun templateMatchesSearch(
         template.tags,
         template.material,
         template.printCoating,
+        template.printType,
         template.maker,
         template.perSheet?.toString(),
         template.usageCount.toString(),

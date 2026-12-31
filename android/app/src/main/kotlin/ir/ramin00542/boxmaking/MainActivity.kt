@@ -379,15 +379,12 @@ private fun BoxMakingApp() {
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize(),
                 ) { tab ->
-                    // فضای ناوبری شناور پایین تا محتوای تب زیر آن نرود.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                bottom = WorkshopSizes.BottomNavHeight +
-                                    WorkshopSizes.BottomNavBottomPadding + 16.dp,
-                            ),
-                    ) {
+                    // محتوا تمام‌قد پشت منوی شناور پایین می‌رود و
+                    // پس‌زمینه یکدست است؛ نوار خالی جدا زیر محتوا
+                    // نیست. آخرین کارت هر تب با پدینگ پایین اسکرول
+                    // خودش (ListBottomPadding و خانه) بالای منو و
+                    // دکمه + دیده می‌شود.
+                    Box(modifier = Modifier.fillMaxSize()) {
                         when (tab) {
                             0 -> TemplateListRoute(
                                 isActiveTab = pagerState.currentPage == 0,

@@ -1993,7 +1993,14 @@ fun WorkshopListScaffold(
                 testTag = actionTestTag,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = WorkshopSizes.ScreenPadding, bottom = 10.dp),
+                    .padding(
+                        end = WorkshopSizes.ScreenPadding,
+                        // بالای منوی شناور پایین تب‌ها، نه روی آن؛
+                        // محتوا پشت منو می‌رود و پدینگ اسکرول فهرست
+                        // آخرین کارت را بالای هر دو نگه می‌دارد.
+                        bottom = WorkshopSizes.BottomNavHeight +
+                            WorkshopSizes.BottomNavBottomPadding + 10.dp,
+                    ),
             )
         }
     }

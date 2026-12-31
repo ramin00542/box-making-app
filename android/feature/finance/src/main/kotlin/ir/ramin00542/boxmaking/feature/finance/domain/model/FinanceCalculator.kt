@@ -1657,8 +1657,8 @@ object ExpenseValidator {
             BLADE_CATEGORY_NAME && expense.categoryDetail.isNullOrBlank()
         ) {
             errors["categoryDetail"] =
-                "در دسته تیغ و قالب و زینک دست‌کم یکی از تیغ، قالب، " +
-                    "زینک یا سایر را تیک بزن."
+                "در دسته تیغ و قالب و زینک دست‌کم یکی از تیغ، قالب " +
+                    "یا زینک را تیک بزن."
         }
         if (expense.expenseAt <= 0L) {
             errors["expenseAt"] = "تاریخ خرج را از تقویم شمسی انتخاب کن."

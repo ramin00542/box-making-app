@@ -54,8 +54,15 @@ data class TemplateEditUiState(
     val sheetHeightMm: String = "",
     val perSheet: String = "",
     val material: String = "",
-    val thicknessMm: String = "",
-    val printCoating: String = "",
+    /** نوع چاپ از لیست سفارشی کاربر؛ خالی یعنی ثبت نشده. */
+    val printType: String = "",
+    val glossLengthMm: String = "",
+    val glossWidthMm: String = "",
+    val perGloss: String = "",
+    /** سلفون دارد یا نه؛ null یعنی هنوز انتخاب نشده. */
+    val hasCellophane: Boolean? = null,
+    val cellophaneLengthMm: String = "",
+    val cellophaneWidthMm: String = "",
     val storageLocation: String = "",
     val maker: String = "",
     /** تاریخ ساخت قالب (میلی‌ثانیه epoch)؛ در فرم قابل تنظیم است. */
@@ -189,8 +196,15 @@ class TemplateEditViewModel @Inject constructor(
                         sheetHeightMm = template.sheetHeightMm.asFieldText(),
                         perSheet = template.perSheet?.toString().orEmpty(),
                         material = template.material.orEmpty(),
-                        thicknessMm = template.thicknessMm.asFieldText(),
-                        printCoating = template.printCoating.orEmpty(),
+                        printType = template.printType.orEmpty(),
+                        glossLengthMm = template.glossLengthMm.asFieldText(),
+                        glossWidthMm = template.glossWidthMm.asFieldText(),
+                        perGloss = template.perGloss?.toString().orEmpty(),
+                        hasCellophane = template.hasCellophane,
+                        cellophaneLengthMm =
+                            template.cellophaneLengthMm.asFieldText(),
+                        cellophaneWidthMm =
+                            template.cellophaneWidthMm.asFieldText(),
                         storageLocation = template.storageLocation.orEmpty(),
                         maker = template.maker.orEmpty(),
                         madeAt = template.madeAt,
@@ -295,8 +309,41 @@ class TemplateEditViewModel @Inject constructor(
             sheetHeightMm = doubleField("sheetHeightMm", "طول ورق", state.sheetHeightMm),
             perSheet = intField("perSheet", "تعداد در هر ورق", state.perSheet),
             material = state.material.ifBlank { null },
-            thicknessMm = doubleField("thicknessMm", "ضخامت", state.thicknessMm),
-            printCoating = state.printCoating.ifBlank { null },
+            // ضخامت و چاپ و روکش از فرم حذف شده‌اند؛ مقدار قدیمی قالب
+            // موجود با ویرایش پاک نمی‌شود و همان‌طور می‌ماند.
+            thicknessMm = existing?.thicknessMm,
+            printCoating = existing?.printCoating,
+            glossLengthMm = doubleField(
+                "glossLengthMm", "طول گلاسه", state.glossLengthMm,
+            ),
+            glossWidthMm = doubleField(
+                "glossWidthMm", "عرض گلاسه", state.glossWidthMm,
+            ),
+            perGloss = intField(
+                "perGloss", "تعداد از هر گلاسه", state.perGloss,
+            ),
+            hasCellophane = state.hasCellophane,
+            // ابعاد سلفون فقط وقتی سلفون دارد ذخیره می‌شود؛ «ندارد»
+            // ابعاد قبلی را پاک می‌کند تا داده متناقض نماند.
+            cellophaneLengthMm = if (state.hasCellophane == true) {
+                doubleField(
+                    "cellophaneLengthMm",
+                    "طول سلفون",
+                    state.cellophaneLengthMm,
+                )
+            } else {
+                null
+            },
+            cellophaneWidthMm = if (state.hasCellophane == true) {
+                doubleField(
+                    "cellophaneWidthMm",
+                    "عرض سلفون",
+                    state.cellophaneWidthMm,
+                )
+            } else {
+                null
+            },
+            printType = state.printType.trim().ifBlank { null },
             storageLocation = state.storageLocation.ifBlank { null },
             madeAt = state.madeAt,
             maker = state.maker.ifBlank { null },
@@ -422,8 +469,19 @@ class TemplateEditViewModel @Inject constructor(
         savedStateHandle[KEY_DRAFT_SHEET_HEIGHT] = state.sheetHeightMm
         savedStateHandle[KEY_DRAFT_PER_SHEET] = state.perSheet
         savedStateHandle[KEY_DRAFT_MATERIAL] = state.material
-        savedStateHandle[KEY_DRAFT_THICKNESS] = state.thicknessMm
-        savedStateHandle[KEY_DRAFT_PRINT_COATING] = state.printCoating
+        savedStateHandle[KEY_DRAFT_PRINT_TYPE] = state.printType
+        savedStateHandle[KEY_DRAFT_GLOSS_LENGTH] = state.glossLengthMm
+        savedStateHandle[KEY_DRAFT_GLOSS_WIDTH] = state.glossWidthMm
+        savedStateHandle[KEY_DRAFT_PER_GLOSS] = state.perGloss
+        if (state.hasCellophane == null) {
+            savedStateHandle.remove<Boolean>(KEY_DRAFT_HAS_CELLOPHANE)
+        } else {
+            savedStateHandle[KEY_DRAFT_HAS_CELLOPHANE] = state.hasCellophane
+        }
+        savedStateHandle[KEY_DRAFT_CELLOPHANE_LENGTH] =
+            state.cellophaneLengthMm
+        savedStateHandle[KEY_DRAFT_CELLOPHANE_WIDTH] =
+            state.cellophaneWidthMm
         savedStateHandle[KEY_DRAFT_STORAGE] = state.storageLocation
         savedStateHandle[KEY_DRAFT_MAKER] = state.maker
         if (state.madeAt == null) {
@@ -482,8 +540,14 @@ class TemplateEditViewModel @Inject constructor(
             sheetHeightMm = text(KEY_DRAFT_SHEET_HEIGHT),
             perSheet = text(KEY_DRAFT_PER_SHEET),
             material = text(KEY_DRAFT_MATERIAL),
-            thicknessMm = text(KEY_DRAFT_THICKNESS),
-            printCoating = text(KEY_DRAFT_PRINT_COATING),
+            printType = text(KEY_DRAFT_PRINT_TYPE),
+            glossLengthMm = text(KEY_DRAFT_GLOSS_LENGTH),
+            glossWidthMm = text(KEY_DRAFT_GLOSS_WIDTH),
+            perGloss = text(KEY_DRAFT_PER_GLOSS),
+            hasCellophane =
+                savedStateHandle.get<Boolean>(KEY_DRAFT_HAS_CELLOPHANE),
+            cellophaneLengthMm = text(KEY_DRAFT_CELLOPHANE_LENGTH),
+            cellophaneWidthMm = text(KEY_DRAFT_CELLOPHANE_WIDTH),
             storageLocation = text(KEY_DRAFT_STORAGE),
             maker = text(KEY_DRAFT_MAKER),
             madeAt = savedStateHandle.get<Long>(KEY_DRAFT_MADE_AT),
@@ -526,9 +590,19 @@ class TemplateEditViewModel @Inject constructor(
             "templateEdit.draft.sheetHeightMm"
         private const val KEY_DRAFT_PER_SHEET = "templateEdit.draft.perSheet"
         private const val KEY_DRAFT_MATERIAL = "templateEdit.draft.material"
-        private const val KEY_DRAFT_THICKNESS = "templateEdit.draft.thicknessMm"
-        private const val KEY_DRAFT_PRINT_COATING =
-            "templateEdit.draft.printCoating"
+        private const val KEY_DRAFT_PRINT_TYPE =
+            "templateEdit.draft.printType"
+        private const val KEY_DRAFT_GLOSS_LENGTH =
+            "templateEdit.draft.glossLengthMm"
+        private const val KEY_DRAFT_GLOSS_WIDTH =
+            "templateEdit.draft.glossWidthMm"
+        private const val KEY_DRAFT_PER_GLOSS = "templateEdit.draft.perGloss"
+        private const val KEY_DRAFT_HAS_CELLOPHANE =
+            "templateEdit.draft.hasCellophane"
+        private const val KEY_DRAFT_CELLOPHANE_LENGTH =
+            "templateEdit.draft.cellophaneLengthMm"
+        private const val KEY_DRAFT_CELLOPHANE_WIDTH =
+            "templateEdit.draft.cellophaneWidthMm"
         private const val KEY_DRAFT_STORAGE =
             "templateEdit.draft.storageLocation"
         private const val KEY_DRAFT_MAKER = "templateEdit.draft.maker"
@@ -560,8 +634,13 @@ class TemplateEditViewModel @Inject constructor(
             KEY_DRAFT_SHEET_HEIGHT,
             KEY_DRAFT_PER_SHEET,
             KEY_DRAFT_MATERIAL,
-            KEY_DRAFT_THICKNESS,
-            KEY_DRAFT_PRINT_COATING,
+            KEY_DRAFT_PRINT_TYPE,
+            KEY_DRAFT_GLOSS_LENGTH,
+            KEY_DRAFT_GLOSS_WIDTH,
+            KEY_DRAFT_PER_GLOSS,
+            KEY_DRAFT_HAS_CELLOPHANE,
+            KEY_DRAFT_CELLOPHANE_LENGTH,
+            KEY_DRAFT_CELLOPHANE_WIDTH,
             KEY_DRAFT_STORAGE,
             KEY_DRAFT_MAKER,
             KEY_DRAFT_MADE_AT,

@@ -49,4 +49,28 @@ class BoxTypeOptionsViewModel @Inject constructor(
 
     suspend fun deleteBoxType(id: Long): Boolean =
         repository.deleteBoxType(id)
+
+    /** گزینه‌های «نوع چاپ» ساخته کاربر؛ null یعنی هنوز خوانده نشده. */
+    val printTypeOptions: StateFlow<List<CustomOptionItem>?> =
+        repository.observePrintTypes()
+            .catch { emit(emptyList()) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null,
+            )
+
+    suspend fun addPrintType(value: String): AddCustomOptionResult =
+        repository.addPrintType(value)
+
+    suspend fun renamePrintType(
+        id: Long,
+        value: String,
+    ): RenameCustomOptionResult = repository.renamePrintType(id, value)
+
+    suspend fun countTemplatesUsingPrintType(value: String): Int =
+        repository.countTemplatesUsingPrintType(value)
+
+    suspend fun deletePrintType(id: Long): Boolean =
+        repository.deletePrintType(id)
 }

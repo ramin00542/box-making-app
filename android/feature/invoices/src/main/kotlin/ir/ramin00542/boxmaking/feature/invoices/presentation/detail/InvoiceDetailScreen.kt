@@ -928,10 +928,18 @@ fun InvoiceDetailScreen(
                         unit = paymentUnitForCheck,
                         allowEmpty = true,
                     )
+                    // مبلغ ریالی غیرمضرب ۱۰ پیام نزدیک‌ترین مبلغ درست
+                    // می‌گیرد؛ همان پیام کنار دکمه ثبت هم دیده می‌شود.
+                    val paymentCheckError = rialMultipleOfTenError(
+                        raw = uiState.paymentText,
+                        unit = paymentUnitForCheck,
+                    ) ?: paymentCheck.error
+                    val paymentAmountError =
+                        paymentCheckError ?: uiState.paymentError
                     WorkshopTextField(
                         label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
                         value = uiState.paymentText,
-                        error = paymentCheck.error ?: uiState.paymentError,
+                        error = paymentAmountError,
                         helper = "مانده فعلی ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}؛ " +
                             "بیشتر از مانده هم می‌شود و اضافه‌اش بستانکاری مشتری است",
                         placeholder = invoice.remaining.toMoneyInputText(LocalCurrencyUnit.current)
@@ -1083,12 +1091,21 @@ fun InvoiceDetailScreen(
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PrimaryPillButton(
-                            text = "ثبت پرداخت",
+                        // اضافه‌پرداخت دکمه را نمی‌بندد و لیمویی فعال
+                        // است؛ مبلغ نامعتبر دلیل روشن کنار دکمه دارد
+                        // و خود دکمه خوانا می‌ماند، نه خاکستری نامرئی.
+                        PaymentRecordButton(
+                            state = paymentButtonState(
+                                check = paymentCheck,
+                                remainingToman = invoice.remaining,
+                                isBusy = uiState.isBusy,
+                                paymentType = uiState.paymentType,
+                                checkNumber = uiState.checkNumber,
+                                checkDueAtMillis =
+                                    uiState.checkDueAtMillis,
+                                amountError = paymentCheckError,
+                            ),
                             onClick = onRecordPayment,
-                            enabled = !uiState.isBusy &&
-                                paymentCheck.isValid,
-                            icon = Icons.Filled.Check,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (invoice.remaining > 0) GhostPillButton(

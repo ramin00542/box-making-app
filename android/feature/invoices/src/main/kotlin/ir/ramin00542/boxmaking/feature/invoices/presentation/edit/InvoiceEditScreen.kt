@@ -333,7 +333,7 @@ fun InvoiceEditScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = uiState.customerName.ifBlank { "مشتری سند" },
                     style = MaterialTheme.typography.headlineSmall,
@@ -894,7 +894,10 @@ fun InvoiceEditScreen(
                     onPhotoPathChange = onReceiptPhotoPathChange,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            // پدینگ پایین اسکرول فرم: آخرین کارت عکس رسید و
+            // دکمه‌های انتخاب عکسش کامل بالای دکمه ذخیره شناور
+            // دیده می‌شوند و زیر آن نمی‌افتند.
+            Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
         }
 
     }

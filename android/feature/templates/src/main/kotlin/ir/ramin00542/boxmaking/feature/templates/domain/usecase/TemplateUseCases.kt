@@ -61,6 +61,7 @@ class SaveTemplateUseCase @Inject constructor(
             customerName = template.customerName?.trim()?.ifBlank { null },
             material = template.material?.trim()?.ifBlank { null },
             printCoating = template.printCoating?.trim()?.ifBlank { null },
+            printType = template.printType?.trim()?.ifBlank { null },
             storageLocation = template.storageLocation?.trim()?.ifBlank { null },
             maker = template.maker?.trim()?.ifBlank { null },
             notes = template.notes?.trim()?.ifBlank { null },

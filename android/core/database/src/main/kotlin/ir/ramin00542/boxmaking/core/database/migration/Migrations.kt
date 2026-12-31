@@ -426,3 +426,39 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۸ به ۹: اندازه گلاسه و مقوای خریداری‌شده، تعداد از هر
+ * گلاسه، داشتن سلفون و اندازه‌اش و نوع چاپ به قالب اضافه می‌شود. همه
+ * ستون‌های تازه nullable و بدون مقدار پیش‌فرض‌اند؛ قالب قبلی یعنی
+ * «ثبت نشده» و داده‌اش (از جمله ضخامت و چاپ و روکش قدیمی) دست
+ * نمی‌خورد. لیست سفارشی «نوع چاپ» در همان جدول `custom_options` با
+ * کلید `print_type` می‌نشیند و seedی ندارد؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `glossLengthMm` REAL",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `glossWidthMm` REAL",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `perGloss` INTEGER",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `hasCellophane` INTEGER",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` " +
+                "ADD COLUMN `cellophaneLengthMm` REAL",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` " +
+                "ADD COLUMN `cellophaneWidthMm` REAL",
+        )
+        db.execSQL(
+            "ALTER TABLE `cutting_templates` ADD COLUMN `printType` TEXT",
+        )
+    }
+}

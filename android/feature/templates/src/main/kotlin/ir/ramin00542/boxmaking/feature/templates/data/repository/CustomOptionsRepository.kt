@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.map
 /** کلید لیست «نوع جعبه» در جدول گزینه‌های سفارشی کاربر. */
 const val BOX_TYPE_LIST_KEY = "box_type"
 
+/** کلید لیست «نوع چاپ» در جدول گزینه‌های سفارشی کاربر. */
+const val PRINT_TYPE_LIST_KEY = "print_type"
+
 /** یک گزینه ساخته‌شده توسط کاربر در لیست سفارشی (مثل نوع جعبه). */
 data class CustomOptionItem(
     val id: Long,
@@ -62,7 +65,7 @@ fun normalizeCustomOptionValue(raw: String): String =
 /**
  * لایه دسترسی لیست‌های سفارشی کاربر (نسخه ۰.۱۲.۰) روی جدول
  * `custom_options` لایه داده؛ فعلاً لیست «نوع جعبه» قالب‌ها با کلید
- * [BOX_TYPE_LIST_KEY]. لیست از اول خالی است و هیچ گزینه آماده‌ای
+ * [BOX_TYPE_LIST_KEY] و «نوع چاپ» با کلید [PRINT_TYPE_LIST_KEY]. لیست از اول خالی است و هیچ گزینه آماده‌ای
  * ندارد: کاربر هر گزینه را یک بار اضافه می‌کند و برای همیشه در
  * دیتابیس می‌ماند. حذف یا ویرایش گزینه، متن ذخیره‌شده قالب‌های قبلی
  * را دست نمی‌زند؛ قالب‌ها همان متن خودشان را نگه می‌دارند.
@@ -81,7 +84,16 @@ class CustomOptionsRepository @Inject constructor(
 
     /** گزینه‌های «نوع جعبه» به ترتیب ساخته‌شدن؛ اول خالی است. */
     fun observeBoxTypes(): Flow<List<CustomOptionItem>> =
-        dao.observeByListKey(BOX_TYPE_LIST_KEY).map { rows ->
+        observeOptions(BOX_TYPE_LIST_KEY)
+
+    /** گزینه‌های «نوع چاپ» به ترتیب ساخته‌شدن؛ اول خالی است. */
+    fun observePrintTypes(): Flow<List<CustomOptionItem>> =
+        observeOptions(PRINT_TYPE_LIST_KEY)
+
+    private fun observeOptions(
+        listKey: String,
+    ): Flow<List<CustomOptionItem>> =
+        dao.observeByListKey(listKey).map { rows ->
             rows.map { row -> row.toItem() }
         }
 
@@ -89,18 +101,27 @@ class CustomOptionsRepository @Inject constructor(
      * افزودن گزینه نوع جعبه؛ اگر همان متن از قبل باشد، همان گزینه قبلی
      * برگردانده می‌شود و ردیف تکراری ساخته نمی‌شود.
      */
-    suspend fun addBoxType(rawValue: String): AddCustomOptionResult {
+    suspend fun addBoxType(rawValue: String): AddCustomOptionResult =
+        addOption(BOX_TYPE_LIST_KEY, rawValue)
+
+    suspend fun addPrintType(rawValue: String): AddCustomOptionResult =
+        addOption(PRINT_TYPE_LIST_KEY, rawValue)
+
+    private suspend fun addOption(
+        listKey: String,
+        rawValue: String,
+    ): AddCustomOptionResult {
         val value = normalizeCustomOptionValue(rawValue)
         if (value.isEmpty()) return AddCustomOptionResult.Blank
         return try {
-            val existingRows = dao.getByListKey(BOX_TYPE_LIST_KEY)
+            val existingRows = dao.getByListKey(listKey)
             existingRows.firstOrNull { it.value == value }?.let { existing ->
                 return AddCustomOptionResult.AlreadyExists(existing.toItem())
             }
             val sortOrder = (existingRows.maxOfOrNull { it.sortOrder } ?: -1) + 1
             val id = dao.insertIgnore(
                 CustomOptionEntity(
-                    listKey = BOX_TYPE_LIST_KEY,
+                    listKey = listKey,
                     value = value,
                     sortOrder = sortOrder,
                     createdAt = System.currentTimeMillis(),
@@ -108,7 +129,7 @@ class CustomOptionsRepository @Inject constructor(
             )
             if (id <= 0L) {
                 // بین بررسی و درج، همان گزینه ساخته شده است؛ همان برگردد.
-                val existing = dao.getByListKey(BOX_TYPE_LIST_KEY)
+                val existing = dao.getByListKey(listKey)
                     .firstOrNull { it.value == value }
                 if (existing != null) {
                     AddCustomOptionResult.AlreadyExists(existing.toItem())
@@ -138,11 +159,24 @@ class CustomOptionsRepository @Inject constructor(
     suspend fun renameBoxType(
         id: Long,
         rawValue: String,
+    ): RenameCustomOptionResult =
+        renameOption(BOX_TYPE_LIST_KEY, id, rawValue)
+
+    suspend fun renamePrintType(
+        id: Long,
+        rawValue: String,
+    ): RenameCustomOptionResult =
+        renameOption(PRINT_TYPE_LIST_KEY, id, rawValue)
+
+    private suspend fun renameOption(
+        listKey: String,
+        id: Long,
+        rawValue: String,
     ): RenameCustomOptionResult {
         val value = normalizeCustomOptionValue(rawValue)
         if (value.isEmpty()) return RenameCustomOptionResult.Blank
         return try {
-            val rows = dao.getByListKey(BOX_TYPE_LIST_KEY)
+            val rows = dao.getByListKey(listKey)
             val target = rows.firstOrNull { it.id == id }
                 ?: return RenameCustomOptionResult.Failure(
                     "این گزینه دیگر در لیست نیست؛ لیست را دوباره باز کن.",
@@ -169,11 +203,20 @@ class CustomOptionsRepository @Inject constructor(
     }
 
     /** حذف گزینه از لیست؛ قالب‌های قبلی متن خودشان را نگه می‌دارند. */
-    suspend fun deleteBoxType(id: Long): Boolean = try {
-        val target = dao.getByListKey(BOX_TYPE_LIST_KEY)
+    suspend fun deleteBoxType(id: Long): Boolean =
+        deleteOption(BOX_TYPE_LIST_KEY, id)
+
+    suspend fun deletePrintType(id: Long): Boolean =
+        deleteOption(PRINT_TYPE_LIST_KEY, id)
+
+    private suspend fun deleteOption(
+        listKey: String,
+        id: Long,
+    ): Boolean = try {
+        val target = dao.getByListKey(listKey)
             .firstOrNull { it.id == id }
         target != null &&
-            dao.deleteByValue(BOX_TYPE_LIST_KEY, target.value) > 0
+            dao.deleteByValue(listKey, target.value) > 0
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -181,9 +224,19 @@ class CustomOptionsRepository @Inject constructor(
     }
 
     /** چند قالب ذخیره‌شده همین متن نوع جعبه را دارند؛ برای تأیید حذف. */
-    suspend fun countTemplatesUsingBoxType(value: String): Int = try {
+    suspend fun countTemplatesUsingBoxType(value: String): Int =
+        countTemplatesUsing(value) { template -> template.boxType }
+
+    suspend fun countTemplatesUsingPrintType(value: String): Int =
+        countTemplatesUsing(value) { template -> template.printType }
+
+    private suspend fun countTemplatesUsing(
+        value: String,
+        fieldOf: (ir.ramin00542.boxmaking.core.database.entity
+            .CuttingTemplateEntity) -> String?,
+    ): Int = try {
         templateDao.observeOptions().first()
-            .count { template -> template.boxType == value }
+            .count { template -> fieldOf(template) == value }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -162,15 +162,6 @@ fun ExpenseEditScreen(
             onDismiss = { showDiscardConfirm = false },
         )
     }
-    // مبلغ معتبر جاری برای کارت مبلغ و دکمه ذخیره شناور؛ بیرون ستون
-    // فرم تعریف می‌شود تا هر دو به آن دسترسی داشته باشند. مبلغ خالی یا
-    // نامعتبر پیش‌نمایش ندارد و خطایش کنار فیلد مبلغ می‌آید.
-    val amountCheck = checkMoneyInput(
-        raw = uiState.amountText,
-        unit = uiState.currencyUnit,
-        allowEmpty = true,
-    )
-    val previewAmountToman = amountCheck.amountToman
     ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
         CollapsibleChrome {
@@ -212,6 +203,12 @@ fun ExpenseEditScreen(
         // بررسی زنده مبلغ خرج: صفر و منفی و سرریز و ریالی غیرمضرب ۱۰
         // همان لحظه کنار فیلد خطا می‌گیرد و پیش‌نمایش و مبلغ روی دکمه
         // ذخیره فقط از مبلغ معتبر می‌آید.
+        val amountCheck = checkMoneyInput(
+            raw = uiState.amountText,
+            unit = uiState.currencyUnit,
+            allowEmpty = true,
+        )
+        val previewAmountToman = amountCheck.amountToman
         val categoryNames = uiState.data.categories.map { it.name }
             .ifEmpty { listOf(uiState.categoryName) }
         // دسته‌های پرتکرار و اخیر برای چیپ‌های سریع زیر مبلغ؛ فهرست
@@ -423,7 +420,7 @@ fun ExpenseEditScreen(
                 )
                 if (effectiveCategoryName == BLADE_CATEGORY_NAME) {
                     // ردیف جزئیات دسته تیک‌دار؛ زدن آن پاپ‌آپ تیک‌های
-                    // تیغ و قالب و زینک و سایر را باز می‌کند.
+                    // تیغ و قالب و زینک را باز می‌کند.
                     val bladeDetailText = buildBladeCategoryDetail(
                         selected = uiState.bladeSelected,
                         otherText = uiState.bladeOtherText,
@@ -471,7 +468,7 @@ fun ExpenseEditScreen(
                         ) {
                             Text(
                                 text = bladeDetailText
-                                    ?: "تیغ، قالب، زینک یا سایر را تیک بزن…",
+                                    ?: "تیغ، قالب یا زینک را تیک بزن…",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (bladeDetailText == null) {
@@ -728,11 +725,12 @@ fun ExpenseEditScreen(
 }
 
 /**
- * پاپ‌آپ تیک‌های دسته «تیغ و قالب و زینک»: هر کدام از تیغ و قالب و
- * زینک جدا تیک می‌خورد و گزینه «سایر» متن خودش را از کاربر می‌گیرد.
- * برگه مات است و با لمس بیرون و برگشت و دکمه انصراف بدون تغییر بسته
- * می‌شود؛ تأیید فقط وقتی فعال است که دست‌کم یک تیک خورده باشد و متن
- * سایر، اگر تیک خورده، خالی نباشد.
+ * پاپ‌آپ تیک‌های دسته «تیغ و قالب و زینک»: فقط هر کدام از تیغ و
+ * قالب و زینک جدا تیک می‌خورد و گزینه «سایر» برای انتخاب تازه
+ * نیست. اگر خرج قدیمی «سایر» با متن داشته باشد، همان متن فقط
+ * خواندنی دیده و در تأیید حفظ می‌شود تا گم نشود. برگه مات است و
+ * با لمس بیرون و برگشت و دکمه انصراف بدون تغییر بسته می‌شود؛
+ * تأیید وقتی فعال است که دست‌کم یک تیک یا جزئیات قدیمی باشد.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -743,8 +741,8 @@ private fun BladeCategorySheet(
     onConfirm: (Set<String>, String) -> Unit,
 ) {
     var picked by remember(selected) { mutableStateOf(selected) }
-    var other by remember(otherText) { mutableStateOf(otherText) }
-    val otherMissing = BLADE_CATEGORY_OTHER in picked && other.isBlank()
+    // متن «سایر» فقط یادگار خرج قدیمی است و دست‌نخورده برمی‌گردد.
+    val legacyOther = BLADE_CATEGORY_OTHER in selected
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
@@ -774,7 +772,7 @@ private fun BladeCategorySheet(
                 color = WorkshopColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            (BLADE_CATEGORY_OPTIONS + BLADE_CATEGORY_OTHER)
+            BLADE_CATEGORY_OPTIONS
                 .forEach { option ->
                     val checked = option in picked
                     Row(
@@ -841,23 +839,24 @@ private fun BladeCategorySheet(
                         )
                     }
                 }
-            if (BLADE_CATEGORY_OTHER in picked) {
-                WorkshopTextField(
-                    label = "متن سایر *",
-                    value = other,
-                    error = if (otherMissing) {
-                        "متن گزینه «سایر» را بنویس."
-                    } else {
-                        null
-                    },
-                    placeholder = "مثلاً برش لیزری…",
-                    onValueChange = { other = it },
+            if (legacyOther) {
+                Text(
+                    text = "جزئیات قدیمی این خرج: " +
+                        if (otherText.isBlank()) {
+                            BLADE_CATEGORY_OTHER
+                        } else {
+                            "$BLADE_CATEGORY_OTHER: $otherText"
+                        } +
+                        "؛ با ویرایش حفظ می‌شود.",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
             if (picked.isEmpty()) {
                 Text(
-                    text = "دست‌کم یکی از تیغ، قالب، زینک یا سایر " +
-                        "را تیک بزن.",
+                    text = "دست‌کم یکی از تیغ، قالب یا زینک را تیک بزن.",
                     color = WorkshopColors.Danger,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
@@ -865,8 +864,8 @@ private fun BladeCategorySheet(
             }
             PrimaryPillButton(
                 text = "تأیید جزئیات",
-                onClick = { onConfirm(picked, other.trim()) },
-                enabled = picked.isNotEmpty() && !otherMissing,
+                onClick = { onConfirm(picked, otherText.trim()) },
+                enabled = picked.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
             )
             GhostPillButton(
