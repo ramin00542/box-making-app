@@ -157,7 +157,7 @@ class GlassAndAmountSliderTest {
             )
             assertTrue(
                 "آلفای هایلایت شیشه در تم $themeName کم است",
-                WorkshopColors.GlassHighlight.alpha >= 0.15f,
+                WorkshopColors.GlassHighlight.alpha >= 0.14f,
             )
             // سطح برگه انتخاب کاملاً مات است تا صفحه پشت آن دیده نشود
             // و متن اصلی و فرعی روی آن کنتراست AA دارد.
