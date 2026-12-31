@@ -42,7 +42,7 @@ jobs:
       BOXMAKING_REQUIRE_FIXED_SIGNING: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: گرفتن کد
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
@@ -51,14 +51,14 @@ jobs:
         run: bash .github/scripts/check-secrets.sh
 
       - name: نصب JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
 
       # Gradle در CI مستقیم نصب می‌شود تا ساخت به فایل باینری wrapper وابسته نباشد.
       - name: آماده‌سازی Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: "9.9.4"
 
@@ -129,7 +129,7 @@ jobs:
           echo "اسکیمای تولیدشده با اسکیمای commit‌شده نسخه ۷ یکی است."
 
       - name: آپلود اسکیمای Room برای بررسی
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: room-schema
           path: android/core/database/schemas
@@ -143,7 +143,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: آپلود APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: box-making-apk-${{ steps.version.outputs.version }}
           path: android/app/build/outputs/apk/release/app-release.apk
