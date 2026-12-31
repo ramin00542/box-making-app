@@ -6,6 +6,13 @@
 انتشار GitHub Releases می‌گذارد و اگر بخش نسخه نباشد متن پیش‌فرض فارسی با
 لینک همین فایل می‌آید و انتشار متوقف نمی‌شود.
 
+## ۲۰۲۶-۱۲-۳۱ — وابستگی صریح activity-compose برای BackHandler ماژول‌های feature
+
+- ساخت CI قرمز شد: ایمپورت `androidx.activity.compose.BackHandler` در ماژول‌های customers و templates و finance حل نمی‌شد. علت این بود که `BackHandler` از `androidx.activity:activity-compose` می‌آید ولی فقط ماژول‌های app و designsystem آن را اعلام کرده بودند و وابستگی `implementation` ماژول‌های دیگر روی مسیر کامپایل این ماژول‌ها نمی‌نشیند؛ قبلاً ظاهراً از مسیر transitive کتابخانه‌های دیگر می‌رسید و با ارتقای ابزارها آن مسیر برداشته شد.
+- وابستگی صریح `libs.androidx.activity.compose` (همان نسخه کاتالوگ 1.13.1) به هر چهار ماژولی که `BackHandler` استفاده می‌کنند اضافه شد: customers و templates و finance و invoices (invoices هم همان ایمپورت را داشت و فقط چون ساخت زودتر قرمز شده بود در خطا دیده نشد). ماژول settings از `BackHandler` استفاده نمی‌کند و وابستگی تازه نگرفت. رفتار برگشت و هشدار تغییرات ذخیره‌نشده هیچ تغییری نکرد؛ هیچ فایل Kotlin دست نخورد.
+- بقیه ماژول‌ها برای وابستگی مستقیم اعلام‌نشده مشابه بازبینی شدند: `foundation` در designsystem و هر پنج feature و `animation` در app و designsystem و templates و finance و invoices مستقیم ایمپورت می‌شد ولی اعلام نشده بود و `collectAsStateWithLifecycle` در app بدون `lifecycle-runtime-compose` بود؛ هر سه صریح اعلام شدند (`animation` با ورودی تازه کاتالوگ و نسخه از همان Compose BOM). بقیه ایمپورت‌ها یا اعلام شده‌اند یا از وابستگی `api` عمدی می‌آیند (Room از `core:database` و آیکن‌ها از material-icons-core).
+- رفتار برنامه، داده، دیتابیس و نسخه برنامه (0.10.7 با versionCode 32) عوض نشد و یادداشت انتشار تازه لازم نشد. روی این ماشین جاوا نیست و کامپایل محلی اجرا نشد؛ اثبات سبز با اجرای بعدی CI است.
+
 ## ۲۰۲۶-۱۲-۳۱ — سازگاری Hilt با متادیتای Kotlin 2.5 و پاک‌کردن هشدارهای منسوخ
 
 - ساخت CI با ابزارهای آخرین نسخه قرمز شد: Hilt 2.61 (آخرین پایدار) خواننده `kotlin-metadata-jvm` تا نسخه 2.4.0 دارد و متادیتای Kotlin 2.5.0 را نمی‌خواند. وابستگی صریح `kotlin-metadata-jvm` هم‌تراز Kotlin پروژه (2.5.0، از کاتالوگ) روی مسیر پردازش KSP و annotationProcessor هر هفت ماژول Hiltدار نشست تا خواننده تازه جای نسخه قدیمی transitive را بگیرد؛ با آمدن Hilt سازگار با Kotlin 2.5 این وابستگی صریح برداشته می‌شود.
