@@ -1013,8 +1013,8 @@ fun InvoiceDetailScreen(
     }
     if (showDeleteConfirm) {
         ConfirmDialog(
-            title = "حذف فاکتور",
-            message = "سند شماره ${invoice?.number?.toPersianDigits()} حذف شود؟ " +
+            title = "حذف فاکتور ${invoice?.number?.toPersianDigits()}؟",
+            message = "این سند حذف می‌شود. " +
                 (if ((invoice?.paidAmount ?: 0L) > 0L) {
                     "پرداخت‌های ثبت‌شده‌اش هم از دفتر و گزارش مالی " +
                         "حذف می‌شود. "

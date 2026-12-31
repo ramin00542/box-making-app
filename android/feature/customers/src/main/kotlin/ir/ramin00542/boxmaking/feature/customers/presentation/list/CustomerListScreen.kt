@@ -36,12 +36,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
-import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
-import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
@@ -49,7 +48,6 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
-import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
@@ -189,9 +187,9 @@ fun CustomerListScreen(
 }
 
 /**
- * کارت مشتری به زبان نمونه: نام بزرگ کنار آواتار گرد و شاخص‌های
- * برند، موبایل، قالب‌ها و مانده حساب با رقم غلتان در کارت داخلی
- * گرد؛ وضعیت مانده با نقطه و برچسب مشخص است.
+ * کارت فشرده مشتری طرح کاربر: بدون آواتار بزرگ؛ نام راست و وضعیت مانده
+ * چپ با نقطه، و ردیف‌های برند/موبایل/قالب‌ها/مانده حساب با برچسب راست
+ * و مقدار چپ. مانده در فهرست کوتاه میلیارد/میلیون است و در جزئیات دقیق.
  */
 @Composable
 private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
@@ -202,30 +200,23 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CustomerAvatar(name = customer.name)
+            Text(
+                text = customer.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = customer.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                StatusDotLabel(
-                    text = if (hasBalance) "مانده دارد" else "بدون مانده",
-                    color = if (hasBalance) {
-                        WorkshopColors.Warn
-                    } else {
-                        WorkshopColors.Ok
-                    },
-                )
-            }
+            StatusDotLabel(
+                text = if (hasBalance) "مانده دارد" else "بدون مانده",
+                color = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
+            )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        KpiPanel {
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KpiRow(label = "برند", value = customer.brand ?: "بدون برند")
             KpiRow(
                 label = "موبایل",
@@ -234,21 +225,13 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
             )
             KpiRow(
                 label = "قالب‌ها",
-                value = "${item.templateCount.toPersianText()} قالب برش",
+                value = "${item.templateCount.toPersianText()} قالب",
             )
-            KpiRow(label = "مانده حساب") {
-                RollingMoneyText(
-                    amountToman = item.openRemaining,
-                    unit = LocalCurrencyUnit.current,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (hasBalance) {
-                        WorkshopColors.Warn
-                    } else {
-                        WorkshopColors.Ok
-                    },
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
+            KpiRow(
+                label = "مانده حساب",
+                value = item.openRemaining.toCompactMoneyText(LocalCurrencyUnit.current),
+                valueColor = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
+            )
         }
     }
 }

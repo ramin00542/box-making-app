@@ -497,8 +497,8 @@ fun WorkshopPhotoField(
 
     if (showDeleteConfirm) {
         ConfirmDialog(
-            title = "حذف $label",
-            message = "عکس از برنامه حذف شود؟ این کار برگشت ندارد.",
+            title = "حذف «$label»؟",
+            message = "عکس از برنامه حذف می‌شود. این کار برگشت ندارد.",
             confirmText = "حذف کن",
             onConfirm = {
                 showDeleteConfirm = false

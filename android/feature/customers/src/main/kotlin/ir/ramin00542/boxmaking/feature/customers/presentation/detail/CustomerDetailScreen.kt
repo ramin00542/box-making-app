@@ -289,8 +289,8 @@ fun CustomerDetailScreen(
     }
     if (showDeleteConfirm) {
         ConfirmDialog(
-            title = "حذف مشتری",
-            message = "مشتری «${customer?.name}» حذف شود؟ قالب‌ها و فاکتورهایش " +
+            title = "حذف «${customer?.name}»؟",
+            message = "این مشتری حذف می‌شود؛ قالب‌ها و فاکتورهایش " +
                 "حذف نمی‌شوند و فقط اتصالشان جدا می‌شود.",
             confirmText = "حذف کن",
             onConfirm = {

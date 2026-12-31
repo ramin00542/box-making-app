@@ -253,8 +253,8 @@ fun TemplateListScreen(
 
     templateToDelete?.let { template ->
         ConfirmDialog(
-            title = "حذف قالب",
-            message = "قالب «${template.name}» با کد ${template.code} حذف شود؟ " +
+            title = "حذف «${template.name}»؟",
+            message = "قالب با کد ${template.code} حذف می‌شود. " +
                 "این کار برگشت ندارد.",
             confirmText = "حذف کن",
             onConfirm = {

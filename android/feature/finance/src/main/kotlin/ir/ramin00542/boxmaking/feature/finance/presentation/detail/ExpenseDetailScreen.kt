@@ -93,8 +93,8 @@ fun ExpenseDetailScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     if (showDeleteConfirm) {
         ConfirmDialog(
-            title = "حذف خرج",
-            message = "این خرج و عکس رسیدش حذف شود؟ سود و گزارش دوباره " +
+            title = "حذف این خرج؟",
+            message = "این خرج و عکس رسیدش حذف می‌شود؛ سود و گزارش دوباره " +
                 "بدون آن حساب می‌شود.",
             confirmText = "حذف کن",
             onConfirm = {

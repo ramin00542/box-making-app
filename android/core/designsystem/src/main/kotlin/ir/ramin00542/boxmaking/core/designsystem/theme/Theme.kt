@@ -68,12 +68,9 @@ object WorkshopColors {
     var NeutralSoft by mutableStateOf(Color(0xFFF3F4F6))
     var OnKraft by mutableStateOf(Color.White)
 
-    // سطح شیشه‌ای ملایم نسخه 0.10.3 برای سربرگ و ناوبری و برگه انتخاب
-    // و کارت برجسته: تقریباً مات است (آلفای بالا) تا متن اصلی و فرعی
-    // روی رنگ مرکب آن با پس‌زمینه در هر دو تم کنتراست AA داشته باشند و
-    // عنوان پشت جستجو خوانده نشود. حس شیشه از گرادیان عمودی ملایم
-    // GlassHighlight در لبه بالا به GlassSurface و مرز روشن و سایه نرم
-    // کم می‌آید؛ تاری (blur) ندارد تا لگ و سنگینی نیاورد.
+    // سطح مات طرح کاربر برای ناوبری و برگه‌ها و کارت برجسته: بدون
+    // شیشه، بدون برق و گرادیان و شفافیت؛ همان کارت #151515 با حاشیه
+    // #262626 در تم تیره و سفید با حاشیه خاکستری در تم روشن.
     var GlassSurface by mutableStateOf(Color(0xFFF7F8FA))
     /** سطح کاملاً مات برگه‌های انتخاب و منوهای کشویی؛ محتوای پشت برگه هرگز دیده نمی‌شود. */
     var SheetSurface by mutableStateOf(Color(0xFFFFFFFF))
@@ -119,7 +116,7 @@ object WorkshopColors {
             // با متن مشکی روی آن.
             Bg = Color(0xFF000000)
             Surface = Color(0xFF151515)
-            Surface2 = Color(0xFF1C1C1C)
+            Surface2 = Color(0xFF1F1F1F)
             Ink = Color(0xFFF2F2F2)
             Muted = Color(0xFFA8A8A8)
             Line = Color(0xFF262626)
@@ -128,19 +125,17 @@ object WorkshopColors {
             KraftSoft = Color(0xFF26330F)
             Danger = Color(0xFFFF8A75)
             Ok = Color(0xFF34D399)
-            Warn = Color(0xFFFFB020)
+            Warn = Color(0xFFFFAD1F)
             OkSoft = Color(0xFF0C2B21)
             WarnSoft = Color(0xFF3A2A08)
             DangerSoft = Color(0xFF3D1D16)
             NeutralSoft = Color(0xFF262626)
-            OnKraft = Color(0xFF0A0F02)
-            // شیشه روی مشکی خالص: ذغالی کمی روشن‌تر از کارت با هایلایت
-            // لبه بالا و مرز سفید کم‌آلفا؛ آلفای بالا خوانایی متن روشن
-            // و خاکستری را روی آن حفظ می‌کند.
-            GlassSurface = Color(0xD91F1F1F)
-            SheetSurface = Color(0xFF1A1A1A)
-            GlassBorder = Color(0x40FFFFFF)
-            GlassHighlight = Color(0x26FFFFFF)
+            OnKraft = Color(0xFF111111)
+            // سطح مات روی مشکی خالص، دقیقاً مثل عکس‌های طرح کاربر.
+            GlassSurface = Color(0xFF151515)
+            SheetSurface = Color(0xFF151515)
+            GlassBorder = Color(0xFF262626)
+            GlassHighlight = Color(0xFF151515)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
             )
@@ -171,13 +166,11 @@ object WorkshopColors {
             DangerSoft = Color(0xFFFEE4E2)
             NeutralSoft = Color(0xFFF3F4F6)
             OnKraft = Color.White
-            // شیشه روی سفید: سفید تقریباً مات با ته‌رنگ خاکستری خیلی
-            // روشن و مرز خاکستری روشن؛ سبز در سطح شیشه نمی‌آید و متن
-            // مشکی و خاکستری روی آن خوانا می‌ماند.
-            GlassSurface = Color(0xD9FFFFFF)
+            // سطح مات روشن با همان ساختار طرح کاربر.
+            GlassSurface = Color(0xFFFFFFFF)
             SheetSurface = Color(0xFFFFFFFF)
-            GlassBorder = Color(0xB3FFFFFF)
-            GlassHighlight = Color(0x66FFFFFF)
+            GlassBorder = Color(0xFFD9DEE6)
+            GlassHighlight = Color(0xFFFFFFFF)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFF4D7C0F), Color(0xFF4D7C0F)),
             )
@@ -290,19 +283,19 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFC8F542),
-    onPrimary = Color(0xFF0A0F02),
+    onPrimary = Color(0xFF111111),
     primaryContainer = Color(0xFF26330F),
     onPrimaryContainer = Color(0xFFD9FF6A),
-    secondary = Color(0xFFA8A8A0),
+    secondary = Color(0xFFA8A8A8),
     onSecondary = Color(0xFF141414),
-    secondaryContainer = Color(0xFF1E1E1E),
-    onSecondaryContainer = Color(0xFFF5F5F0),
+    secondaryContainer = Color(0xFF1F1F1F),
+    onSecondaryContainer = Color(0xFFF2F2F2),
     background = Color(0xFF000000),
-    onBackground = Color(0xFFF5F5F0),
+    onBackground = Color(0xFFF2F2F2),
     surface = Color(0xFF151515),
-    onSurface = Color(0xFFF5F5F0),
-    surfaceVariant = Color(0xFF1C1C1C),
-    onSurfaceVariant = Color(0xFFA8A8A0),
+    onSurface = Color(0xFFF2F2F2),
+    surfaceVariant = Color(0xFF1F1F1F),
+    onSurfaceVariant = Color(0xFFA8A8A8),
     outline = Color(0xFF262626),
     error = Color(0xFFFF8A75),
     onError = Color(0xFF141414),

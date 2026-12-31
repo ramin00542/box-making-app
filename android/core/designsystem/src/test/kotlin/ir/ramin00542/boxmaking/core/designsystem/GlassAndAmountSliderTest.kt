@@ -146,18 +146,18 @@ class GlassAndAmountSliderTest {
     }
 
     @Test
-    fun `متن اصلی و فرعی روی شیشه هر دو تم کنتراست AA دارد`() {
+    fun `متن اصلی و فرعی روی سطح مات هر دو تم کنتراست AA دارد`() {
         listOf(true, false).forEach { dark ->
             WorkshopColors.applyPalette(dark = dark)
             val themeName = if (dark) "تیره" else "روشن"
-            // شیشه تقریباً مات است تا محتوای پشت آن خوانده نشود.
+            // سطح طرح کاربر کاملاً مات است و شیشه و شفافیت ندارد.
             assertTrue(
-                "آلفای سطح شیشه در تم $themeName کم است",
-                WorkshopColors.GlassSurface.alpha >= 0.8f,
+                "سطح مات در تم $themeName شفاف است",
+                WorkshopColors.GlassSurface.alpha == 1f,
             )
             assertTrue(
-                "آلفای هایلایت شیشه در تم $themeName کم است",
-                WorkshopColors.GlassHighlight.alpha >= 0.14f,
+                "هایلایت سطح مات در تم $themeName شفاف است",
+                WorkshopColors.GlassHighlight.alpha == 1f,
             )
             // سطح برگه انتخاب کاملاً مات است تا صفحه پشت آن دیده نشود
             // و متن اصلی و فرعی روی آن کنتراست AA دارد.

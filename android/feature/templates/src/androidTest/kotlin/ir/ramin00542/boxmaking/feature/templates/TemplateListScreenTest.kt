@@ -167,7 +167,7 @@ class TemplateListScreenTest {
         assertTrue(openedTemplateId == null)
 
         composeRule.onNodeWithContentDescription("حذف قالب").performClick()
-        composeRule.onNodeWithText("حذف قالب").assertIsDisplayed()
+        composeRule.onNodeWithText("حذف کن").assertIsDisplayed()
         composeRule.onNodeWithText("حذف کن").performClick()
         assertTrue(deletedTemplateId == 7L)
         assertTrue(openedTemplateId == null)

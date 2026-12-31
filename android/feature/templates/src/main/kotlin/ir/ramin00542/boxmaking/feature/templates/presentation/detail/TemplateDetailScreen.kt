@@ -370,8 +370,8 @@ fun TemplateDetailScreen(
     }
     if (showDeleteConfirm) {
         ConfirmDialog(
-            title = "حذف قالب",
-            message = "قالب «${template?.name}» با کد ${template?.code} حذف شود؟ " +
+            title = "حذف «${template?.name}»؟",
+            message = "قالب با کد ${template?.code} حذف می‌شود. " +
                 "عکس قالب هم از برنامه پاک می‌شود و این کار برگشت ندارد.",
             confirmText = "حذف کن",
             onConfirm = {

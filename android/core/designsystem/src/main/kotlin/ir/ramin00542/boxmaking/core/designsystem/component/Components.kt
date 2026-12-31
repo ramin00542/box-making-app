@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -67,7 +66,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1260,9 +1258,11 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * گفت‌وگوی تأیید به زبان نمونه: کارت ذغالی خیلی گرد، عنوان کوچک و
- * اقدام‌ها متنی مینیمال؛ حذف قرمز معنایی و نگه‌داشتن کم‌رنگ است.
+ * برگه تأیید طرح کاربر: برگه پایین تیره و گرد، عنوان و متن راست‌چین و
+ * دو دکمه کپسولی هم‌عرض پایین. در حذف، «نه، نگه دار» لیمویی و «حذف کن»
+ * قرمز تیره است؛ در تأیید خنثی دکمه تأیید لیمویی و بستن ذغالی می‌شود.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -1271,45 +1271,86 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissText: String = "نه، نگه دار",
-    /** اقدام تأییدی حذف قرمز است؛ تأیید خنثی مثل ذخیره تکراری سبز می‌شود. */
+    /** اقدام تأییدی حذف قرمز تیره است؛ تأیید خنثی لیمویی می‌شود. */
     confirmIsDanger: Boolean = true,
 ) {
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(WorkshopSizes.CardRadius),
-        containerColor = WorkshopColors.Surface,
-        titleContentColor = WorkshopColors.Ink,
-        textContentColor = WorkshopColors.Muted,
-        title = {
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = WorkshopColors.SheetSurface,
+        contentColor = WorkshopColors.Ink,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = 28.dp),
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
             )
-        },
-        text = { Text(text = message, color = WorkshopColors.Muted) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = confirmText,
-                    color = if (confirmIsDanger) {
-                        WorkshopColors.Danger
-                    } else {
-                        WorkshopColors.KraftDeep
-                    },
-                    fontWeight = FontWeight.ExtraBold,
-                )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = WorkshopColors.Muted,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (confirmIsDanger) {
+                    PrimaryPillButton(
+                        text = dismissText,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(WorkshopSizes.PrimaryButtonHeight)
+                            .clip(RoundedCornerShape(50))
+                            .background(WorkshopColors.DangerSoft)
+                            .semantics { role = Role.Button }
+                            .pressClickable { onConfirm() }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = confirmText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = WorkshopColors.Danger,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    PrimaryPillButton(
+                        text = confirmText,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GhostPillButton(
+                        text = dismissText,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = dismissText, color = WorkshopColors.Muted)
-            }
-        },
-    )
+        }
+    }
 }
-
 
 /** درون‌یابی خطی ساده برای رسم مورف آیکون‌ها. */
 private fun morphLerp(from: Float, to: Float, progress: Float): Float =

@@ -24,9 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,38 +38,21 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import kotlin.math.roundToLong
 
 /**
- * سطح شیشه‌ای ملایم، الهام از نمونه مرجع: گرادیان عمودی
- * لطیف از هایلایت لبه بالا به سطح کاملاً مات، مرز روشن باریک و سایه
- * نرم کم. تاری (blur) ندارد تا روی گوشی ضعیف لگ نگیرد و چون آلفای
- * سطح بالاست، متن روی آن در تم تیره مشکی/سبز و تم روشن
- * سفید/مشکی/خاکستری خوانا می‌ماند و محتوای پشت آن خوانده نمی‌شود.
- * [prominent] برای کارت برجسته و ناوبری و برگه انتخاب است: سایه
- * عمیق‌تر و برق لبه بالا پهن‌تر می‌شود، بدون تغییر اندازه و چیدمان.
+ * سطح مات طرح کاربر: بدون شیشه، برق، گرادیان، شفافیت و سایه سنگین؛
+ * فقط سطح تخت کارت با حاشیه ظریف. نام تابع برای سازگاری صدا زننده‌های
+ * موجود مانده ولی ظاهرش دیگر شیشه‌ای نیست. [prominent] اندازه و
+ * چیدمان را عوض نمی‌کند.
  */
 fun Modifier.workshopGlass(
     shape: Shape,
     prominent: Boolean = false,
 ): Modifier = composed {
-    val highlight = WorkshopColors.GlassHighlight
     val surface = WorkshopColors.GlassSurface
     val border = WorkshopColors.GlassBorder
     this
-        .shadow(
-            elevation = if (prominent) 14.dp else 4.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = Color.Black.copy(alpha = if (prominent) 0.14f else 0.08f),
-            spotColor = Color.Black.copy(alpha = if (prominent) 0.20f else 0.12f),
-        )
         .clip(shape)
-        .background(
-            Brush.verticalGradient(
-                0f to highlight,
-                (if (prominent) 0.22f else 0.3f) to surface,
-                1f to surface,
-            ),
-        )
-        .border(0.75.dp, border, shape)
+        .background(surface)
+        .border(1.dp, border, shape)
 }
 
 /**
