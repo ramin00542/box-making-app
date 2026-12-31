@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -1166,7 +1166,7 @@ fun InvoiceDetailScreen(
                 add(
                     ExpandableFabAction(
                         label = "پیش‌نمایش فاکتور",
-                        icon = Icons.Filled.Visibility,
+                        icon = Icons.Filled.Search,
                         enabled = !uiState.isBusy,
                         onClick = { showPreview = true },
                     ),
