@@ -535,12 +535,11 @@ fun invoiceCombinationErrors(
     val eligibleForPayment = type == InvoiceType.INVOICE &&
         statusChoice == InvoiceStatus.ISSUED
     if (paidAmount > 0L && !eligibleForPayment) {
-        val existingIneligible = existing != null &&
+        val legacyUnchangedOrReduced = existing != null &&
             (existing.type != InvoiceType.INVOICE ||
                 existing.status == InvoiceStatus.DRAFT ||
-                existing.status == InvoiceStatus.CANCELLED)
-        val legacyUnchangedOrReduced = existingIneligible &&
-            existing != null && paidAmount <= existing.paidAmount
+                existing.status == InvoiceStatus.CANCELLED) &&
+            paidAmount <= existing.paidAmount
         if (!legacyUnchangedOrReduced) {
             errors["paidAmount"] =
                 "برای پیش‌فاکتور، پیش‌نویس یا سند لغوشده پرداخت ثبت " +

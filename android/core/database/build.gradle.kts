@@ -42,6 +42,9 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 خواننده متادیتای Kotlin تا 2.4 دارد؛ نسخه هم‌تراز Kotlin پروژه روی مسیر پردازش می‌نشیند.
+    ksp(libs.kotlin.metadata.jvm)
+    annotationProcessor(libs.kotlin.metadata.jvm)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.room.testing)
