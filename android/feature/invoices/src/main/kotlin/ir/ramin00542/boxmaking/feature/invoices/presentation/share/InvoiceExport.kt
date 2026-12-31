@@ -330,7 +330,7 @@ private fun csvCell(value: String): String {
     val trimmed = value.trimStart(' ', '\t', '\r', '\n')
     val formulaLike = trimmed.isNotEmpty() && when (trimmed.first()) {
         '=', '+', '@' -> true
-        '-' -> trimmed.length > 1 && !trimmed[1].isDigit()
+        '-' -> trimmed.toDoubleOrNull() == null
         else -> false
     }
     val safe = if (formulaLike) "'$value" else value
