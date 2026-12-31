@@ -140,7 +140,7 @@ object WorkshopColors {
             GlassSurface = Color(0xD91C1C1E)
             SheetSurface = Color(0xFF1A1A1A)
             GlassBorder = Color(0x40FFFFFF)
-            GlassHighlight = Color(0x38FFFFFF)
+            GlassHighlight = Color(0x26FFFFFF)
             KraftGradient = Brush.linearGradient(
                 listOf(Color(0xFFC8F542), Color(0xFFC8F542)),
             )
