@@ -21,7 +21,8 @@ interface CustomerDao {
 
     /**
      * فهرست مشتری‌ها با جستجو روی نام، برند، نشانی و شماره‌ها؛
-     * مثل `buildCustomerSearchWhere` نسخه وب. نمونه‌ها آخر می‌آیند.
+     * مثل `buildCustomerSearchWhere` نسخه وب. تازه‌ترین مشتری بالا
+     * می‌آید (createdAt و بعد id) و نمونه‌ها آخر می‌مانند.
      */
     @Query(
         """
@@ -36,13 +37,16 @@ interface CustomerDao {
                 IFNULL(c.mobile, '') LIKE '%' || :digits || '%' ESCAPE '\'
                 OR IFNULL(c.phone, '') LIKE '%' || :digits || '%' ESCAPE '\'
             ))
-        ORDER BY c.isSample ASC, c.name ASC
+        ORDER BY c.isSample ASC, c.createdAt DESC, c.id DESC
         """,
     )
     fun observeAll(query: String, digits: String): Flow<List<CustomerWithTemplateCount>>
 
-    /** گزینه‌های انتخاب مشتری در فرم قالب و فاکتور. */
-    @Query("SELECT * FROM customers ORDER BY isSample ASC, name ASC")
+    /** گزینه‌های انتخاب مشتری در فرم قالب و فاکتور؛ تازه‌ترین بالا. */
+    @Query(
+        "SELECT * FROM customers " +
+            "ORDER BY isSample ASC, createdAt DESC, id DESC",
+    )
     fun observeOptions(): Flow<List<CustomerEntity>>
 
     @Query("SELECT * FROM customers WHERE id = :id")

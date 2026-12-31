@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.customers.presentation.detail
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,13 +42,15 @@ import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
-import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
-import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableActionFab
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabAction
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabBottomPadding
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
@@ -102,9 +107,17 @@ fun CustomerDetailScreen(
 ) {
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val customer = uiState.customer
+    val context = LocalContext.current
+    // بستانکاری قابل اعمال از دامنه می‌آید: اضافه‌پرداخت فاکتورهای
+    // صادرشده منهای بستانکاری اعمال‌شده روی سندهای دیگر، پس بعد از
+    // اعمال بستانکاری دوباره شمرده نمی‌شود.
+    val customerCredit = uiState.invoices.availableCredit
+    val customerBalance = uiState.invoices.balance
     BackHandler(enabled = uiState.isBusy) { }
 
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             title = customer?.name ?: "مشتری",
             subtitle = customer?.brand ?: "مشخصات و حساب مشتری",
@@ -115,6 +128,7 @@ fun CustomerDetailScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
 
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -156,12 +170,12 @@ fun CustomerDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         StatusDotLabel(
-                            text = if (uiState.invoices.totalRemaining > 0) {
-                                "مانده دارد"
-                            } else {
-                                "بدون مانده"
+                            text = when {
+                                customerBalance < 0 -> "بستانکار است"
+                                customerBalance > 0 -> "مانده دارد"
+                                else -> "بدون مانده"
                             },
-                            color = if (uiState.invoices.totalRemaining > 0) {
+                            color = if (customerBalance > 0) {
                                 WorkshopColors.Warn
                             } else {
                                 WorkshopColors.Ok
@@ -171,18 +185,39 @@ fun CustomerDetailScreen(
                 }
                 Spacer(modifier = Modifier.height(18.dp))
                 KpiPanel {
-                    KpiRow(label = "مانده حساب") {
+                    KpiRow(
+                        label = if (customerBalance < 0) {
+                            "بستانکاری حساب"
+                        } else {
+                            "مانده حساب"
+                        },
+                    ) {
                         RollingMoneyText(
-                            amountToman = uiState.invoices.totalRemaining,
+                            amountToman = if (customerBalance < 0) {
+                                -customerBalance
+                            } else {
+                                customerBalance
+                            },
                             unit = LocalCurrencyUnit.current,
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (uiState.invoices.totalRemaining > 0) {
+                            color = if (customerBalance > 0) {
                                 WorkshopColors.Warn
                             } else {
                                 WorkshopColors.Ok
                             },
                             fontWeight = FontWeight.ExtraBold,
                         )
+                    }
+                    if (customerCredit > 0) {
+                        KpiRow(label = "بستانکاری قابل اعمال") {
+                            RollingMoneyText(
+                                amountToman = customerCredit,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = WorkshopColors.Ok,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                     KpiRow(
                         label = "قالب‌ها",
@@ -214,23 +249,6 @@ fun CustomerDetailScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryPillButton(
-                    text = "ویرایش مشتری",
-                    onClick = onEdit,
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Edit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DangerPillButton(
-                    text = "حذف",
-                    onClick = { showDeleteConfirm = true },
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Delete,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
             MinimalSectionLabel(text = "قالب‌های این مشتری")
             if (uiState.templates.isEmpty()) {
                 Text(
@@ -247,17 +265,7 @@ fun CustomerDetailScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MinimalSectionLabel(text = "فاکتورهای این مشتری", modifier = Modifier.weight(1f))
-                GhostPillButton(
-                    text = "فاکتور تازه",
-                    onClick = onNewInvoice,
-                    icon = Icons.Filled.Add,
-                )
-            }
+            MinimalSectionLabel(text = "فاکتورهای این مشتری")
             if (uiState.invoices.invoices.isEmpty()) {
                 Text(
                     text = "هنوز فاکتوری برای این مشتری صادر نشده است.",
@@ -272,8 +280,60 @@ fun CustomerDetailScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(ExpandableFabBottomPadding))
         }
+    }
+    if (customer != null && !uiState.isLoading) {
+        val phone = customer.mobile?.takeIf { it.isNotBlank() }
+            ?: customer.phone?.takeIf { it.isNotBlank() }
+        // همه اقدام‌های مشتری در دکمه شناور بازشونده سمت چپ پایین؛
+        // هیچ اقدامی از صفحه حذف نشده است.
+        ExpandableActionFab(
+            contentDescription = "اقدام‌های مشتری",
+            enabled = !uiState.isBusy,
+            actions = listOf(
+                ExpandableFabAction(
+                    label = "فاکتور تازه",
+                    icon = Icons.Filled.Add,
+                    onClick = onNewInvoice,
+                    enabled = !uiState.isBusy,
+                    isPrimary = true,
+                ),
+                ExpandableFabAction(
+                    label = "ویرایش مشتری",
+                    icon = Icons.Filled.Edit,
+                    onClick = onEdit,
+                    enabled = !uiState.isBusy,
+                ),
+                ExpandableFabAction(
+                    label = if (phone == null) {
+                        "تماس (شماره ثبت نشده)"
+                    } else {
+                        "تماس با مشتری"
+                    },
+                    icon = Icons.Filled.Call,
+                    onClick = {
+                        if (phone != null) {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_DIAL,
+                                    Uri.parse("tel:$phone"),
+                                ),
+                            )
+                        }
+                    },
+                    enabled = phone != null && !uiState.isBusy,
+                ),
+                ExpandableFabAction(
+                    label = "حذف مشتری",
+                    icon = Icons.Filled.Delete,
+                    onClick = { showDeleteConfirm = true },
+                    enabled = !uiState.isBusy,
+                    isDanger = true,
+                ),
+            ),
+        )
+    }
     }
 
     uiState.actionError?.let { message ->

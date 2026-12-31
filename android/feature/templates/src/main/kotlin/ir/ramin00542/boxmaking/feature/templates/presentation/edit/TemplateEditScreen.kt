@@ -1,11 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.edit
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +44,11 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
-import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
-import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
+import ir.ramin00542.boxmaking.feature.templates.data.repository.AddCustomOptionResult
+import ir.ramin00542.boxmaking.feature.templates.data.repository.CustomOptionItem
+import ir.ramin00542.boxmaking.feature.templates.data.repository.RenameCustomOptionResult
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
@@ -63,9 +59,13 @@ import ir.ramin00542.boxmaking.feature.templates.presentation.StatusDotLabel
 fun TemplateEditRoute(
     onBack: () -> Unit,
     viewModel: TemplateEditViewModel = hiltViewModel(),
+    boxTypeOptionsViewModel: BoxTypeOptionsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customerOptions by viewModel.customerOptions.collectAsStateWithLifecycle()
+    // گزینه‌های «نوع جعبه» ساخته کاربر؛ لیست از خالی شروع می‌شود.
+    val boxTypeOptions by boxTypeOptionsViewModel.boxTypeOptions
+        .collectAsStateWithLifecycle()
 
     // برگشت فقط یک بار: اگر کاربر در مکث «ذخیره شد» خودش برگردد،
     // برگشت خودکار صفحه زیرین را هم بیرون نمی‌اندازد.
@@ -87,11 +87,16 @@ fun TemplateEditRoute(
     TemplateEditScreen(
         uiState = uiState,
         customerOptions = customerOptions,
+        boxTypeOptions = boxTypeOptions,
         onUpdate = viewModel::update,
         onSave = viewModel::save,
         onBack = backOnce,
         onPhotoPathChange = viewModel::onPhotoPathChange,
         onDiscardForm = viewModel::onDiscardForm,
+        onAddBoxType = boxTypeOptionsViewModel::addBoxType,
+        onRenameBoxType = boxTypeOptionsViewModel::renameBoxType,
+        onCountBoxTypeUsage = boxTypeOptionsViewModel::countTemplatesUsingBoxType,
+        onDeleteBoxType = boxTypeOptionsViewModel::deleteBoxType,
     )
 }
 
@@ -104,6 +109,20 @@ fun TemplateEditScreen(
     onBack: () -> Unit,
     onPhotoPathChange: (String?) -> Unit = {},
     onDiscardForm: () -> Unit = {},
+    // گزینه‌های «نوع جعبه» ساخته کاربر؛ null یعنی هنوز خوانده نشده و
+    // فهرست خالی یعنی کاربر هنوز گزینه‌ای نساخته است.
+    boxTypeOptions: List<CustomOptionItem>? = null,
+    onAddBoxType: suspend (String) -> AddCustomOptionResult = {
+        AddCustomOptionResult.Failure("افزودن گزینه انجام نشد؛ دوباره تلاش کن.")
+    },
+    onRenameBoxType: suspend (Long, String) -> RenameCustomOptionResult =
+        { _, _ ->
+            RenameCustomOptionResult.Failure(
+                "ویرایش گزینه انجام نشد؛ دوباره تلاش کن.",
+            )
+        },
+    onCountBoxTypeUsage: suspend (String) -> Int = { 0 },
+    onDeleteBoxType: suspend (Long) -> Boolean = { false },
 ) {
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
@@ -117,6 +136,39 @@ fun TemplateEditScreen(
     BackHandler(
         enabled = uiState.isSaving || (uiState.isDirty && !uiState.isSaved),
     ) { requestBack() }
+    // نوع جعبه از لیست ساخته کاربر می‌آید و گزینه آماده‌ای ندارد.
+    // مقدار واقعی فرم از دو فیلد قدیمی خوانده می‌شود تا متن ذخیره‌شده
+    // قالب‌های قبلی (از جمله «سایر» با متن کاربر) حفظ شود؛ قالب تازه‌ای
+    // که هنوز انتخاب نکرده، خالی نشان داده می‌شود نه پیش‌فرض قدیمی.
+    var userChoseBoxType by rememberSaveable { mutableStateOf(false) }
+    val effectiveBoxType = effectiveBoxTypeValue(
+        uiState.boxType,
+        uiState.customBoxType,
+    )
+    val displayBoxType = displayBoxTypeValue(
+        isNewTemplate = uiState.isNew,
+        effectiveValue = effectiveBoxType,
+        options = boxTypeOptions.orEmpty(),
+        userChoseValue = userChoseBoxType,
+    )
+    val selectBoxType: (String) -> Unit = { value ->
+        userChoseBoxType = true
+        val (boxType, customBoxType) = boxTypeFormValues(value)
+        onUpdate { it.copy(boxType = boxType, customBoxType = customBoxType) }
+    }
+    val handleSave: () -> Unit = {
+        // پیش از ذخیره، وضعیت فرم با همان چیزی که کاربر می‌بیند یکی
+        // می‌شود: قالب تازه بدون انتخاب با مقدار خالی ذخیره می‌شود تا
+        // خطای «نوع جعبه را انتخاب کن» بگیرد، و «سایر» ذخیره‌شده قبلی
+        // بدون متن جدا هم همان «سایر» می‌ماند و خطای متن نمی‌گیرد.
+        when {
+            displayBoxType.isBlank() && effectiveBoxType.isNotBlank() ->
+                onUpdate { it.copy(boxType = "", customBoxType = "") }
+            uiState.boxType == "سایر" && uiState.customBoxType.isBlank() ->
+                onUpdate { it.copy(customBoxType = "سایر") }
+        }
+        onSave()
+    }
     if (showDiscardConfirm) {
         ConfirmDialog(
             title = "تغییرات ذخیره نشده",
@@ -231,7 +283,7 @@ fun TemplateEditScreen(
                                 .joinToString("×")
                                 .ifBlank { "ثبت نشده" },
                             "تیغه" to (uiState.bladeType?.label ?: "ثبت نشده"),
-                            "نوع جعبه" to uiState.boxType,
+                            "نوع جعبه" to displayBoxType.ifBlank { "ثبت نشده" },
                             "محل نگهداری" to uiState.storageLocation
                                 .ifBlank { "ثبت نشده" },
                         ),
@@ -291,16 +343,17 @@ fun TemplateEditScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
-                        WorkshopDropdown(
-                            label = "نوع جعبه",
-                            selectedText = uiState.boxType,
-                            selectedIndex = BOX_TYPES.indexOf(uiState.boxType)
-                                .takeIf { it >= 0 },
-                            options = BOX_TYPES,
-                            error = uiState.fieldErrors["boxType"],
-                            onSelectIndex = { index ->
-                                onUpdate { it.copy(boxType = BOX_TYPES[index]) }
-                            },
+                        BoxTypeOptionField(
+                            selectedValue = displayBoxType,
+                            options = boxTypeOptions,
+                            error = uiState.fieldErrors["boxType"]
+                                ?: uiState.fieldErrors["customBoxType"],
+                            onSelect = selectBoxType,
+                            onAddOption = onAddBoxType,
+                            onRenameOption = onRenameBoxType,
+                            onCountOptionUsage = onCountBoxTypeUsage,
+                            onDeleteOption = onDeleteBoxType,
+                            onSelectedValueRenamed = selectBoxType,
                         )
                     }
                     Box(modifier = Modifier.weight(1f)) {
@@ -316,24 +369,6 @@ fun TemplateEditScreen(
                             },
                         )
                     }
-                }
-                AnimatedVisibility(
-                    visible = uiState.boxType == "سایر",
-                    enter = fadeIn(WorkshopMotion.sectionSpec()) +
-                        expandVertically(WorkshopMotion.sectionSpec()),
-                    exit = fadeOut(WorkshopMotion.sectionSpec()) +
-                        shrinkVertically(WorkshopMotion.sectionSpec()),
-                ) {
-                    WorkshopTextField(
-                        label = "نوع جعبه چیست؟ *",
-                        value = uiState.customBoxType,
-                        error = uiState.fieldErrors["customBoxType"],
-                        placeholder = "مثل جعبه بالشتی…",
-                        helper = "همین متن روی کارت قالب نشان داده می‌شود",
-                        onValueChange = { value ->
-                            onUpdate { it.copy(customBoxType = value) }
-                        },
-                    )
                 }
             }
 
@@ -578,7 +613,7 @@ fun TemplateEditScreen(
                 uiState.isSaving -> SaveButtonState.SAVING
                 else -> SaveButtonState.IDLE
             },
-            onClick = onSave,
+            onClick = handleSave,
             enabled = !uiState.notFound,
             modifier = Modifier
                 .fillMaxWidth()

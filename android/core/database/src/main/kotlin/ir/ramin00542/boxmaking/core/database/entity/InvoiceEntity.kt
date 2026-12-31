@@ -112,4 +112,35 @@ data class InvoiceItemEntity(
     @ColumnInfo(defaultValue = "'amount'") val unitDiscountMode: String = "amount",
     /** مقدار تخفیف واحد: تومان در حالت مبلغ، یک‌صدم درصد در حالت درصد. */
     @ColumnInfo(defaultValue = "0") val unitDiscountValue: Long = 0,
+    /**
+     * قیمت خرید هر واحد به تومان برای سود داخلی؛ null یعنی ثبت نشده.
+     * در خروجی مشتری نمی‌آید.
+     */
+    val purchaseUnitPrice: Long? = null,
+)
+
+/**
+ * یک هزینه اضافی فاکتور (بسته‌بندی، ارسال و مانند آن)؛ چند ردیف روی
+ * یک سند مجاز است. حذف فاکتور ردیف‌هایش را می‌برد (CASCADE). ستون‌های
+ * قدیمی `extraFee` و `extraFeeLabel` روی خود فاکتور برای سازگاری
+ * می‌مانند و جمع این جدول در `extraFee` هم نگه داشته می‌شود.
+ */
+@Entity(
+    tableName = "invoice_extra_charges",
+    indices = [Index(value = ["invoiceId"])],
+    foreignKeys = [
+        ForeignKey(
+            entity = InvoiceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["invoiceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class InvoiceExtraChargeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val invoiceId: Long,
+    val title: String,
+    val amount: Long,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )

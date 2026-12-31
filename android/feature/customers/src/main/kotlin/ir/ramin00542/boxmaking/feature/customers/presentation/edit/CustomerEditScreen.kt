@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -38,9 +37,12 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
-import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
@@ -136,7 +138,9 @@ fun CustomerEditScreen(
             confirmIsDanger = false,
         )
     }
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             title = if (uiState.isNew) "مشتری تازه" else "ویرایش مشتری",
             subtitle = "نام، برند و راه‌های تماس",
@@ -147,6 +151,7 @@ fun CustomerEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
@@ -284,28 +289,22 @@ fun CustomerEditScreen(
                     onValueChange = { value -> onUpdate { it.copy(notes = value) } },
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
         }
-        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
-        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
-            Text(
-                text = firstError,
-                color = WorkshopColors.Danger,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        SavePillButton(
-            text = "ذخیره مشتری",
-            state = when {
-                uiState.isSaved -> SaveButtonState.SUCCESS
-                uiState.isSaving -> SaveButtonState.SAVING
-                else -> SaveButtonState.IDLE
-            },
-            onClick = { onSave(false) },
-            enabled = !uiState.notFound,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-        )
+    }
+    // دکمه ذخیره شناور روی محتوا، بدون قاب یا نوار سیاه پشت آن؛
+    // پدینگ پایین اسکرول محتوا را از زیر آن بیرون نگه می‌دارد.
+    if (!uiState.isLoading && !uiState.notFound) FloatingSaveButton(
+        text = "ذخیره مشتری",
+        state = when {
+            uiState.isSaved -> SaveButtonState.SUCCESS
+            uiState.isSaving -> SaveButtonState.SAVING
+            else -> SaveButtonState.IDLE
+        },
+        onClick = { onSave(false) },
+        enabled = !uiState.notFound,
+        errorText = uiState.fieldErrors.values.firstOrNull(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }

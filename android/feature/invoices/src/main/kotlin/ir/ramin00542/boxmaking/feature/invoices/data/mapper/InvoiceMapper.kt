@@ -3,10 +3,12 @@ package ir.ramin00542.boxmaking.feature.invoices.data.mapper
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceListRow
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceWithItems
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
+import ir.ramin00542.boxmaking.core.database.entity.InvoiceExtraChargeEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
@@ -14,12 +16,19 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.extraChargesTotal
 
 /** تبدیل بین مدل دامنه و ردیف‌های Room. */
+/**
+ * تبدیل ردیف فاکتور به دامنه. وقتی هزینه‌های اضافی جدول تازه خوانده
+ * شده‌اند فهرستشان پر می‌شود و `extraFee` دامنه جمع همان فهرست است؛
+ * سند قدیمیِ بدون ردیف هزینه، همان `extraFee` و برچسب قدیمی را دارد.
+ */
 fun InvoiceEntity.toDomain(
     customerLabel: String? = null,
     items: List<InvoiceItem> = emptyList(),
     payments: List<InvoicePayment> = emptyList(),
+    extraCharges: List<InvoiceExtraCharge> = emptyList(),
 ): Invoice = Invoice(
     id = id,
     number = number,
@@ -48,12 +57,18 @@ fun InvoiceEntity.toDomain(
     lastPaymentAt = lastPaymentAt,
     lastPaymentCheckNumber = lastPaymentCheckNumber,
     lastPaymentCheckDueAt = lastPaymentCheckDueAt,
-    extraFee = extraFee,
-    extraFeeLabel = extraFeeLabel,
+    extraFee = extraChargesTotal(extraCharges, extraFee),
+    extraFeeLabel = when {
+        extraCharges.isEmpty() -> extraFeeLabel
+        !extraFeeLabel.isNullOrBlank() -> extraFeeLabel
+        extraCharges.size == 1 -> extraCharges.first().title
+        else -> "هزینه‌های اضافی"
+    },
     vatEnabled = vatEnabled,
     vatBasisPoints = vatBasisPoints,
     vatAmount = vatAmount,
     printNotes = printNotes,
+    extraCharges = extraCharges,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -85,8 +100,15 @@ fun Invoice.toEntity(): InvoiceEntity = InvoiceEntity(
     lastPaymentAt = lastPaymentAt,
     lastPaymentCheckNumber = lastPaymentCheckNumber,
     lastPaymentCheckDueAt = lastPaymentCheckDueAt,
-    extraFee = extraFee,
-    extraFeeLabel = extraFeeLabel,
+    // جمع هزینه‌های اضافی در ستون قدیمی هم می‌نشیند تا خواننده‌های
+    // قدیمی و فهرست‌ها همان جمع درست را ببینند.
+    extraFee = effectiveExtraFee,
+    extraFeeLabel = when {
+        extraCharges.isEmpty() -> extraFeeLabel
+        extraCharges.size == 1 -> extraCharges.first().title
+        !extraFeeLabel.isNullOrBlank() -> extraFeeLabel
+        else -> "هزینه‌های اضافی"
+    },
     vatEnabled = vatEnabled,
     vatBasisPoints = vatBasisPoints,
     vatAmount = vatAmount,
@@ -102,6 +124,7 @@ fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(
     unit = unit,
     unitDiscountMode = UnitDiscountMode.fromValue(unitDiscountMode),
     unitDiscountValue = unitDiscountValue,
+    purchaseUnitPrice = purchaseUnitPrice,
 )
 
 fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
@@ -117,6 +140,23 @@ fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =
         unit = unit,
         unitDiscountMode = unitDiscountMode.value,
         unitDiscountValue = unitDiscountValue,
+        purchaseUnitPrice = purchaseUnitPrice,
+    )
+
+fun InvoiceExtraChargeEntity.toDomain(): InvoiceExtraCharge = InvoiceExtraCharge(
+    id = id,
+    title = title,
+    amount = amount,
+    sortOrder = sortOrder,
+)
+
+fun InvoiceExtraCharge.toEntity(invoiceId: Long, sortOrder: Int): InvoiceExtraChargeEntity =
+    InvoiceExtraChargeEntity(
+        id = 0,
+        invoiceId = invoiceId,
+        title = title.trim(),
+        amount = amount,
+        sortOrder = sortOrder,
     )
 
 fun InvoicePaymentEntity.toDomain(): InvoicePayment = InvoicePayment(
@@ -142,7 +182,18 @@ fun InvoicePayment.toEntity(): InvoicePaymentEntity = InvoicePaymentEntity(
 )
 
 fun InvoiceListRow.toDomain(): InvoiceListItem = InvoiceListItem(
-    invoice = invoice.toDomain(customerLabel = customer?.let { listOfNotNull(it.name, it.brand?.takeIf { b -> b.isNotBlank() }).joinToString(" · ") }),
+    invoice = invoice.toDomain(
+        customerLabel = customer?.let {
+            listOfNotNull(it.name, it.brand?.takeIf { b -> b.isNotBlank() })
+                .joinToString(" · ")
+        },
+        extraCharges = extraCharges
+            .sortedWith(
+                compareBy<InvoiceExtraChargeEntity> { it.sortOrder }
+                    .thenBy { it.id },
+            )
+            .map { it.toDomain() },
+    ),
     itemCount = itemCount,
 )
 
@@ -151,5 +202,10 @@ fun InvoiceWithItems.toDomain(): Invoice = invoice.toDomain(
     items = items.sortedBy { it.sortOrder }.map { it.toDomain() },
     payments = payments
         .sortedWith(compareBy<InvoicePaymentEntity> { it.paidAt }.thenBy { it.id })
+        .map { it.toDomain() },
+    extraCharges = extraCharges
+        .sortedWith(
+            compareBy<InvoiceExtraChargeEntity> { it.sortOrder }.thenBy { it.id },
+        )
         .map { it.toDomain() },
 )

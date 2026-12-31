@@ -17,9 +17,11 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 import ir.ramin00542.boxmaking.feature.invoices.data.mapper.toDomain
 import ir.ramin00542.boxmaking.feature.invoices.data.mapper.toEntity
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -27,7 +29,9 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOpti
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.customerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.extraChargesTotal
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.paymentLedgerAdjustments
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import javax.inject.Inject
@@ -68,7 +72,7 @@ class InvoiceRepositoryImpl @Inject constructor(
         invoiceDao.getWithItems(id)?.toDomain()
 
     override suspend fun findByNumber(number: String): Invoice? =
-        invoiceDao.getByNumber(number)?.toDomain()
+        invoiceDao.getByNumberWithItems(number)?.toDomain()
 
     override suspend fun suggestNextNumber(): String =
         nextInvoiceNumberFromCounter(invoiceDao.ensureInvoiceCounter())
@@ -87,6 +91,7 @@ class InvoiceRepositoryImpl @Inject constructor(
             }
         }
         val existing = if (invoice.id == 0L) null else invoiceDao.getById(invoice.id)
+        val normalizedCharges = normalizedExtraCharges(invoice)
         val now = System.currentTimeMillis()
         val resolved = invoice.copy(
             customerId = customer?.id,
@@ -99,6 +104,20 @@ class InvoiceRepositoryImpl @Inject constructor(
                 invoice.customerName
             },
             items = resolvedItems,
+            // هزینه‌های اضافی چندگانه مبنای ذخیره‌اند. سند قدیمی یا
+            // فرم قدیمی که فقط extraFee دارد به یک ردیف هزینه تبدیل
+            // می‌شود تا خواندن بعدی فهرست را پر کند؛ جمع در extraFee
+            // سازگاری هم می‌نشیند.
+            extraCharges = normalizedCharges,
+            extraFee = extraChargesTotal(normalizedCharges),
+            extraFeeLabel = when {
+                normalizedCharges.isEmpty() ->
+                    invoice.extraFeeLabel
+                normalizedCharges.size == 1 ->
+                    normalizedCharges.first().title
+                !invoice.extraFeeLabel.isNullOrBlank() -> invoice.extraFeeLabel
+                else -> "هزینه‌های اضافی"
+            },
             // آخرین پرداخت را دفتر پرداخت مدیریت می‌کند، نه فرم ویرایش؛
             // ویرایش سند نباید آن را پاک کند و سند تازه هنوز پرداختی ندارد.
             lastPaymentType = existing?.lastPaymentType?.let { PaymentType.fromValue(it) },
@@ -146,6 +165,13 @@ class InvoiceRepositoryImpl @Inject constructor(
                 newPaidAmount = toSave.paidAmount,
                 issuedAt = toSave.issuedAt,
                 now = now,
+                existingCreditAmount = if (invoice.id == 0L) {
+                    0L
+                } else {
+                    invoiceDao.getPayments(invoice.id)
+                        .filter { it.type == PaymentType.CREDIT.value }
+                        .sumOf { it.amount }
+                },
             )
             val id = if (toSave.id == 0L) {
                 invoiceDao.insert(toSave.toEntity())
@@ -155,6 +181,7 @@ class InvoiceRepositoryImpl @Inject constructor(
                     return@withTransaction -1L
                 }
                 invoiceDao.deleteItems(toSave.id)
+                invoiceDao.deleteExtraCharges(toSave.id)
                 toSave.id
             }
             invoiceDao.insertItems(
@@ -162,6 +189,13 @@ class InvoiceRepositoryImpl @Inject constructor(
                     item.toEntity(invoiceId = id, sortOrder = index)
                 },
             )
+            if (toSave.extraCharges.isNotEmpty()) {
+                invoiceDao.insertExtraCharges(
+                    toSave.extraCharges.mapIndexed { index, charge ->
+                        charge.toEntity(invoiceId = id, sortOrder = index)
+                    },
+                )
+            }
             adjustments.forEach { adjustment ->
                 invoiceDao.insertPayment(
                     InvoicePaymentEntity(
@@ -219,7 +253,11 @@ class InvoiceRepositoryImpl @Inject constructor(
         checkDueAt: Long?,
         paidAt: Long,
     ): Boolean {
-        if (amount <= 0 || type == PaymentType.ADJUSTMENT) return false
+        if (amount <= 0 || type == PaymentType.ADJUSTMENT ||
+            type == PaymentType.CREDIT
+        ) {
+            return false
+        }
         if (InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt) != null) {
             return false
         }
@@ -228,7 +266,11 @@ class InvoiceRepositoryImpl @Inject constructor(
         return database.withTransaction {
             val entity = invoiceDao.getById(id) ?: return@withTransaction false
             if (!entity.canAcceptPayment()) return@withTransaction false
-            if (amount > entity.total - entity.paidAmount) return@withTransaction false
+            // پرداخت بیشتر از مانده مجاز است و اضافه‌اش بستانکاری
+            // مشتری می‌شود؛ فقط سرریز پرداخت‌شده بسته است.
+            if (entity.paidAmount > 0 && amount > Long.MAX_VALUE - entity.paidAmount) {
+                return@withTransaction false
+            }
             applyPayment(entity, amount, type, checkNumber, checkDueAt, paidAt)
         }
     }
@@ -240,7 +282,7 @@ class InvoiceRepositoryImpl @Inject constructor(
         checkDueAt: Long?,
         paidAt: Long,
     ): Boolean {
-        if (type == PaymentType.ADJUSTMENT ||
+        if (type == PaymentType.ADJUSTMENT || type == PaymentType.CREDIT ||
             InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt) != null
         ) {
             return false
@@ -253,6 +295,99 @@ class InvoiceRepositoryImpl @Inject constructor(
             if (remaining <= 0) return@withTransaction true
             applyPayment(entity, remaining, type, checkNumber, checkDueAt, paidAt)
         }
+    }
+
+    override fun observeCustomerCredit(
+        customerId: Long?,
+    ): Flow<CustomerCreditSummary> {
+        if (customerId == null) {
+            return flowOf(CustomerCreditSummary())
+        }
+        return combine(
+            invoiceDao.observeForCustomerEntities(customerId),
+            invoiceDao.observePaymentsForCustomer(customerId),
+        ) { invoices, payments ->
+            customerCreditSummary(
+                customerId = customerId,
+                invoices = invoices.map { it.toDomain() },
+                payments = payments.map { it.toDomain() },
+            )
+        }
+    }
+
+    override suspend fun getCustomerCredit(
+        customerId: Long?,
+    ): CustomerCreditSummary {
+        if (customerId == null) return CustomerCreditSummary()
+        return customerCreditSummary(
+            customerId = customerId,
+            invoices = invoiceDao.getForCustomer(customerId).map { it.toDomain() },
+            payments = invoiceDao.getPaymentsForCustomer(customerId)
+                .map { it.toDomain() },
+        )
+    }
+
+    override suspend fun applyCustomerCredit(
+        invoiceId: Long,
+        amount: Long,
+        paidAt: Long,
+    ): Boolean {
+        if (amount <= 0) return false
+        // خواندن مانده و بستانکاری قابل اعمال و ثبت پرداخت بستانکاری
+        // یک تراکنش است تا اعمال هم‌زمان روی دو فاکتور یا ویرایش سند
+        // منبع، بستانکاری را از سقفش بیشتر نکند.
+        return database.withTransaction {
+            val entity = invoiceDao.getById(invoiceId)
+                ?: return@withTransaction false
+            val customerId = entity.customerId ?: return@withTransaction false
+            if (!entity.canAcceptPayment()) return@withTransaction false
+            val remaining = entity.total - entity.paidAmount
+            if (remaining <= 0 || amount > remaining) {
+                return@withTransaction false
+            }
+            val credit = customerCreditSummary(
+                customerId = customerId,
+                invoices = invoiceDao.getForCustomer(customerId)
+                    .map { it.toDomain() },
+                payments = invoiceDao.getPaymentsForCustomer(customerId)
+                    .map { it.toDomain() },
+            )
+            if (amount > credit.availableCredit) {
+                return@withTransaction false
+            }
+            applyPayment(
+                entity = entity,
+                amount = amount,
+                type = PaymentType.CREDIT,
+                checkNumber = null,
+                checkDueAt = null,
+                paidAt = paidAt,
+            )
+        }
+    }
+
+    /**
+     * هزینه‌های اضافی آماده ذخیره: فهرست تازه تمیز و بازشماره می‌شود
+     * و سند قدیمیِ فقط‌extraFee به یک ردیف با همان عنوان و مبلغ
+     * تبدیل می‌شود. هزینه صفر ردیفی نمی‌سازد.
+     */
+    private fun normalizedExtraCharges(invoice: Invoice): List<InvoiceExtraCharge> {
+        if (invoice.extraCharges.isNotEmpty()) {
+            return invoice.extraCharges
+                .sortedBy { it.sortOrder }
+                .mapIndexed { index, charge ->
+                    charge.copy(title = charge.title.trim(), sortOrder = index)
+                }
+        }
+        if (invoice.extraFee == 0L) return emptyList()
+        return listOf(
+            InvoiceExtraCharge(
+                title = invoice.extraFeeLabel?.trim()?.ifBlank { null }
+                    ?: "هزینه اضافی",
+                amount = invoice.extraFee,
+                sortOrder = 0,
+            ),
+        )
     }
 
     /** ثبت پرداخت در دفتر و به‌روزکردن سند؛ باید داخل تراکنش صدا زده شود. */
@@ -427,14 +562,17 @@ class InvoiceRepositoryImpl @Inject constructor(
         if (customerId == null) return flowOf(InvoiceCustomerExportInfo())
         return combine(
             customerDao.observeById(customerId),
-            invoiceDao.observeCustomerOpenRemaining(customerId),
-        ) { customer, totalRemaining ->
+            observeCustomerCredit(customerId),
+        ) { customer, credit ->
             if (customer == null) {
                 InvoiceCustomerExportInfo()
             } else {
                 InvoiceCustomerExportInfo(
                     address = customer.address?.takeIf { it.isNotBlank() },
-                    totalRemainingToman = totalRemaining,
+                    // مانده کل حساب؛ منفی یعنی بستانکاری مشتری.
+                    totalRemainingToman = credit.balance,
+                    balanceToman = credit.balance,
+                    availableCreditToman = credit.availableCredit,
                 )
             }
         }

@@ -736,7 +736,7 @@ object InvoiceDocumentRenderer {
                         val remainingLabelPaint =
                             paint(fonts.extraBold, 12.5f, Print.ink)
                         val remainingText =
-                            totalRemaining.toMoneyText(currencyUnit)
+                            customerBalanceAmountToman(totalRemaining).toMoneyText(currencyUnit)
                         val remainingPaint = paint(
                             fonts.extraBold,
                             13.5f,
@@ -749,16 +749,16 @@ object InvoiceDocumentRenderer {
                             remainingText,
                             (remainingAvailable -
                                 remainingLabelPaint.measureText(
-                                    CUSTOMER_TOTAL_REMAINING_LABEL,
+                                    customerBalanceLabel(totalRemaining),
                                 )).coerceAtLeast(60f),
                         )
                         canvas.drawText(
-                            CUSTOMER_TOTAL_REMAINING_LABEL,
+                            customerBalanceLabel(totalRemaining),
                             PAGE_WIDTH - MARGIN,
                             top + 22f,
                             fitPaint(
                                 remainingLabelPaint,
-                                CUSTOMER_TOTAL_REMAINING_LABEL,
+                                customerBalanceLabel(totalRemaining),
                                 (remainingAvailable -
                                     fittedRemaining.measureText(
                                         remainingText,

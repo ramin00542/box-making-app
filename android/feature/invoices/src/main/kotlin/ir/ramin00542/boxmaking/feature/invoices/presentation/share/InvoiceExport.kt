@@ -112,6 +112,26 @@ const val INVOICE_DOCUMENT_FOOTER: String =
 const val CUSTOMER_TOTAL_REMAINING_LABEL: String =
     "مانده کل حساب مشتری (همه فاکتورهای صادرشده)"
 
+/** برچسب بستانکاری کل مشتری وقتی مانده حسابش منفی است. */
+const val CUSTOMER_TOTAL_CREDIT_LABEL: String =
+    "بستانکاری کل حساب مشتری (همه فاکتورهای صادرشده)"
+
+/** برچسب درست مانده یا بستانکاری مشتری برای همه خروجی‌ها. */
+fun customerBalanceLabel(balanceToman: Long): String =
+    if (balanceToman < 0) {
+        CUSTOMER_TOTAL_CREDIT_LABEL
+    } else {
+        CUSTOMER_TOTAL_REMAINING_LABEL
+    }
+
+/** مبلغ نمایشی مانده یا بستانکاری؛ همیشه نامنفی و بدون سرریز. */
+fun customerBalanceAmountToman(balanceToman: Long): Long =
+    if (balanceToman == Long.MIN_VALUE) {
+        Long.MAX_VALUE
+    } else {
+        kotlin.math.abs(balanceToman)
+    }
+
 /** عدد مبلغ جدول سند با رقم فارسی و جداکننده هزارگان، بدون نام واحد. */
 fun invoiceMoneyNumberText(
     amountToman: Long,
@@ -180,7 +200,19 @@ fun invoiceTotalsRows(invoice: Invoice): List<InvoiceTotalsRow> {
     if (invoice.discount > 0) {
         rows += InvoiceTotalsRow("تخفیف", invoice.discount)
     }
-    if (invoice.extraFee > 0) {
+    // هر هزینه اضافی ردیف خودش را در خروجی مشتری دارد؛ سند قدیمی
+    // تک‌هزینه‌ای همان یک ردیف قبلی را می‌بیند. قیمت خرید و سود
+    // داخلی هرگز در این جدول نمی‌آید.
+    if (invoice.extraCharges.isNotEmpty()) {
+        invoice.extraCharges.sortedBy { it.sortOrder }.forEach { charge ->
+            if (charge.amount > 0) {
+                rows += InvoiceTotalsRow(
+                    charge.title.ifBlank { "هزینه اضافی" },
+                    charge.amount,
+                )
+            }
+        }
+    } else if (invoice.extraFee > 0) {
         rows += InvoiceTotalsRow(
             invoice.extraFeeLabel?.takeIf { it.isNotBlank() }
                 ?: "هزینه اضافی",
@@ -203,6 +235,12 @@ fun invoiceTotalsRows(invoice: Invoice): List<InvoiceTotalsRow> {
         invoice.remaining,
         emphasized = true,
     )
+    if (invoice.overpaidAmount > 0) {
+        rows += InvoiceTotalsRow(
+            "بستانکاری مشتری از اضافه‌پرداخت این سند",
+            invoice.overpaidAmount,
+        )
+    }
     return rows
 }
 
@@ -285,7 +323,16 @@ fun invoiceCsvText(
     if (invoice.discount > 0) {
         rows += listOf("تخفیف", money(invoice.discount))
     }
-    if (invoice.extraFee > 0) {
+    if (invoice.extraCharges.isNotEmpty()) {
+        invoice.extraCharges.sortedBy { it.sortOrder }.forEach { charge ->
+            if (charge.amount > 0) {
+                rows += listOf(
+                    charge.title.ifBlank { "هزینه اضافی" },
+                    money(charge.amount),
+                )
+            }
+        }
+    } else if (invoice.extraFee > 0) {
         rows += listOf(
             invoice.extraFeeLabel?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
             money(invoice.extraFee),
@@ -302,8 +349,17 @@ fun invoiceCsvText(
         rows += listOf("پرداخت‌شده", money(invoice.paidAmount))
     }
     rows += listOf("مانده همین سند", money(invoice.remaining))
+    if (invoice.overpaidAmount > 0) {
+        rows += listOf(
+            "بستانکاری مشتری از اضافه‌پرداخت این سند",
+            money(invoice.overpaidAmount),
+        )
+    }
     customerInfo.totalRemainingToman?.let { totalRemaining ->
-        rows += listOf(CUSTOMER_TOTAL_REMAINING_LABEL, money(totalRemaining))
+        rows += listOf(
+            customerBalanceLabel(totalRemaining),
+            money(customerBalanceAmountToman(totalRemaining)),
+        )
     }
     invoicePrintNotes(invoice, settings)?.let { notes ->
         rows.add(emptyList())

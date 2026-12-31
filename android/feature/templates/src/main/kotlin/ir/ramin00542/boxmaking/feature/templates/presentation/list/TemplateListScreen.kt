@@ -76,8 +76,6 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
-import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
-import ir.ramin00542.boxmaking.feature.templates.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.templates.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.templates.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
@@ -278,10 +276,11 @@ fun TemplateListScreen(
 }
 
 /**
- * کارت قالب به زبان نمونه: کد و نام بزرگ، نقشه خطی سبز روی ذغالی
- * در کارت داخلی گرد و شاخص‌های ابعاد/تیغه/مشتری/محل مثل KPI.
- * زدن خود کارت جزئیات را باز می‌کند؛ ستاره و ویرایش و حذف
- * کنش‌های مینیمال خطی‌اند و جدا از کارت کار می‌کنند.
+ * کارت فشرده قالب: نقشه ترسیم خیلی کوچک کنار شاخص‌هاست و کارت کوتاه
+ * شده، ولی هیچ اطلاعاتی حذف نشده؛ کد، نام، وضعیت، ابعاد، تیغه،
+ * مشتری، محل نگهداری، نوع جعبه و استفاده همه می‌مانند و ستاره و
+ * ویرایش و حذف با هدف لمسی ۴۸ سر جایشان‌اند. زدن خود کارت جزئیات
+ * را باز می‌کند.
  */
 @Composable
 private fun TemplateCard(
@@ -298,25 +297,27 @@ private fun TemplateCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = template.code,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = WorkshopColors.KraftDeep,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = template.code,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = WorkshopColors.KraftDeep,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    TemplateStatusDot(status = template.status)
+                }
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = template.name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                TemplateStatusDot(status = template.status)
             }
             SmallIconButton(
                 icon = Icons.Filled.Star,
@@ -346,32 +347,84 @@ private fun TemplateCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-        DieSketch(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(WorkshopColors.Surface2)
-                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp)),
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        KpiPanel {
-            KpiGrid(
-                items = listOf(
-                    "ابعاد" to (
-                        template.dimensionsText?.let { "$it میلی‌متر" }
-                            ?: "ثبت نشده"
-                        ),
-                    "تیغه" to (template.bladeType?.label ?: "ثبت نشده"),
-                    "مشتری" to customer,
-                    "محل نگهداری" to (template.storageLocation ?: "ثبت نشده"),
-                    "نوع جعبه" to template.boxType,
-                    "استفاده" to "${template.usageCount.toPersianText()} بار",
-                ),
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // نقشه قالب کوچک و کنار اطلاعات است، نه قاب بزرگ بالای کارت.
+            DieSketch(
+                modifier = Modifier
+                    .size(width = 92.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(WorkshopColors.Surface2)
+                    .border(1.dp, WorkshopColors.Line, RoundedCornerShape(16.dp)),
             )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                CompactInfoPair(
+                    firstLabel = "ابعاد",
+                    firstValue = template.dimensionsText?.let { "$it میلی‌متر" }
+                        ?: "ثبت نشده",
+                    secondLabel = "تیغه",
+                    secondValue = template.bladeType?.label ?: "ثبت نشده",
+                )
+                CompactInfoPair(
+                    firstLabel = "مشتری",
+                    firstValue = customer,
+                    secondLabel = "محل نگهداری",
+                    secondValue = template.storageLocation ?: "ثبت نشده",
+                )
+                CompactInfoPair(
+                    firstLabel = "نوع جعبه",
+                    firstValue = template.boxType,
+                    secondLabel = "استفاده",
+                    secondValue = "${template.usageCount.toPersianText()} بار",
+                )
+            }
         }
+    }
+}
+
+/** دو شاخص فشرده کنار هم در کارت قالب؛ برچسب کوچک و مقدار خوانا. */
+@Composable
+private fun CompactInfoPair(
+    firstLabel: String,
+    firstValue: String,
+    secondLabel: String,
+    secondValue: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CompactInfoItem(firstLabel, firstValue, Modifier.weight(1f))
+        CompactInfoItem(secondLabel, secondValue, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun CompactInfoItem(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

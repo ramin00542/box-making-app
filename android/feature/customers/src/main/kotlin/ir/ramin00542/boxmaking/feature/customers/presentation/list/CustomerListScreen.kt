@@ -12,13 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +44,12 @@ import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCardIconButton
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
@@ -65,6 +68,7 @@ fun CustomerListRoute(
     onOpenProfile: () -> Unit = {},
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
+    onEditCustomer: (Long) -> Unit = {},
     viewModel: CustomerListViewModel = hiltViewModel(),
     // وضعیت اسکرول از بیرون پیجر نگه داشته می‌شود تا جای فهرست
     // بعد از جزئیات یا تعویض تب دور گم نشود.
@@ -80,6 +84,9 @@ fun CustomerListRoute(
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onAddCustomer = onAddCustomer,
         onOpenCustomer = onOpenCustomer,
+        onEditCustomer = onEditCustomer,
+        onDeleteCustomer = viewModel::onDeleteCustomer,
+        onClearActionError = viewModel::clearActionError,
         listState = listState,
     )
 }
@@ -93,6 +100,9 @@ fun CustomerListScreen(
     onSearchQueryChange: (String) -> Unit,
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
+    onEditCustomer: (Long) -> Unit = {},
+    onDeleteCustomer: (Customer) -> Unit = {},
+    onClearActionError: () -> Unit = {},
     listState: LazyListState? = null,
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
@@ -100,6 +110,10 @@ fun CustomerListScreen(
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
+    var customerIdToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
+    val customerToDelete = uiState.customers.firstOrNull {
+        it.customer.id == customerIdToDelete
+    }?.customer
     WorkshopListScaffold(
         title = "مشتری‌ها",
         subtitle = "برند و قالب‌های هر مشتری",
@@ -164,24 +178,41 @@ fun CustomerListScreen(
             ) {
                 item { MinimalSectionLabel(text = "همه مشتری‌ها") }
                 items(uiState.customers, key = { it.customer.id }) { item ->
-                    CustomerCard(item = item, onClick = { onOpenCustomer(item.customer.id) })
+                    CustomerCard(
+                        item = item,
+                        onClick = { onOpenCustomer(item.customer.id) },
+                        onEdit = { onEditCustomer(item.customer.id) },
+                        onDelete = { customerIdToDelete = item.customer.id },
+                    )
                 }
             }
         }
     }
-    var errorDismissed by rememberSaveable(uiState.actionError) {
-        mutableStateOf(false)
-    }
-    uiState.actionError?.takeIf { !errorDismissed }?.let { message ->
-        // خطای خواندن دیتابیس پیام دارد و کرش نمی‌دهد.
+    uiState.actionError?.let { message ->
+        // خطای خواندن یا حذف پیام دارد و کرش نمی‌دهد.
         ConfirmDialog(
             title = "انجام نشد",
             message = message,
             confirmText = "باشه",
-            onConfirm = { errorDismissed = true },
-            onDismiss = { errorDismissed = true },
+            onConfirm = onClearActionError,
+            onDismiss = onClearActionError,
             dismissText = "بستن",
             confirmIsDanger = false,
+        )
+    }
+    customerToDelete?.let { customer ->
+        // برگه تأیید حذف همان طرح کاربر است؛ قالب و فاکتور مشتری
+        // حذف نمی‌شود و فقط اتصالشان جدا می‌شود.
+        ConfirmDialog(
+            title = "حذف «${customer.name}»؟",
+            message = "این مشتری حذف می‌شود؛ قالب‌ها و فاکتورهایش " +
+                "حذف نمی‌شوند و فقط اتصالشان جدا می‌شود.",
+            confirmText = "حذف کن",
+            onConfirm = {
+                customerIdToDelete = null
+                onDeleteCustomer(customer)
+            },
+            onDismiss = { customerIdToDelete = null },
         )
     }
 }
@@ -192,27 +223,53 @@ fun CustomerListScreen(
  * و مقدار چپ. مانده در فهرست کوتاه میلیارد/میلیون است و در جزئیات دقیق.
  */
 @Composable
-private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
+private fun CustomerCard(
+    item: CustomerListItem,
+    onClick: () -> Unit,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit = {},
+) {
     val customer = item.customer
-    val hasBalance = item.openRemaining > 0
+    val hasBalance = item.balance > 0
+    val isCreditor = item.balance < 0
     WorkshopCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = customer.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = WorkshopColors.Ink,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                StatusDotLabel(
+                    text = when {
+                        isCreditor -> "بستانکار است"
+                        hasBalance -> "مانده دارد"
+                        else -> "بدون مانده"
+                    },
+                    color = if (hasBalance) {
+                        WorkshopColors.Warn
+                    } else {
+                        WorkshopColors.Ok
+                    },
+                )
+            }
+            WorkshopCardIconButton(
+                icon = Icons.Filled.Edit,
+                description = "ویرایش مشتری",
+                onClick = onEdit,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            StatusDotLabel(
-                text = if (hasBalance) "مانده دارد" else "بدون مانده",
-                color = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
+            WorkshopCardIconButton(
+                icon = Icons.Filled.Delete,
+                description = "حذف مشتری",
+                tint = WorkshopColors.Danger,
+                onClick = onDelete,
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -228,10 +285,19 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
                 value = "${item.templateCount.toPersianText()} قالب",
             )
             KpiRow(
-                label = "مانده حساب",
-                value = item.openRemaining.toCompactMoneyText(LocalCurrencyUnit.current),
+                label = if (isCreditor) "بستانکاری حساب" else "مانده حساب",
+                value = (if (isCreditor) -item.balance else item.balance)
+                    .toCompactMoneyText(LocalCurrencyUnit.current),
                 valueColor = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
             )
+            if (item.availableCredit > 0) {
+                KpiRow(
+                    label = "بستانکاری قابل اعمال",
+                    value = item.availableCredit
+                        .toCompactMoneyText(LocalCurrencyUnit.current),
+                    valueColor = WorkshopColors.Ok,
+                )
+            }
         }
     }
 }

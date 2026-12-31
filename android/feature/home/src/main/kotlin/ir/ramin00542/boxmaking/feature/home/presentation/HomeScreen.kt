@@ -53,6 +53,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.rememberScrollChromeState
+import ir.ramin00542.boxmaking.core.designsystem.component.scrollChrome
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
@@ -71,6 +74,8 @@ fun HomeRoute(
     onOpenCustomers: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    onNewCustomer: (() -> Unit)? = null,
+    onRecordReceipt: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
@@ -84,6 +89,8 @@ fun HomeRoute(
         onOpenCustomers = onOpenCustomers,
         onOpenFinance = onOpenFinance,
         onOpenInvoice = onOpenInvoice,
+        onNewCustomer = onNewCustomer,
+        onRecordReceipt = onRecordReceipt,
     )
 }
 
@@ -103,6 +110,8 @@ fun HomeScreen(
     onOpenCustomers: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    onNewCustomer: (() -> Unit)? = null,
+    onRecordReceipt: (() -> Unit)? = null,
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -117,6 +126,7 @@ fun HomeScreen(
         animationSpec = WorkshopMotion.sectionSpec(),
         label = "homeSearchProgress",
     )
+    val chromeState = rememberScrollChromeState()
     val unit = LocalCurrencyUnit.current
     val recent = summary?.recentInvoices.orEmpty().filter { invoice ->
         searchQuery.isBlank() ||
@@ -124,7 +134,11 @@ fun HomeScreen(
             invoice.customerName.contains(searchQuery.trim())
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().scrollChrome(chromeState)) {
+        CollapsibleChrome(
+            visible = chromeState.visible || searchExpanded ||
+                searchQuery.isNotBlank(),
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,19 +205,22 @@ fun HomeScreen(
             )
         }
 
+        }
         if (summary == null) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
-            return@Column
-        }
+        } else {
 
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
@@ -338,26 +355,45 @@ fun HomeScreen(
                     )
                 }
             }
-            item(key = "quick-actions") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        QuickActionButton("＋ فاکتور جدید", Modifier.weight(1f), onNewInvoice)
-                        QuickActionButton("ثبت دریافتی", Modifier.weight(1f), onOpenInvoices)
-                        QuickActionButton("＋ مشتری جدید", Modifier.weight(1f), onOpenCustomers)
-                    }
-                    PrimaryPillButton(
-                        text = "شروع سفارش",
-                        onClick = onNewInvoice,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
             item(key = "bottom") {
-                Spacer(modifier = Modifier.height(WorkshopSizes.ListBottomPadding))
+                // پدینگ کافی تا آخرین کارت زیر دکمه‌های ثابت پایین نرود.
+                Spacer(modifier = Modifier.height(WorkshopSpacing.CardGap))
             }
+        }
+        }
+        // سه دکمه سریع و شروع سفارش ثابت پایین خانه و بالای منوی
+        // پایین‌اند؛ داخل اسکرول نیستند تا زیر محتوا گم نشوند و قاب
+        // سیاه پشتشان نیست، فقط خود دکمه‌ها دیده می‌شوند.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = 10.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickActionButton("فاکتور جدید", Modifier.weight(1f), onNewInvoice)
+                QuickActionButton(
+                    "ثبت دریافتی",
+                    Modifier.weight(1f),
+                    onRecordReceipt ?: onOpenInvoices,
+                )
+                QuickActionButton(
+                    "مشتری جدید",
+                    Modifier.weight(1f),
+                    onNewCustomer ?: onOpenCustomers,
+                )
+            }
+            PrimaryPillButton(
+                text = "شروع سفارش",
+                onClick = onNewInvoice,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

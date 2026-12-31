@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,7 +60,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.RollingAmountText
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
-import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
@@ -73,6 +71,11 @@ import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCardIconButton
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
@@ -122,6 +125,9 @@ fun InvoiceEditRoute(
         templateOptions = templateOptions,
         onUpdate = viewModel::update,
         onAddRow = viewModel::addRow,
+        onAddExtraCharge = viewModel::addExtraCharge,
+        onRemoveExtraCharge = viewModel::removeExtraCharge,
+        onUpdateExtraCharge = viewModel::updateExtraCharge,
         onRemoveRow = viewModel::removeRow,
         onMoveRow = viewModel::moveRow,
         onUpdateRow = viewModel::updateRow,
@@ -149,6 +155,12 @@ fun InvoiceEditScreen(
     templateOptions: List<InvoiceTemplateOption>,
     onUpdate: ((InvoiceEditUiState) -> InvoiceEditUiState) -> Unit,
     onAddRow: () -> Unit,
+    onAddExtraCharge: () -> Unit = {},
+    onRemoveExtraCharge: (Int) -> Unit = {},
+    onUpdateExtraCharge: (
+        Int,
+        (InvoiceExtraChargeRowState) -> InvoiceExtraChargeRowState,
+    ) -> Unit = { _, _ -> },
     onRemoveRow: (Int) -> Unit,
     onMoveRow: (Int, Int) -> Unit,
     onUpdateRow: (Int, (InvoiceItemRowState) -> InvoiceItemRowState) -> Unit,
@@ -261,7 +273,9 @@ fun InvoiceEditScreen(
             onDismiss = { showDiscardConfirm = false },
         )
     }
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             pill = true,
             title = if (uiState.isNew) "فاکتور تازه" else "ویرایش فاکتور",
@@ -272,6 +286,7 @@ fun InvoiceEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
@@ -318,7 +333,7 @@ fun InvoiceEditScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
                 Text(
                     text = uiState.customerName.ifBlank { "مشتری سند" },
                     style = MaterialTheme.typography.headlineSmall,
@@ -597,32 +612,70 @@ fun InvoiceEditScreen(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
-                            label = "هزینه اضافی",
-                            value = uiState.extraFee,
-                            error = uiState.fieldErrors["extraFee"],
-                            helper = "مثل بسته‌بندی یا ارسال",
-                            placeholder = "۰",
-                            keyboardType = KeyboardType.Number,
-                            onValueChange = { value ->
-                                onUpdate { it.copy(extraFee = value) }
-                            },
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        WorkshopTextField(
-                            label = "عنوان هزینه اضافی",
-                            value = uiState.extraFeeLabel,
-                            helper = "خالی یعنی «هزینه اضافی»",
-                            placeholder = "بسته‌بندی…",
-                            onValueChange = { value ->
-                                onUpdate { it.copy(extraFeeLabel = value) }
-                            },
-                        )
+                // هزینه‌های اضافی چندگانه: هر ردیف عنوان و مبلغ خودش
+                // را دارد و جمعشان در محاسبه و خروجی می‌آید. سند قدیمی
+                // تک‌هزینه‌ای همان یک ردیف را اینجا می‌بیند.
+                Text(
+                    text = "هزینه‌های اضافی",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                if (uiState.extraCharges.isEmpty()) {
+                    Text(
+                        text = "هزینه اضافی ثبت نشده؛ مثل بسته‌بندی یا ارسال را با دکمه زیر اضافه کن.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = WorkshopColors.Muted,
+                    )
+                }
+                uiState.extraCharges.forEachIndexed { index, charge ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                WorkshopTextField(
+                                    label = "عنوان هزینه ${index + 1}",
+                                    value = charge.title,
+                                    placeholder = "بسته‌بندی…",
+                                    onValueChange = { value ->
+                                        onUpdateExtraCharge(index) {
+                                            it.copy(title = value)
+                                        }
+                                    },
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                WorkshopTextField(
+                                    label = "مبلغ (${uiState.currencyUnit.label})",
+                                    value = charge.amount,
+                                    placeholder = "۰",
+                                    keyboardType = KeyboardType.Number,
+                                    onValueChange = { value ->
+                                        onUpdateExtraCharge(index) {
+                                            it.copy(amount = value)
+                                        }
+                                    },
+                                )
+                            }
+                            WorkshopCardIconButton(
+                                icon = Icons.Filled.Delete,
+                                description = "حذف هزینه اضافی ${index + 1}",
+                                tint = WorkshopColors.Danger,
+                                onClick = { onRemoveExtraCharge(index) },
+                            )
+                        }
+                        uiState.fieldErrors["extraCharge-$index"]?.let { error ->
+                            Text(text = error, color = WorkshopColors.Danger)
+                        }
                     }
                 }
+                GhostPillButton(
+                    text = "افزودن هزینه اضافی",
+                    onClick = onAddExtraCharge,
+                    icon = Icons.Filled.Add,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -669,10 +722,10 @@ fun InvoiceEditScreen(
                             label = "پرداخت‌شده تا حالا",
                             value = uiState.paidAmount,
                             error = uiState.fieldErrors["paidAmount"],
-                            helper = "با ذخیره، اختلافش با دفتر پرداخت " +
-                                "ردیف دفتر می‌گیرد؛ پرداخت‌های بعدی را " +
-                                "از جزئیات سند ثبت کن. پیش‌فاکتور و " +
-                                "پیش‌نویس و لغوشده پرداخت نمی‌گیرند.",
+                            helper = "بیشتر از جمع کل هم می‌شود؛ اضافه‌اش " +
+                                "بستانکاری مشتری است. با ذخیره، اختلافش " +
+                                "با دفتر پرداخت ردیف دفتر می‌گیرد؛ " +
+                                "پرداخت‌های بعدی را از جزئیات سند ثبت کن.",
                             placeholder = "۰",
                             keyboardType = KeyboardType.Number,
                             onValueChange = { value ->
@@ -712,9 +765,26 @@ fun InvoiceEditScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (uiState.extraFeeAmount > 0) KpiRow(
-                    label = uiState.extraFeeLabel.ifBlank { "هزینه اضافی" },
-                ) {
+                uiState.extraCharges.forEach { charge ->
+                    val chargeAmount = try {
+                        parseOptionalLong(charge.amount) ?: 0L
+                    } catch (e: NumberFormatException) {
+                        0L
+                    }
+                    if (chargeAmount > 0) KpiRow(
+                        label = charge.title.ifBlank { "هزینه اضافی" },
+                    ) {
+                        RollingAmountText(
+                            displayValue = chargeAmount,
+                            unitLabel = uiState.currencyUnit.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (uiState.extraCharges.size > 1 &&
+                    uiState.extraFeeAmount > 0
+                ) KpiRow(label = "جمع هزینه‌های اضافی") {
                     RollingAmountText(
                         displayValue = uiState.extraFeeAmount,
                         unitLabel = uiState.currencyUnit.label,
@@ -747,6 +817,48 @@ fun InvoiceEditScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+                if (uiState.overpaidAmount > 0) {
+                    Text(
+                        text = "پرداخت‌شده از جمع کل بیشتر است؛ اضافه آن " +
+                            "بستانکاری مشتری می‌شود و بعداً روی فاکتور " +
+                            "دیگرش قابل اعمال است.",
+                        color = WorkshopColors.Ok,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                // سود داخلی ردیف‌ها فقط در فرم و جزئیات دیده می‌شود و
+                // در خروجی مشتری نمی‌آید.
+                val knownProfit = uiState.knownItemProfit
+                if (knownProfit != null) {
+                    KpiRow(
+                        label = if (uiState.itemProfitIsComplete) {
+                            "سود واقعی ردیف‌ها"
+                        } else {
+                            "سود شناخته‌شده ردیف‌ها"
+                        },
+                    ) {
+                        RollingAmountText(
+                            displayValue = knownProfit,
+                            unitLabel = uiState.currencyUnit.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (knownProfit < 0) {
+                                WorkshopColors.Danger
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    if (!uiState.itemProfitIsComplete) {
+                        Text(
+                            text = "قیمت خرید بعضی ردیف‌ها ثبت نشده؛ " +
+                                "این سود فقط ردیف‌های دارای قیمت خرید است.",
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 WorkshopTextField(
                     label = "توضیحات چاپی",
@@ -785,27 +897,21 @@ fun InvoiceEditScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
-        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
-            Text(
-                text = firstError,
-                color = WorkshopColors.Danger,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        SavePillButton(
-            text = "ذخیره فاکتور",
-            state = when {
-                uiState.isSaved -> SaveButtonState.SUCCESS
-                uiState.isSaving -> SaveButtonState.SAVING
-                else -> SaveButtonState.IDLE
-            },
-            onClick = onSave,
-            enabled = !uiState.notFound,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-        )
+    }
+    // دکمه ذخیره شناور روی محتوا، بدون قاب یا نوار سیاه پشت آن؛
+    // پدینگ پایین اسکرول محتوا را از زیر آن بیرون نگه می‌دارد.
+    if (!uiState.isLoading && !uiState.notFound) FloatingSaveButton(
+        text = "ذخیره فاکتور",
+        state = when {
+            uiState.isSaved -> SaveButtonState.SUCCESS
+            uiState.isSaving -> SaveButtonState.SAVING
+            else -> SaveButtonState.IDLE
+        },
+        onClick = onSave,
+        enabled = !uiState.notFound,
+        errorText = uiState.fieldErrors.values.firstOrNull(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }
 
@@ -860,6 +966,27 @@ private fun InvoiceRowEditor(
         }
     } else {
         0
+    }
+    val purchasePrice = if (row.purchaseUnitPrice.isBlank()) {
+        null
+    } else {
+        try {
+            parseOptionalLong(row.purchaseUnitPrice)
+        } catch (e: NumberFormatException) {
+            null
+        }
+    }
+    val unitProfit = purchasePrice?.let { netPrice - it }
+    val lineProfit = unitProfit?.let { profit ->
+        if (quantity > 0) {
+            try {
+                Math.multiplyExact(quantity, profit)
+            } catch (e: ArithmeticException) {
+                if (profit < 0) Long.MIN_VALUE else Long.MAX_VALUE
+            }
+        } else {
+            0L
+        }
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     if (showDeleteConfirm) {
@@ -969,6 +1096,31 @@ private fun InvoiceRowEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
+                    label = "قیمت خرید واحد ($currencyLabel)",
+                    value = row.purchaseUnitPrice,
+                    helper = "خالی یعنی ثبت نشده؛ سود نامشخص می‌ماند",
+                    placeholder = "۷۰۰۰",
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { value ->
+                        onUpdateRow { it.copy(purchaseUnitPrice = value) }
+                    },
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                WorkshopTextField(
+                    label = "قیمت فروش واحد ($currencyLabel) *",
+                    value = row.unitPrice,
+                    placeholder = "۸۵۰۰",
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { value -> onUpdateRow { it.copy(unitPrice = value) } },
+                )
+            }
+        }
+        // تعداد و سود زنده هر واحد و کل ردیف زیر قیمت فروش و خرید؛
+        // قیمت خرید و سود داخلی در خروجی مشتری دیده نمی‌شود.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(modifier = Modifier.weight(1f)) {
+                WorkshopTextField(
                     label = "تعداد *",
                     value = row.quantity,
                     placeholder = "۱۰۰۰",
@@ -977,13 +1129,64 @@ private fun InvoiceRowEditor(
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
-                WorkshopTextField(
-                    label = "قیمت واحد ($currencyLabel) *",
-                    value = row.unitPrice,
-                    placeholder = "۸۵۰۰",
-                    keyboardType = KeyboardType.Number,
-                    onValueChange = { value -> onUpdateRow { it.copy(unitPrice = value) } },
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(WorkshopColors.KraftSoft)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (unitProfit == null || lineProfit == null) {
+                        Text(
+                            text = "سود ردیف",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "با قیمت خرید حساب می‌شود",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Text(
+                            text = "سود هر واحد",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        RollingAmountText(
+                            displayValue = unitProfit,
+                            unitLabel = currencyLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (unitProfit < 0) {
+                                WorkshopColors.Danger
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "سود کل ردیف",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Muted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        RollingAmountText(
+                            displayValue = lineProfit,
+                            unitLabel = currencyLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (lineProfit < 0) {
+                                WorkshopColors.Danger
+                            } else {
+                                WorkshopColors.Ok
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

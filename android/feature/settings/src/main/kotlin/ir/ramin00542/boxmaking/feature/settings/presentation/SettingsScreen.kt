@@ -53,6 +53,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
@@ -151,7 +153,9 @@ fun SettingsScreen(
         )
     }
     var monthlyGoalError by rememberSaveable { mutableStateOf<String?>(null) }
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             title = if (profileMode) "پروفایل" else "تنظیمات",
             subtitle = if (profileMode) {
@@ -166,6 +170,7 @@ fun SettingsScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -380,6 +385,7 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
     }
 }
 

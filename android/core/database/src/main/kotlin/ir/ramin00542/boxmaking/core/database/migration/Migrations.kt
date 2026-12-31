@@ -354,3 +354,75 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۷ به ۸: قیمت خرید واحد ردیف فاکتور (nullable؛ ردیف
+ * قبلی یعنی «ثبت نشده»)، جدول هزینه‌های اضافی چندگانه فاکتور و جدول
+ * گزینه‌های سفارشی کاربر اضافه می‌شود.
+ *
+ * هزینه اضافی قدیمی هر سند با مبلغ غیرصفر به یک ردیف در جدول تازه
+ * می‌رود؛ عنوانش همان برچسب قدیمی است و برچسب خالی «هزینه اضافی»
+ * می‌شود. ستون‌های قدیمی روی فاکتور برای سازگاری می‌مانند و جمع
+ * جدول تازه در آن‌ها نگه داشته می‌شود. جدول گزینه‌های سفارشی هیچ
+ * seedی ندارد؛ به‌خصوص برای نوع جعبه هیچ گزینه آماده‌ای ساخته
+ * نمی‌شود. داده موجود دست نمی‌خورد؛ حذف مخرب ممنوع است.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `invoice_items` ADD COLUMN `purchaseUnitPrice` INTEGER",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `invoice_extra_charges` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `invoiceId` INTEGER NOT NULL,
+                `title` TEXT NOT NULL,
+                `amount` INTEGER NOT NULL,
+                `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(`invoiceId`) REFERENCES `invoices`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_invoice_extra_charges_invoiceId` " +
+                "ON `invoice_extra_charges` (`invoiceId`)",
+        )
+        // هزینه اضافی تک‌ردیفی قدیمی به جدول تازه منتقل می‌شود؛ سند
+        // با هزینه صفر ردیفی نمی‌گیرد و برچسب خالی عنوان پیش‌فرض دارد.
+        db.execSQL(
+            """
+            INSERT INTO `invoice_extra_charges`
+                (`invoiceId`, `title`, `amount`, `sortOrder`)
+            SELECT `id`,
+                CASE
+                    WHEN `extraFeeLabel` IS NULL
+                        OR TRIM(`extraFeeLabel`) = ''
+                    THEN 'هزینه اضافی'
+                    ELSE TRIM(`extraFeeLabel`)
+                END,
+                `extraFee`,
+                0
+            FROM `invoices`
+            WHERE `extraFee` != 0
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `custom_options` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `listKey` TEXT NOT NULL,
+                `value` TEXT NOT NULL,
+                `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                `createdAt` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_custom_options_listKey_value` " +
+                "ON `custom_options` (`listKey`, `value`)",
+        )
+    }
+}

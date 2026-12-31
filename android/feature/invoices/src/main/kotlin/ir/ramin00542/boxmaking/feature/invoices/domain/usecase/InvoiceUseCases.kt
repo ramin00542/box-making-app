@@ -2,9 +2,11 @@ package ir.ramin00542.boxmaking.feature.invoices.domain.usecase
 
 import android.database.sqlite.SQLiteConstraintException
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -90,6 +92,13 @@ class SaveInvoiceUseCase @Inject constructor(
             notes = invoice.notes?.trim()?.ifBlank { null },
             printNotes = invoice.printNotes?.trim()?.ifBlank { null },
             extraFeeLabel = invoice.extraFeeLabel?.trim()?.ifBlank { null },
+            // هزینه‌های اضافی چندگانه تمیز و به ترتیب نمایش بازشماره
+            // می‌شوند؛ جمعشان در extraFee سازگاری هم می‌نشیند.
+            extraCharges = invoice.extraCharges
+                .sortedBy { it.sortOrder }
+                .mapIndexed { index, charge ->
+                    charge.copy(title = charge.title.trim(), sortOrder = index)
+                },
             receiptPhotoPath = invoice.receiptPhotoPath?.trim()?.ifBlank { null },
             items = invoice.items.map {
                 it.copy(
@@ -132,8 +141,17 @@ class SaveInvoiceUseCase @Inject constructor(
             cleaned.extraFee,
             cleaned.vatEnabled,
             cleaned.vatBasisPoints,
+            cleaned.extraCharges,
         )
         val ready = cleaned.copy(
+            extraFee = totals.extraFee,
+            extraFeeLabel = when {
+                cleaned.extraCharges.isEmpty() -> cleaned.extraFeeLabel
+                cleaned.extraCharges.size == 1 ->
+                    cleaned.extraCharges.first().title
+                !cleaned.extraFeeLabel.isNullOrBlank() -> cleaned.extraFeeLabel
+                else -> "هزینه‌های اضافی"
+            },
             subtotal = totals.subtotal,
             surchargeAmount = totals.surchargeAmount,
             vatAmount = totals.vatAmount,
@@ -170,8 +188,10 @@ sealed interface RecordPaymentResult {
 }
 
 /**
- * ثبت پرداخت با نوع آن؛ برای چک شماره و سررسید لازم است. پرداخت در دفتر
- * پرداخت سند ثبت و آخرین پرداخت روی سند به‌روز می‌شود.
+ * ثبت پرداخت عادی با نوع آن؛ برای چک شماره و سررسید لازم است.
+ * پرداخت بیشتر از مانده مجاز است و اضافه‌اش بستانکاری مشتری
+ * می‌شود. بستانکاری از این راه ثبت نمی‌شود؛ اعمالش
+ * [ApplyCustomerCreditUseCase] است.
  */
 class RecordPaymentUseCase @Inject constructor(
     private val repository: InvoiceRepository,
@@ -213,12 +233,14 @@ class RecordPaymentUseCase @Inject constructor(
         ) {
             RecordPaymentResult.Success
         } else {
-            RecordPaymentResult.Invalid("سند پیدا نشد و پرداخت ثبت نشد.")
+            RecordPaymentResult.Invalid(
+                "سند پیدا نشد یا وضعیتش اجازه پرداخت نمی‌دهد و پرداخت ثبت نشد.",
+            )
         }
     }
 }
 
-/** تسویه کامل سند؛ مانده با نوع انتخابی در دفتر پرداخت ثبت می‌شود. */
+/** تسویه کامل سند با پرداخت عادی؛ مانده در دفتر پرداخت ثبت می‌شود. */
 class MarkInvoicePaidUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
@@ -245,6 +267,68 @@ class MarkInvoicePaidUseCase @Inject constructor(
             RecordPaymentResult.Invalid(
                 "سند پیدا نشد یا پیش‌فاکتور، پیش‌نویس یا لغوشده " +
                     "است و تسویه نمی‌شود؛ اول آن را صادر کن.",
+            )
+        }
+    }
+}
+
+/** مانده و بستانکاری مشتق‌شده مشتری برای نمایش و تأیید اعمال آن. */
+class ObserveCustomerCreditUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    operator fun invoke(customerId: Long?): Flow<CustomerCreditSummary> =
+        repository.observeCustomerCredit(customerId)
+}
+
+class GetCustomerCreditUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(customerId: Long?): CustomerCreditSummary =
+        repository.getCustomerCredit(customerId)
+}
+
+/**
+ * اعمال بستانکاری مشتری روی فاکتور، پس از تأیید کاربر در رابط.
+ * سقف بستانکاری قابل اعمال و مانده فاکتور پیش از ثبت بررسی و در
+ * Repository داخل تراکنش دوباره بررسی می‌شود تا اعمال هم‌زمان یا
+ * ویرایش سند، بستانکاری را منفی نکند.
+ */
+class ApplyCustomerCreditUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(
+        invoice: Invoice,
+        amount: Long?,
+        paidAt: Long = System.currentTimeMillis(),
+    ): RecordPaymentResult {
+        if (!invoice.canAcceptPayment()) {
+            return RecordPaymentResult.Invalid(
+                "فقط روی فاکتور صادرشده بستانکاری اعمال می‌شود؛ " +
+                    "پیش‌فاکتور را اول صادر کن.",
+            )
+        }
+        if (invoice.customerId == null) {
+            return RecordPaymentResult.Invalid(
+                "این فاکتور مشتری ثبت‌شده ندارد و بستانکاری رویش اعمال نمی‌شود.",
+            )
+        }
+        val credit = repository.getCustomerCredit(invoice.customerId)
+        val error = InvoiceValidator.validateCreditApplication(
+            amount = amount,
+            availableCredit = credit.availableCredit,
+            remaining = invoice.remaining,
+        )
+        if (error != null || amount == null) {
+            return RecordPaymentResult.Invalid(
+                error ?: "مبلغ بستانکاری معتبر نیست.",
+            )
+        }
+        return if (repository.applyCustomerCredit(invoice.id, amount, paidAt)) {
+            RecordPaymentResult.Success
+        } else {
+            RecordPaymentResult.Invalid(
+                "بستانکاری اعمال نشد؛ مانده فاکتور یا بستانکاری مشتری " +
+                    "تغییر کرده است، دوباره بررسی کن.",
             )
         }
     }

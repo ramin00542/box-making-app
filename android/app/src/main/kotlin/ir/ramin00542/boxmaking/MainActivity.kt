@@ -408,6 +408,9 @@ private fun BoxMakingApp() {
                                 onOpenCustomer = { id ->
                                     navigateSingle(Routes.customerDetail(id))
                                 },
+                                onEditCustomer = { id ->
+                                    navigateSingle(Routes.customerEdit(id))
+                                },
                                 listState = customerListState,
                             )
                             2 -> HomeRoute(
@@ -421,6 +424,10 @@ private fun BoxMakingApp() {
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
+                                onNewCustomer = {
+                                    navigateSingle(Routes.CUSTOMER_NEW)
+                                },
+                                onRecordReceipt = { goToTab(3) },
                             )
                             3 -> InvoiceListRoute(
                                 isActiveTab = pagerState.currentPage == 3,

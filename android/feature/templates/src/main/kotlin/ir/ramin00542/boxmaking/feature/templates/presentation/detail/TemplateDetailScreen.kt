@@ -55,6 +55,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
@@ -113,7 +115,9 @@ fun TemplateDetailScreen(
     val template = uiState.template
     BackHandler(enabled = uiState.isBusy) { }
 
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             title = template?.name ?: "قالب برش",
             subtitle = template?.let { "کد ${it.code} · ${it.boxType}" }
@@ -125,6 +129,7 @@ fun TemplateDetailScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
 
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -355,6 +360,7 @@ fun TemplateDetailScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
+    }
     }
 
     uiState.actionError?.let { message ->

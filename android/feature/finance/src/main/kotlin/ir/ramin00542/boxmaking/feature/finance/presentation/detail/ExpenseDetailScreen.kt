@@ -48,6 +48,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOT
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
@@ -105,7 +107,9 @@ fun ExpenseDetailScreen(
         )
     }
     val expense = uiState.expense
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             pill = true,
             title = expense?.title ?: "خرج",
@@ -116,6 +120,7 @@ fun ExpenseDetailScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
@@ -286,6 +291,7 @@ fun ExpenseDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
     }
 }
 

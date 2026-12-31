@@ -18,6 +18,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
@@ -62,6 +63,16 @@ data class InvoiceItemRowState(
     val unitDiscountMode: UnitDiscountMode = UnitDiscountMode.AMOUNT,
     /** تخفیف واحد: مبلغ با واحد نمایشی یا درصد اعشاری مثل «۱۰». */
     val unitDiscountText: String = "",
+    /** قیمت خرید هر واحد با واحد نمایشی؛ خالی یعنی ثبت نشده و سود نامشخص است. */
+    val purchaseUnitPrice: String = "",
+)
+
+/** یک ردیف هزینه اضافی فرم فاکتور؛ عنوان و مبلغ با واحد نمایشی. */
+data class InvoiceExtraChargeRowState(
+    val rowId: Long = nextInvoiceRowId(),
+    val id: Long = 0,
+    val title: String = "",
+    val amount: String = "",
 )
 
 private val invoiceRowIdCounter = java.util.concurrent.atomic.AtomicLong(0)
@@ -102,6 +113,8 @@ data class InvoiceEditUiState(
     /** هزینه اضافی (بسته‌بندی/ارسال) با واحد نمایشی فرم. */
     val extraFee: String = "",
     val extraFeeLabel: String = "",
+    /** هزینه‌های اضافی چندگانه فرم؛ سند قدیمی تک‌هزینه‌ای یک ردیف می‌شود. */
+    val extraCharges: List<InvoiceExtraChargeRowState> = emptyList(),
     val vatEnabled: Boolean = false,
     /** درصد مالیات به متن فارسی/اعشاری؛ پیش‌فرض «۱۰». */
     val vatPercentText: String = "۱۰",
@@ -146,6 +159,12 @@ data class InvoiceEditUiState(
                             (parseSurchargePercentText(row.unitDiscountText) ?: 0)
                                 .coerceAtLeast(0).toLong()
                     },
+                    purchaseUnitPrice = if (row.purchaseUnitPrice.isBlank()) {
+                        null
+                    } else {
+                        displayToToman(row.purchaseUnitPrice)
+                            .coerceAtLeast(0)
+                    },
                 )
             }
         }
@@ -171,6 +190,17 @@ data class InvoiceEditUiState(
     // محاسبه روی تومان ذخیره‌شده انجام و نتیجه با واحد نمایشی نشان
     // داده می‌شود؛ در حالت ریال درصدها روی مبلغ ریالی گرد نمی‌شوند
     // تا جمع زنده دقیقاً همان جمع ذخیره‌شده باشد.
+    /** ردیف‌های هزینه اضافی فرم به مدل دامنه با تومان ذخیره‌شده. */
+    val tomanExtraCharges: List<InvoiceExtraCharge>
+        get() = extraCharges.mapIndexed { index, row ->
+            InvoiceExtraCharge(
+                id = row.id,
+                title = row.title.trim(),
+                amount = displayToToman(row.amount).coerceAtLeast(0),
+                sortOrder = index,
+            )
+        }
+
     private val liveTotals
         get() = computeTotals(
             items = tomanItems,
@@ -180,7 +210,32 @@ data class InvoiceEditUiState(
             extraFee = displayToToman(extraFee).coerceAtLeast(0),
             vatEnabled = vatEnabled,
             vatBasisPoints = vatBasisPoints ?: DEFAULT_VAT_BASIS_POINTS,
+            extraCharges = tomanExtraCharges,
         )
+
+    /** سود شناخته‌شده ردیف‌ها با واحد نمایشی؛ بدون قیمت خرید null است. */
+    val knownItemProfit: Long?
+        get() {
+            val priced = tomanItems.filter { it.hasPurchaseUnitPrice }
+            if (priced.isEmpty()) return null
+            return priced.sumOf { it.lineProfit ?: 0L }.toDisplay()
+        }
+
+    /** همه ردیف‌های معتبر فرم قیمت خرید دارند و سود، سود واقعی است؟ */
+    val itemProfitIsComplete: Boolean
+        get() = tomanItems.isNotEmpty() &&
+            tomanItems.all { it.hasPurchaseUnitPrice }
+
+    /** شمار ردیف‌های دارای قیمت خرید برای توضیح سود ناقص. */
+    val pricedItemCount: Int
+        get() = tomanItems.count { it.hasPurchaseUnitPrice }
+
+    /** اضافه‌پرداخت فرم با واحد نمایشی؛ بستانکاری مشتری می‌شود. */
+    val overpaidAmount: Long
+        get() {
+            val paid = displayToToman(paidAmount).coerceAtLeast(0)
+            return maxOf(0L, paid - liveTotals.total).toDisplay()
+        }
 
     private fun Long.toDisplay(): Long = toDisplayMoneyValue(currencyUnit)
 
@@ -332,6 +387,9 @@ class InvoiceEditViewModel @Inject constructor(
                                     unitPrice = item.unitPrice.toMoneyInputText(state.currencyUnit),
                                     unit = item.unit,
                                     unitDiscountMode = item.unitDiscountMode,
+                                    purchaseUnitPrice = item.purchaseUnitPrice
+                                        ?.toMoneyInputText(state.currencyUnit)
+                                        .orEmpty(),
                                     unitDiscountText = when (item.unitDiscountMode) {
                                         UnitDiscountMode.AMOUNT ->
                                             item.unitDiscountValue
@@ -358,6 +416,36 @@ class InvoiceEditViewModel @Inject constructor(
                             extraFee = invoice.extraFee.takeIf { it != 0L }
                                 ?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             extraFeeLabel = invoice.extraFeeLabel.orEmpty(),
+                            // سند تازه چند ردیف هزینه دارد؛ سند قدیمی
+                            // با یک هزینه همان یک ردیف را در فرم می‌بیند
+                            // و سالم می‌ماند.
+                            extraCharges = when {
+                                invoice.extraCharges.isNotEmpty() ->
+                                    invoice.extraCharges
+                                        .sortedBy { it.sortOrder }
+                                        .map { charge ->
+                                            InvoiceExtraChargeRowState(
+                                                id = charge.id,
+                                                title = charge.title,
+                                                amount = charge.amount
+                                                    .toMoneyInputText(
+                                                        state.currencyUnit,
+                                                    ),
+                                            )
+                                        }
+                                invoice.extraFee > 0 -> listOf(
+                                    InvoiceExtraChargeRowState(
+                                        title = invoice.extraFeeLabel
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: "هزینه اضافی",
+                                        amount = invoice.extraFee
+                                            .toMoneyInputText(
+                                                state.currencyUnit,
+                                            ),
+                                    ),
+                                )
+                                else -> emptyList()
+                            },
                             vatEnabled = invoice.vatEnabled,
                             vatPercentText = surchargeBasisPointsToText(
                                 invoice.vatBasisPoints,
@@ -446,6 +534,36 @@ class InvoiceEditViewModel @Inject constructor(
         }
     }
 
+    fun addExtraCharge() {
+        update {
+            it.copy(
+                extraCharges = it.extraCharges + InvoiceExtraChargeRowState(),
+            )
+        }
+    }
+
+    fun removeExtraCharge(index: Int) {
+        update { state ->
+            state.copy(
+                extraCharges = state.extraCharges
+                    .filterIndexed { i, _ -> i != index },
+            )
+        }
+    }
+
+    fun updateExtraCharge(
+        index: Int,
+        transform: (InvoiceExtraChargeRowState) -> InvoiceExtraChargeRowState,
+    ) {
+        update { state ->
+            state.copy(
+                extraCharges = state.extraCharges.mapIndexed { i, row ->
+                    if (i == index) transform(row) else row
+                },
+            )
+        }
+    }
+
     fun updateRow(index: Int, transform: (InvoiceItemRowState) -> InvoiceItemRowState) {
         update { state ->
             state.copy(
@@ -491,7 +609,8 @@ class InvoiceEditViewModel @Inject constructor(
             }
             val kept = state.rows.filterNot { row ->
                 row.templateId == null && row.description.isBlank() &&
-                    row.quantity.isBlank() && row.unitPrice.isBlank()
+                    row.quantity.isBlank() && row.unitPrice.isBlank() &&
+                    row.purchaseUnitPrice.isBlank()
             }
             state.copy(rows = kept + newRows)
         }
@@ -564,11 +683,29 @@ class InvoiceEditViewModel @Inject constructor(
                             (parseSurchargePercentText(row.unitDiscountText) ?: 0)
                                 .coerceAtLeast(0).toLong()
                     },
+                    purchaseUnitPrice = if (row.purchaseUnitPrice.isBlank()) {
+                        null
+                    } else {
+                        toman(row.purchaseUnitPrice).coerceAtLeast(0)
+                    },
                 )
             }
         }
         val discount = toman(state.discount).coerceAtLeast(0)
-        val extraFee = toman(state.extraFee).coerceAtLeast(0)
+        val previewExtraCharges = state.extraCharges
+            .mapIndexed { index, row ->
+                InvoiceExtraCharge(
+                    id = row.id,
+                    title = row.title.trim().ifBlank { "هزینه اضافی" },
+                    amount = toman(row.amount).coerceAtLeast(0),
+                    sortOrder = index,
+                )
+            }
+        val extraFee = if (previewExtraCharges.isEmpty()) {
+            toman(state.extraFee).coerceAtLeast(0)
+        } else {
+            previewExtraCharges.sumOf { it.amount }
+        }
         val paid = toman(state.paidAmount).coerceAtLeast(0)
         val totals = computeTotals(
             items = items,
@@ -578,6 +715,7 @@ class InvoiceEditViewModel @Inject constructor(
             extraFee = extraFee,
             vatEnabled = state.vatEnabled,
             vatBasisPoints = state.vatBasisPoints ?: DEFAULT_VAT_BASIS_POINTS,
+            extraCharges = previewExtraCharges,
         )
         val selectedCustomer = customerOptions.value
             .firstOrNull { it.id == state.customerId }
@@ -602,6 +740,7 @@ class InvoiceEditViewModel @Inject constructor(
             deliveryStatus = state.deliveryStatus,
             extraFee = extraFee,
             extraFeeLabel = state.extraFeeLabel.ifBlank { null },
+            extraCharges = previewExtraCharges,
             vatEnabled = state.vatEnabled,
             vatBasisPoints = state.vatBasisPoints ?: DEFAULT_VAT_BASIS_POINTS,
             vatAmount = totals.vatAmount,
@@ -631,7 +770,8 @@ class InvoiceEditViewModel @Inject constructor(
         state.rows.forEachIndexed { index, row ->
             if (row.description.isBlank() &&
                 row.quantity.isBlank() && row.unitPrice.isBlank() &&
-                row.unitDiscountText.isBlank()
+                row.unitDiscountText.isBlank() &&
+                row.purchaseUnitPrice.isBlank()
             ) {
                 return@forEachIndexed // ردیف خالی نادیده گرفته می‌شود
             }
@@ -645,6 +785,21 @@ class InvoiceEditViewModel @Inject constructor(
             } catch (e: NumberFormatException) {
                 null
             }
+            val purchaseUnitPrice: Long? =
+                if (row.purchaseUnitPrice.isBlank()) {
+                    null
+                } else {
+                    try {
+                        parseMoneyInput(
+                            row.purchaseUnitPrice,
+                            state.currencyUnit,
+                        )
+                    } catch (e: NumberFormatException) {
+                        null
+                    }
+                }
+            val purchaseInvalid = row.purchaseUnitPrice.isNotBlank() &&
+                (purchaseUnitPrice == null || purchaseUnitPrice < 0)
             val unitDiscountValue: Long? = if (row.unitDiscountText.isBlank()) {
                 0L
             } else when (row.unitDiscountMode) {
@@ -665,6 +820,11 @@ class InvoiceEditViewModel @Inject constructor(
                 unitPrice == null || unitPrice < 0 ->
                     errors["item-$index"] =
                         "قیمت واحد ردیف ${index + 1} باید عدد صحیح ${state.currencyUnit.label} و نامنفی باشد."
+                purchaseInvalid ->
+                    errors["item-$index"] =
+                        "قیمت خرید ردیف ${index + 1} باید عدد صحیح " +
+                            "${state.currencyUnit.label} و نامنفی باشد، " +
+                            "یا خالی بماند."
                 unitDiscountValue == null ->
                     errors["item-$index"] = when (row.unitDiscountMode) {
                         UnitDiscountMode.AMOUNT ->
@@ -680,6 +840,7 @@ class InvoiceEditViewModel @Inject constructor(
                     unit = row.unit.trim().ifBlank { "عدد" },
                     unitDiscountMode = row.unitDiscountMode,
                     unitDiscountValue = unitDiscountValue,
+                    purchaseUnitPrice = purchaseUnitPrice,
                 )
             }
         }
@@ -709,6 +870,32 @@ class InvoiceEditViewModel @Inject constructor(
                 "درصد مالیات نمی‌تواند از ۱۰۰ درصد بیشتر باشد."
         }
 
+        val extraChargeRows = mutableListOf<InvoiceExtraCharge>()
+        state.extraCharges.forEachIndexed { index, row ->
+            if (row.title.isBlank() && row.amount.isBlank()) {
+                return@forEachIndexed
+            }
+            val amount = try {
+                parseMoneyInput(row.amount, state.currencyUnit)
+            } catch (e: NumberFormatException) {
+                null
+            }
+            when {
+                row.title.isBlank() -> errors["extraCharge-$index"] =
+                    "عنوان هزینه اضافی ${index + 1} را وارد کن."
+                amount == null || amount < 0 ->
+                    errors["extraCharge-$index"] =
+                        "مبلغ هزینه اضافی ${index + 1} باید عدد صحیح " +
+                            "${state.currencyUnit.label} و نامنفی باشد."
+                else -> extraChargeRows += InvoiceExtraCharge(
+                    id = row.id,
+                    title = row.title.trim(),
+                    amount = amount,
+                    sortOrder = extraChargeRows.size,
+                )
+            }
+        }
+
         val invoice = Invoice(
             id = state.invoiceId,
             number = normalizeNumberText(state.number),
@@ -721,8 +908,18 @@ class InvoiceEditViewModel @Inject constructor(
             paidAmount = money("paidAmount", "پرداخت‌شده", state.paidAmount),
             notes = state.notes.ifBlank { null },
             printNotes = state.printNotes.ifBlank { null },
-            extraFee = money("extraFee", "هزینه اضافی", state.extraFee),
-            extraFeeLabel = state.extraFeeLabel.ifBlank { null },
+            // جمع سازگاری هزینه‌های چندگانه؛ محاسبه از خود ردیف‌هاست.
+            extraFee = if (extraChargeRows.isEmpty()) {
+                money("extraFee", "هزینه اضافی", state.extraFee)
+            } else {
+                extraChargeRows.sumOf { it.amount }
+            },
+            extraFeeLabel = if (extraChargeRows.size == 1) {
+                extraChargeRows.first().title
+            } else {
+                state.extraFeeLabel.ifBlank { null }
+            },
+            extraCharges = extraChargeRows,
             vatEnabled = state.vatEnabled,
             vatBasisPoints = vatBasisPoints ?: DEFAULT_VAT_BASIS_POINTS,
             surchargeBasisPoints = surchargeBasisPoints ?: 0,
@@ -865,6 +1062,13 @@ fun encodeInvoiceDraft(state: InvoiceEditUiState): String {
         fields += row.unit
         fields += row.unitDiscountMode.name
         fields += row.unitDiscountText
+        fields += row.purchaseUnitPrice
+    }
+    fields += state.extraCharges.size.toString()
+    state.extraCharges.forEach { charge ->
+        fields += charge.id.toString()
+        fields += charge.title
+        fields += charge.amount
     }
     return fields.joinToString("") { "${it.length}:${it}" }
 }
@@ -887,7 +1091,21 @@ fun decodeInvoiceDraft(
     }
     if (fields.size < 19) return null
     val rowCount = fields[18].toIntOrNull() ?: return null
-    if (rowCount < 0 || fields.size != 19 + rowCount * 7) return null
+    if (rowCount < 0) return null
+    // قالب قدیمی پیش‌نویس (بدون قیمت خرید و هزینه چندگانه) هم خوانده
+    // می‌شود تا فرم نیمه‌کاره نسخه قبل گم نشود.
+    val legacyDraft = fields.size == 19 + rowCount * 7
+    val chargeCountIndex = 19 + rowCount * 8
+    val chargeCount = if (legacyDraft) {
+        0
+    } else {
+        fields.getOrNull(chargeCountIndex)?.toIntOrNull() ?: return null
+    }
+    if (chargeCount < 0 ||
+        (!legacyDraft && fields.size != chargeCountIndex + 1 + chargeCount * 3)
+    ) {
+        return null
+    }
     fun indexOfName(names: List<String>, value: String): Int =
         names.indexOf(value)
     val typeIndex = indexOfName(InvoiceType.entries.map { it.name }, fields[1])
@@ -897,7 +1115,7 @@ fun decodeInvoiceDraft(
         indexOfName(DeliveryStatus.entries.map { it.name }, fields[9])
     if (typeIndex < 0 || statusIndex < 0 || deliveryIndex < 0) return null
     val rows = (0 until rowCount).map { rowIndex ->
-        val offset = 19 + rowIndex * 7
+        val offset = 19 + rowIndex * if (legacyDraft) 7 else 8
         val modeIndex = indexOfName(
             UnitDiscountMode.entries.map { it.name },
             fields[offset + 5],
@@ -911,6 +1129,19 @@ fun decodeInvoiceDraft(
             unit = fields[offset + 4].ifBlank { "عدد" },
             unitDiscountMode = UnitDiscountMode.entries[modeIndex],
             unitDiscountText = fields[offset + 6],
+            purchaseUnitPrice = if (legacyDraft) {
+                ""
+            } else {
+                fields[offset + 7]
+            },
+        )
+    }
+    val extraCharges = (0 until chargeCount).map { chargeIndex ->
+        val offset = chargeCountIndex + 1 + chargeIndex * 3
+        InvoiceExtraChargeRowState(
+            id = fields[offset].toLongOrNull() ?: 0L,
+            title = fields[offset + 1],
+            amount = fields[offset + 2],
         )
     }
     return base.copy(
@@ -933,5 +1164,21 @@ fun decodeInvoiceDraft(
         vatEnabled = fields[16].toBooleanStrictOrNull() ?: base.vatEnabled,
         vatPercentText = fields[17],
         rows = rows.ifEmpty { listOf(InvoiceItemRowState()) },
+        extraCharges = if (legacyDraft) {
+            // هزینه تک‌ردیفی پیش‌نویس قدیمی به یک ردیف هزینه می‌شود.
+            val legacyAmount = fields[14]
+            if (legacyAmount.isBlank()) {
+                emptyList()
+            } else {
+                listOf(
+                    InvoiceExtraChargeRowState(
+                        title = fields[15].ifBlank { "هزینه اضافی" },
+                        amount = legacyAmount,
+                    ),
+                )
+            }
+        } else {
+            extraCharges
+        },
     )
 }

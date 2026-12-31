@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,10 +31,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,7 +55,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
-import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
@@ -65,6 +69,12 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOT
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableActionFab
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabAction
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabBottomPadding
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -79,7 +89,6 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
-import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceDeliveryChip
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceStatusChip
@@ -90,6 +99,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
+import kotlinx.coroutines.launch
 
 @Composable
 fun InvoiceDetailRoute(
@@ -120,6 +130,7 @@ fun InvoiceDetailRoute(
         onCheckNumberChange = viewModel::onCheckNumberChange,
         onCheckDueAtChange = viewModel::onCheckDueAtChange,
         onRecordPayment = viewModel::onRecordPayment,
+        onApplyCustomerCredit = viewModel::onApplyCustomerCredit,
         onMarkPaid = viewModel::onMarkPaid,
         onSetStatus = viewModel::onSetStatus,
         onIssueInvoice = viewModel::onIssueInvoice,
@@ -142,6 +153,7 @@ fun InvoiceDetailScreen(
     onEdit: () -> Unit,
     onPaymentTextChange: (String) -> Unit,
     onRecordPayment: () -> Unit,
+    onApplyCustomerCredit: (Long) -> Unit = {},
     onMarkPaid: () -> Unit,
     onSetStatus: (InvoiceStatus) -> Unit,
     onDelete: () -> Unit,
@@ -163,6 +175,10 @@ fun InvoiceDetailScreen(
     var showMarkPaidConfirm by rememberSaveable { mutableStateOf(false) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+    var showApplyCreditConfirm by rememberSaveable { mutableStateOf(false) }
+    val detailScrollState = rememberScrollState()
+    val detailScope = rememberCoroutineScope()
+    var paymentSectionY by remember { mutableStateOf(0) }
     if (showPreview && uiState.invoice != null) {
         InvoicePreviewDialog(
             invoice = uiState.invoice,
@@ -187,7 +203,10 @@ fun InvoiceDetailScreen(
     // حین پرداخت/حذف/تغییر وضعیت برگشت عملیات را نیمه‌کاره نمی‌کند.
     BackHandler(enabled = uiState.isBusy) { }
 
+    ScrollChromeContainer {
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             pill = true,
             title = invoice?.let { "${it.type.label} ${it.number.toPersianDigits()}" }
@@ -200,6 +219,7 @@ fun InvoiceDetailScreen(
             ),
             action = invoice?.let { { InvoiceStatusChip(status = it.status) } },
         )
+        }
 
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -217,7 +237,7 @@ fun InvoiceDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailScrollState)
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
@@ -307,6 +327,49 @@ fun InvoiceDetailScreen(
                 }
             }
 
+            // بستانکاری مشتری و اضافه‌پرداخت سند در کارت اصلی روشن است.
+            if (invoice.overpaidAmount > 0 ||
+                (customerInfo.availableCreditToman ?: 0L) > 0
+            ) {
+                FormSection(title = "بستانکاری مشتری") {
+                    if (invoice.overpaidAmount > 0) {
+                        KpiRow(label = "اضافه‌پرداخت این سند") {
+                            RollingMoneyText(
+                                amountToman = invoice.overpaidAmount,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = WorkshopColors.Ok,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                    val availableCredit =
+                        customerInfo.availableCreditToman ?: 0L
+                    if (availableCredit > 0) {
+                        KpiRow(label = "بستانکاری قابل اعمال") {
+                            RollingMoneyText(
+                                amountToman = availableCredit,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = WorkshopColors.Ok,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        if (invoice.remaining > 0 &&
+                            invoice.customerId != null &&
+                            invoice.canAcceptPayment()
+                        ) {
+                            PrimaryPillButton(
+                                text = "اعمال بستانکاری روی این فاکتور",
+                                onClick = { showApplyCreditConfirm = true },
+                                enabled = !uiState.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+
             FormSection(title = "مشخصات سند") {
                 val workshopName = LocalWorkshopName.current
                 if (workshopName.isNotBlank()) {
@@ -327,30 +390,35 @@ fun InvoiceDetailScreen(
                         value = formatPersianDate(confirmedAt),
                     )
                 }
-                KpiRow(label = "وضعیت ارسال") {
-                    InvoiceDeliveryChip(status = invoice.deliveryStatus)
-                }
-                GhostPillButton(
-                    text = if (invoice.deliveryStatus == DeliveryStatus.SENT) {
-                        "ثبت ارسال نشده"
+                // هر دو گزینه ارسال روشن و قابل تغییر است، نه فقط
+                // یک دکمه ثبت؛ گزینه جاری برجسته دیده می‌شود.
+                WorkshopSegmentedSelector(
+                    label = "وضعیت ارسال",
+                    options = listOf("ارسال نشده", "ارسال شده"),
+                    selectedIndex = if (
+                        invoice.deliveryStatus == DeliveryStatus.SENT
+                    ) {
+                        1
                     } else {
-                        "ثبت ارسال شده"
+                        0
                     },
-                    // پیش‌نویس و لغوشده تازه ارسال‌شده نمی‌شوند.
+                    // پیش‌نویس و لغوشده تازه ارسال‌شده نمی‌شوند؛
+                    // برگرداندن سند ارسال‌شده به ارسال‌نشده آزاد است.
                     enabled = !uiState.isBusy &&
                         (invoice.deliveryStatus == DeliveryStatus.SENT ||
                             (invoice.status != InvoiceStatus.DRAFT &&
                                 invoice.status != InvoiceStatus.CANCELLED)),
-                    onClick = {
-                        onSetDeliveryStatus(
-                            if (invoice.deliveryStatus == DeliveryStatus.SENT) {
-                                DeliveryStatus.NOT_SENT
-                            } else {
-                                DeliveryStatus.SENT
-                            },
-                        )
+                    helper = "وضعیت ارسال سند؛ در فیلتر فاکتورها هم همین است",
+                    onSelectIndex = { index ->
+                        val target = if (index == 1) {
+                            DeliveryStatus.SENT
+                        } else {
+                            DeliveryStatus.NOT_SENT
+                        }
+                        if (target != invoice.deliveryStatus) {
+                            onSetDeliveryStatus(target)
+                        }
                     },
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 if ((invoice.status == InvoiceStatus.DRAFT ||
                         invoice.status == InvoiceStatus.CANCELLED) &&
@@ -372,17 +440,6 @@ fun InvoiceDetailScreen(
                         value = invoice.notes,
                     )
                 }
-                GhostPillButton(
-                    text = "پیش‌نمایش فاکتور",
-                    onClick = { showPreview = true },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                PrimaryPillButton(
-                    text = "اشتراک‌گذاری",
-                    onClick = { showShareSheet = true },
-                    enabled = !uiState.isBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
 
             MinimalSectionLabel(text = "ردیف‌های سند")
@@ -430,6 +487,51 @@ fun InvoiceDetailScreen(
                                 fontWeight = FontWeight.ExtraBold,
                             )
                         }
+                        // قیمت خرید و سود داخلی فقط در جزئیات کارگاه
+                        // دیده می‌شود و در خروجی مشتری نیست.
+                        if (item.purchaseUnitPrice != null) {
+                            KpiRow(
+                                label = "قیمت خرید واحد (داخلی)",
+                                value = item.purchaseUnitPrice.toMoneyText(
+                                    LocalCurrencyUnit.current,
+                                ),
+                            )
+                            item.unitProfit?.let { unitProfit ->
+                                KpiRow(label = "سود هر واحد") {
+                                    RollingMoneyText(
+                                        amountToman = unitProfit,
+                                        unit = LocalCurrencyUnit.current,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (unitProfit < 0) {
+                                            WorkshopColors.Danger
+                                        } else {
+                                            WorkshopColors.Ok
+                                        },
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                            item.lineProfit?.let { lineProfit ->
+                                KpiRow(label = "سود کل ردیف") {
+                                    RollingMoneyText(
+                                        amountToman = lineProfit,
+                                        unit = LocalCurrencyUnit.current,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (lineProfit < 0) {
+                                            WorkshopColors.Danger
+                                        } else {
+                                            WorkshopColors.Ok
+                                        },
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        } else {
+                            KpiRow(
+                                label = "قیمت خرید و سود ردیف",
+                                value = "ثبت نشده",
+                            )
+                        }
                     }
                 }
             }
@@ -466,7 +568,35 @@ fun InvoiceDetailScreen(
                         )
                     }
                 }
-                if (invoice.extraFee > 0) {
+                if (invoice.extraCharges.isNotEmpty()) {
+                    invoice.extraCharges
+                        .sortedBy { it.sortOrder }
+                        .forEach { charge ->
+                            if (charge.amount > 0) {
+                                KpiRow(
+                                    label = charge.title
+                                        .ifBlank { "هزینه اضافی" },
+                                ) {
+                                    RollingMoneyText(
+                                        amountToman = charge.amount,
+                                        unit = LocalCurrencyUnit.current,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    if (invoice.extraCharges.size > 1) {
+                        KpiRow(label = "جمع هزینه‌های اضافی") {
+                            RollingMoneyText(
+                                amountToman = invoice.effectiveExtraFee,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                } else if (invoice.extraFee > 0) {
                     KpiRow(
                         label = invoice.extraFeeLabel
                             ?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
@@ -582,6 +712,55 @@ fun InvoiceDetailScreen(
                 }
             }
 
+            // سود خرید ردیف‌ها؛ وقتی همه ردیف‌ها قیمت خرید دارند
+            // سود واقعی است و وقتی بعضی ندارند فقط سود شناخته‌شده.
+            invoice.purchaseProfitSummary.let { summary ->
+                if (summary.hasAnyPurchasePrice) {
+                    FormSection(title = "سود خرید ردیف‌ها (داخلی)") {
+                        KpiRow(label = "هزینه خرید شناخته‌شده") {
+                            RollingMoneyText(
+                                amountToman = summary.knownPurchaseCost,
+                                unit = LocalCurrencyUnit.current,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        summary.knownItemProfit?.let { itemProfit ->
+                            KpiRow(
+                                label = if (summary.isComplete) {
+                                    "سود واقعی ردیف‌ها"
+                                } else {
+                                    "سود شناخته‌شده ردیف‌ها"
+                                },
+                            ) {
+                                RollingMoneyText(
+                                    amountToman = itemProfit,
+                                    unit = LocalCurrencyUnit.current,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (itemProfit < 0) {
+                                        WorkshopColors.Danger
+                                    } else {
+                                        WorkshopColors.Ok
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                        if (summary.isPartial) {
+                            Text(
+                                text = "قیمت خرید " +
+                                    "${(summary.itemCount - summary.pricedItemCount).toPersianText()} " +
+                                    "ردیف ثبت نشده؛ سود بالا فقط ردیف‌های " +
+                                    "دارای قیمت خرید است و در خروجی مشتری " +
+                                    "دیده نمی‌شود.",
+                                color = WorkshopColors.Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+
             uiState.profit?.let { profit ->
                 FormSection(title = "سود این فاکتور") {
                     KpiRow(label = "فروش") {
@@ -664,6 +843,14 @@ fun InvoiceDetailScreen(
                 )
             }
 
+            if (uiState.creditDone) {
+                Text(
+                    text = "بستانکاری روی این فاکتور اعمال شد.",
+                    color = WorkshopColors.Ok,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             if (uiState.paymentDone) {
                 Text(
                     text = "پرداخت ثبت شد.",
@@ -690,8 +877,19 @@ fun InvoiceDetailScreen(
                     )
                 }
             }
-            if (invoice.canAcceptPayment() && invoice.remaining > 0) {
-                FormSection(title = "ثبت پرداخت") {
+            if (invoice.canAcceptPayment()) {
+              Box(
+                modifier = Modifier.onGloballyPositioned { coordinates ->
+                    paymentSectionY = coordinates.positionInParent().y.toInt()
+                },
+              ) {
+                FormSection(
+                    title = if (invoice.remaining > 0) {
+                        "ثبت پرداخت"
+                    } else {
+                        "ثبت پرداخت اضافه و بستانکاری"
+                    },
+                ) {
                     WorkshopDropdown(
                         label = "نوع پرداخت",
                         selectedText = uiState.paymentType.label,
@@ -721,27 +919,21 @@ fun InvoiceDetailScreen(
                         )
                     }
                     // بررسی زنده مبلغ: تایپ و چیپ و اسلایدر و درصد و
-                    // مانده بعد از پرداخت همیشه یک عددند؛ مبلغ بیشتر از
-                    // مانده یا سرریز یا ریالی غیرمضرب ۱۰ همان لحظه خطای
-                    // روشن می‌گیرد و دکمه ثبت بسته می‌شود، مبلغ بی‌صدا
-                    // به سقف برنمی‌گردد.
+                    // مانده بعد از پرداخت همیشه یک عددند. پرداخت بیشتر
+                    // از مانده خطا نیست؛ اضافه‌اش بستانکاری مشتری
+                    // می‌شود و پیش‌نمایشش پایین روشن دیده می‌شود.
                     val paymentUnitForCheck = LocalCurrencyUnit.current
                     val paymentCheck = checkMoneyInput(
                         raw = uiState.paymentText,
                         unit = paymentUnitForCheck,
-                        maxToman = invoice.remaining,
                         allowEmpty = true,
-                        maxMessage = "مبلغ پرداخت از مانده فاکتور " +
-                            "(${invoice.remaining.toMoneyText(paymentUnitForCheck)}) " +
-                            "بیشتر است و ثبت نمی‌شود؛ برای تسویه کامل " +
-                            "چیپ «مانده کامل» یا دکمه تسویه کامل را بزن.",
                     )
                     WorkshopTextField(
                         label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
                         value = uiState.paymentText,
                         error = paymentCheck.error ?: uiState.paymentError,
                         helper = "مانده فعلی ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}؛ " +
-                            "رقم فارسی هم قبول است",
+                            "بیشتر از مانده هم می‌شود و اضافه‌اش بستانکاری مشتری است",
                         placeholder = invoice.remaining.toMoneyInputText(LocalCurrencyUnit.current)
                             .toPersianDigits(),
                         keyboardType = KeyboardType.Number,
@@ -766,14 +958,22 @@ fun InvoiceDetailScreen(
                     // اسلایدر و درصد و مانده بعد از پرداخت را روی صفر
                     // نگه می‌دارد و خطایش کنار فیلد دیده می‌شود.
                     val sliderPaymentToman = paymentCheck.amountToman ?: 0L
+                    // سقف اسلایدر با مبلغ تایپ‌شده بزرگ می‌شود تا
+                    // اضافه‌پرداخت روی اسلایدر و درصد درست دیده شود و
+                    // به مانده بریده نشود.
+                    val sliderMaxToman = maxOf(
+                        invoice.remaining,
+                        sliderPaymentToman,
+                    )
                     AmountSlider(
                         label = "اسلایدر مبلغ پرداخت",
                         amountToman = sliderPaymentToman,
-                        maxToman = invoice.remaining,
+                        maxToman = sliderMaxToman,
                         unit = paymentCurrencyUnit,
                         helper = "با اسلایدر، مانده بعد از پرداخت و " +
-                            "درصد پرداخت‌شده همان لحظه دیده می‌شود؛ " +
-                            "مبلغ دقیق را هم می‌توانی در فیلد بالا بنویسی.",
+                            "اضافه‌پرداخت و درصد پرداخت‌شده همان لحظه " +
+                            "دیده می‌شود؛ مبلغ دقیق را هم می‌توانی در " +
+                            "فیلد بالا بنویسی.",
                         onAmountChange = { amountToman ->
                             onPaymentTextChange(
                                 if (amountToman == 0L) {
@@ -786,8 +986,17 @@ fun InvoiceDetailScreen(
                             )
                         },
                     )
-                    val remainingAfterPayment =
-                        invoice.remaining - sliderPaymentToman
+                    val remainingAfterPayment = maxOf(
+                        0L,
+                        invoice.remaining - sliderPaymentToman,
+                    )
+                    val excessAfterPayment = maxOf(
+                        0L,
+                        sliderPaymentToman - invoice.remaining,
+                    )
+                    val creditAfterPayment =
+                        (customerInfo.availableCreditToman ?: 0L) +
+                            excessAfterPayment
                     val paidAfterPercent = if (invoice.total > 0) {
                         (invoice.paidAmount + sliderPaymentToman)
                             .toDouble() / invoice.total.toDouble() * 100.0
@@ -841,6 +1050,38 @@ fun InvoiceDetailScreen(
                         contentDescription = "پیشرفت پرداخت فاکتور بعد از " +
                             "این پرداخت ${FinanceCalculator.formatGoalPercent(paidAfterPercent)}",
                     )
+                    if (excessAfterPayment > 0) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(WorkshopColors.OkSoft)
+                                .border(
+                                    1.dp,
+                                    WorkshopColors.Line,
+                                    RoundedCornerShape(18.dp),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "اضافه‌پرداخت و بستانکاری مشتری",
+                                color = WorkshopColors.Ok,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = "این پرداخت مانده را تسویه می‌کند و " +
+                                    "${excessAfterPayment.toMoneyText(paymentCurrencyUnit)} " +
+                                    "اضافه، بستانکاری مشتری می‌شود. " +
+                                    "بستانکاری قابل اعمال او بعد از این " +
+                                    "پرداخت ${creditAfterPayment.toMoneyText(paymentCurrencyUnit)} " +
+                                    "خواهد بود و روی فاکتور دیگرش با تأیید " +
+                                    "تو اعمال می‌شود.",
+                                color = WorkshopColors.Ink,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(
                             text = "ثبت پرداخت",
@@ -850,7 +1091,7 @@ fun InvoiceDetailScreen(
                             icon = Icons.Filled.Check,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        GhostPillButton(
+                        if (invoice.remaining > 0) GhostPillButton(
                             text = "تسویه کامل",
                             onClick = {
                                 // چک ناقص تسویه را گیر نمی‌اندازد: نوع پرداخت
@@ -868,25 +1109,9 @@ fun InvoiceDetailScreen(
                         )
                     }
                 }
+              }
             }
 
-            MinimalSectionLabel(text = "کارهای سند")
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryPillButton(
-                    text = "ویرایش فاکتور",
-                    onClick = onEdit,
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Edit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DangerPillButton(
-                    text = "حذف",
-                    onClick = { showDeleteConfirm = true },
-                    enabled = !uiState.isBusy,
-                    icon = Icons.Filled.Delete,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
             uiState.actionError?.let { actionError ->
                 Text(
                     text = actionError,
@@ -894,51 +1119,6 @@ fun InvoiceDetailScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
-                    (invoice.type == InvoiceType.PROFORMA ||
-                        invoice.status == InvoiceStatus.DRAFT)
-                val hasPayments = invoice.paidAmount != 0L ||
-                    invoice.payments.any { it.amount != 0L }
-                val canRevert = invoice.type == InvoiceType.INVOICE &&
-                    invoice.status != InvoiceStatus.CANCELLED &&
-                    !hasPayments &&
-                    (invoice.issuedConfirmedAt != null ||
-                        invoice.status != InvoiceStatus.DRAFT)
-                if (canIssue) {
-                    PrimaryPillButton(
-                        text = "صدور فاکتور",
-                        onClick = { showIssueConfirm = true },
-                        enabled = !uiState.isBusy,
-                        icon = Icons.Filled.Check,
-                    )
-                }
-                if (canRevert) {
-                    GhostPillButton(
-                        text = "برگرداندن به پیش‌فاکتور",
-                        onClick = { showRevertConfirm = true },
-                        enabled = !uiState.isBusy,
-                    )
-                }
-                when (invoice.status) {
-                    InvoiceStatus.CANCELLED -> GhostPillButton(
-                        text = "برگرداندن از لغو",
-                        onClick = { onSetStatus(InvoiceStatus.ISSUED) },
-                        enabled = !uiState.isBusy,
-                    )
-                    InvoiceStatus.DRAFT -> Unit
-                    else -> GhostPillButton(
-                        text = "لغو سند",
-                        onClick = { showCancelConfirm = true },
-                        // سند پرداخت‌شده لغو نمی‌شود تا پرداختش از
-                        // گزارش مالی حذف نشود.
-                        enabled = !uiState.isBusy && !hasPayments,
-                    )
-                }
             }
             if (invoice.paidAmount > 0 &&
                 invoice.status != InvoiceStatus.CANCELLED &&
@@ -953,10 +1133,212 @@ fun InvoiceDetailScreen(
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(ExpandableFabBottomPadding))
         }
     }
+        // همه اقدام‌های سند در شناور بازشونده سمت چپ پایین است؛
+        // هیچ اقدامی از صفحه حذف نشده و دکمه بزرگ وسط صفحه نیست.
+        if (invoice != null) {
+        val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
+            (invoice.type == InvoiceType.PROFORMA ||
+                invoice.status == InvoiceStatus.DRAFT)
+        val hasPayments = invoice.paidAmount != 0L ||
+            invoice.payments.any { it.amount != 0L }
+        val canRevert = invoice.type == InvoiceType.INVOICE &&
+            invoice.status != InvoiceStatus.CANCELLED &&
+            !hasPayments &&
+            (invoice.issuedConfirmedAt != null ||
+                invoice.status != InvoiceStatus.DRAFT)
+        val availableCreditForFab =
+            customerInfo.availableCreditToman ?: 0L
+        ExpandableActionFab(
+            contentDescription = "اقدام‌های فاکتور",
+            actions = buildList {
+                add(
+                    ExpandableFabAction(
+                        label = "اشتراک‌گذاری",
+                        icon = Icons.Filled.Share,
+                        isPrimary = true,
+                        enabled = !uiState.isBusy,
+                        onClick = { showShareSheet = true },
+                    ),
+                )
+                add(
+                    ExpandableFabAction(
+                        label = "پیش‌نمایش فاکتور",
+                        icon = Icons.Filled.Visibility,
+                        enabled = !uiState.isBusy,
+                        onClick = { showPreview = true },
+                    ),
+                )
+                if (invoice.canAcceptPayment()) {
+                    add(
+                        ExpandableFabAction(
+                            label = if (invoice.remaining > 0) {
+                                "ثبت پرداخت"
+                            } else {
+                                "ثبت پرداخت اضافه"
+                            },
+                            icon = Icons.Filled.Check,
+                            enabled = !uiState.isBusy,
+                            onClick = {
+                                detailScope.launch {
+                                    detailScrollState.animateScrollTo(
+                                        paymentSectionY,
+                                    )
+                                }
+                            },
+                        ),
+                    )
+                }
+                if (invoice.canAcceptPayment() && invoice.remaining > 0) {
+                    add(
+                        ExpandableFabAction(
+                            label = "تسویه کامل",
+                            icon = Icons.Filled.Check,
+                            enabled = !uiState.isBusy,
+                            onClick = {
+                                if (uiState.paymentType == PaymentType.CHECK &&
+                                    (uiState.checkNumber.isBlank() ||
+                                        uiState.checkDueAtMillis == null)
+                                ) {
+                                    onPaymentTypeChange(PaymentType.CASH)
+                                }
+                                showMarkPaidConfirm = true
+                            },
+                        ),
+                    )
+                }
+                if (availableCreditForFab > 0 &&
+                    invoice.remaining > 0 &&
+                    invoice.customerId != null &&
+                    invoice.canAcceptPayment()
+                ) {
+                    add(
+                        ExpandableFabAction(
+                            label = "اعمال بستانکاری مشتری",
+                            icon = Icons.Filled.Check,
+                            enabled = !uiState.isBusy,
+                            onClick = { showApplyCreditConfirm = true },
+                        ),
+                    )
+                }
+                add(
+                    ExpandableFabAction(
+                        label = "ویرایش فاکتور",
+                        icon = Icons.Filled.Edit,
+                        enabled = !uiState.isBusy,
+                        onClick = onEdit,
+                    ),
+                )
+                add(
+                    ExpandableFabAction(
+                        label = if (
+                            invoice.deliveryStatus == DeliveryStatus.SENT
+                        ) {
+                            "ثبت ارسال نشده"
+                        } else {
+                            "ثبت ارسال شده"
+                        },
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy &&
+                            (invoice.deliveryStatus == DeliveryStatus.SENT ||
+                                (invoice.status != InvoiceStatus.DRAFT &&
+                                    invoice.status != InvoiceStatus.CANCELLED)),
+                        onClick = {
+                            onSetDeliveryStatus(
+                                if (
+                                    invoice.deliveryStatus ==
+                                    DeliveryStatus.SENT
+                                ) {
+                                    DeliveryStatus.NOT_SENT
+                                } else {
+                                    DeliveryStatus.SENT
+                                },
+                            )
+                        },
+                    ),
+                )
+                if (canIssue) {
+                    add(
+                        ExpandableFabAction(
+                            label = "صدور فاکتور",
+                            icon = Icons.Filled.Check,
+                            enabled = !uiState.isBusy,
+                            onClick = { showIssueConfirm = true },
+                        ),
+                    )
+                }
+                if (canRevert) {
+                    add(
+                        ExpandableFabAction(
+                            label = "برگرداندن به پیش‌فاکتور",
+                            icon = Icons.Filled.Edit,
+                            enabled = !uiState.isBusy,
+                            onClick = { showRevertConfirm = true },
+                        ),
+                    )
+                }
+                when (invoice.status) {
+                    InvoiceStatus.CANCELLED -> add(
+                        ExpandableFabAction(
+                            label = "برگرداندن از لغو",
+                            icon = Icons.Filled.Check,
+                            enabled = !uiState.isBusy,
+                            onClick = {
+                                onSetStatus(InvoiceStatus.ISSUED)
+                            },
+                        ),
+                    )
+                    InvoiceStatus.DRAFT -> Unit
+                    else -> add(
+                        ExpandableFabAction(
+                            label = "لغو سند",
+                            icon = Icons.Filled.Delete,
+                            enabled = !uiState.isBusy && !hasPayments,
+                            onClick = { showCancelConfirm = true },
+                        ),
+                    )
+                }
+                add(
+                    ExpandableFabAction(
+                        label = "حذف فاکتور",
+                        icon = Icons.Filled.Delete,
+                        isDanger = true,
+                        enabled = !uiState.isBusy,
+                        onClick = { showDeleteConfirm = true },
+                    ),
+                )
+            },
+        )
+        }
+    }
+    }
 
+    if (showApplyCreditConfirm && invoice != null) {
+        val availableCredit = customerInfo.availableCreditToman ?: 0L
+        val applyAmount = minOf(availableCredit, invoice.remaining)
+        if (applyAmount > 0) {
+            ConfirmDialog(
+                title = "اعمال بستانکاری مشتری",
+                message = "از بستانکاری مشتری " +
+                    "${applyAmount.toMoneyText(LocalCurrencyUnit.current)} " +
+                    "روی این فاکتور اعمال شود؟ مانده فاکتور از " +
+                    "${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)} " +
+                    "به ${(invoice.remaining - applyAmount).toMoneyText(LocalCurrencyUnit.current)} " +
+                    "می‌رسد و بستانکاری قابل اعمال مشتری " +
+                    "${(availableCredit - applyAmount).toMoneyText(LocalCurrencyUnit.current)} " +
+                    "می‌شود. این مبلغ دریافت تازه نیست و در دفتر پرداخت " +
+                    "با نوع «بستانکاری» ثبت می‌شود.",
+                confirmText = "اعمال کن",
+                onConfirm = {
+                    showApplyCreditConfirm = false
+                    onApplyCustomerCredit(applyAmount)
+                },
+                onDismiss = { showApplyCreditConfirm = false },
+            )
+        }
+    }
     if (showIssueConfirm) {
         ConfirmDialog(
             title = "صدور فاکتور",

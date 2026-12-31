@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface FinanceDao {
 
-    @Query("SELECT * FROM expenses ORDER BY expenseAt DESC, id DESC")
+    @Query(
+        "SELECT * FROM expenses " +
+            "ORDER BY expenseAt DESC, createdAt DESC, id DESC",
+    )
     fun observeExpenses(): Flow<List<ExpenseEntity>>
 
     @Query("SELECT * FROM expenses WHERE id = :id")
@@ -53,7 +56,7 @@ interface FinanceDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCategoryIgnore(entity: ExpenseCategoryEntity): Long
 
-    @Query("SELECT * FROM invoices ORDER BY issuedAt DESC, id DESC")
+    @Query("SELECT * FROM invoices ORDER BY createdAt DESC, id DESC")
     fun observeInvoices(): Flow<List<InvoiceEntity>>
 
     @Query("SELECT * FROM invoice_items ORDER BY invoiceId ASC, sortOrder ASC, id ASC")
@@ -62,9 +65,15 @@ interface FinanceDao {
     @Query("SELECT * FROM invoice_payments ORDER BY paidAt ASC, id ASC")
     fun observeInvoicePayments(): Flow<List<InvoicePaymentEntity>>
 
-    @Query("SELECT * FROM customers ORDER BY isSample ASC, name ASC")
+    @Query(
+        "SELECT * FROM customers " +
+            "ORDER BY isSample ASC, createdAt DESC, id DESC",
+    )
     fun observeCustomers(): Flow<List<CustomerEntity>>
 
-    @Query("SELECT * FROM cutting_templates ORDER BY isStarred DESC, name ASC")
+    @Query(
+        "SELECT * FROM cutting_templates " +
+            "ORDER BY updatedAt DESC, createdAt DESC, id DESC",
+    )
     fun observeTemplates(): Flow<List<CuttingTemplateEntity>>
 }

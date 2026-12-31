@@ -12,6 +12,7 @@ import dagger.hilt.components.SingletonComponent
 import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_BASE
 import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_KEY
 import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
+import ir.ramin00542.boxmaking.core.database.dao.CustomOptionDao
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
@@ -23,6 +24,7 @@ import ir.ramin00542.boxmaking.core.database.entity.DEFAULT_EXPENSE_CATEGORIES
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_4_5
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_5_6
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_6_7
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_7_8
 import javax.inject.Singleton
 
 @Module
@@ -45,6 +47,7 @@ object DatabaseModule {
                 MIGRATION_4_5,
                 MIGRATION_5_6,
                 MIGRATION_6_7,
+                MIGRATION_7_8,
             )
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -135,4 +138,8 @@ object DatabaseModule {
     @Provides
     fun provideFinanceDao(database: BoxMakingDatabase): FinanceDao =
         database.financeDao()
+
+    @Provides
+    fun provideCustomOptionDao(database: BoxMakingDatabase): CustomOptionDao =
+        database.customOptionDao()
 }

@@ -47,7 +47,7 @@ interface CuttingTemplateDao {
                 OR CAST(CAST(t.widthMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%' ESCAPE '\'
                 OR CAST(CAST(t.heightMm AS INTEGER) AS TEXT) LIKE '%' || :digits || '%' ESCAPE '\'
             ))
-        ORDER BY t.updatedAt DESC, t.code ASC
+        ORDER BY t.updatedAt DESC, t.createdAt DESC, t.id DESC
         """,
     )
     fun observeAll(query: String, digits: String): Flow<List<TemplateWithCustomer>>
@@ -58,13 +58,16 @@ interface CuttingTemplateDao {
         """
         SELECT * FROM cutting_templates
         WHERE customerId = :customerId
-        ORDER BY status ASC, updatedAt DESC
+        ORDER BY status ASC, updatedAt DESC, createdAt DESC, id DESC
         """,
     )
     fun observeForCustomer(customerId: Long): Flow<List<TemplateWithCustomer>>
 
-    /** گزینه‌های انتخاب قالب در ردیف فاکتور. */
-    @Query("SELECT * FROM cutting_templates ORDER BY code ASC")
+    /** گزینه‌های انتخاب قالب در ردیف فاکتور؛ تازه‌ترین بالا. */
+    @Query(
+        "SELECT * FROM cutting_templates " +
+            "ORDER BY updatedAt DESC, createdAt DESC, id DESC",
+    )
     fun observeOptions(): Flow<List<CuttingTemplateEntity>>
 
     @Query("SELECT * FROM cutting_templates WHERE id = :id")

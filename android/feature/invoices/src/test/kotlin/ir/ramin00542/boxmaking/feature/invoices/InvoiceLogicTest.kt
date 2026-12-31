@@ -4,9 +4,12 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_BASE
 import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
 import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
@@ -20,6 +23,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.MAX_SURCHARGE_BASIS
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.customerCreditSummary
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.extraChargesTotal
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceCombinationErrors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
@@ -37,6 +42,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.surchargeBasis
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.decodeInvoiceDraft
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.encodeInvoiceDraft
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.moveInvoiceRow
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ApplyCustomerCreditUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
@@ -70,6 +76,9 @@ private class FakeInvoiceRepository : InvoiceRepository {
     var issuedId: Long? = null
     var revertedId: Long? = null
     var deliveryCall: Pair<Long, DeliveryStatus>? = null
+    var creditSummary = CustomerCreditSummary(customerId = 7)
+    var lastApplyCreditCall: List<Any?>? = null
+    var applyCreditResult = true
 
     override fun observeInvoices(
         query: String,
@@ -131,6 +140,20 @@ private class FakeInvoiceRepository : InvoiceRepository {
         return true
     }
     override suspend fun setReceiptPhotoPath(id: Long, photoPath: String?) = true
+    override fun observeCustomerCredit(
+        customerId: Long?,
+    ): Flow<CustomerCreditSummary> = flowOf(creditSummary)
+    override suspend fun getCustomerCredit(
+        customerId: Long?,
+    ): CustomerCreditSummary = creditSummary
+    override suspend fun applyCustomerCredit(
+        invoiceId: Long,
+        amount: Long,
+        paidAt: Long,
+    ): Boolean {
+        lastApplyCreditCall = listOf(invoiceId, amount, paidAt)
+        return applyCreditResult
+    }
     override fun observeCustomerExportInfo(
         customerId: Long?,
     ): Flow<InvoiceCustomerExportInfo> =
@@ -338,7 +361,7 @@ class InvoiceLogicTest {
     }
 
     @Test
-    fun `validator rejects overpayment and empty items`() {
+    fun `validator allows overpayment and rejects empty items`() {
         val errors = InvoiceValidator.validate(
             Invoice(
                 number = "1001",
@@ -350,7 +373,8 @@ class InvoiceLogicTest {
                 ),
             ),
         )
-        assertTrue("paidAmount" in errors)
+        // اضافه‌پرداخت خطا نیست؛ سند تسویه و اضافه‌اش بستانکاری است.
+        assertFalse("paidAmount" in errors)
 
         val emptyErrors = InvoiceValidator.validate(
             Invoice(number = "1001", issuedAt = 1, items = emptyList()),
@@ -359,10 +383,13 @@ class InvoiceLogicTest {
     }
 
     @Test
-    fun `payment validation respects remaining`() {
+    fun `payment validation allows exact and over payment`() {
         assertTrue(InvoiceValidator.validatePayment(0, 100) != null)
-        assertTrue(InvoiceValidator.validatePayment(101, 100) != null)
+        assertTrue(InvoiceValidator.validatePayment(-1, 100) != null)
         assertEquals(null, InvoiceValidator.validatePayment(100, 100))
+        // بیشتر از مانده هم مجاز است و اضافه‌اش بستانکاری می‌شود.
+        assertEquals(null, InvoiceValidator.validatePayment(101, 100))
+        assertEquals(null, InvoiceValidator.validatePayment(50, 0))
     }
 
     @Test
@@ -479,6 +506,10 @@ class InvoiceLogicTest {
         assertEquals(PaymentType.CASH, PaymentType.fromValue("cash"))
         assertEquals(PaymentType.TRANSFER, PaymentType.fromValue("transfer"))
         assertEquals(PaymentType.CHECK, PaymentType.fromValue("check"))
+        assertEquals(PaymentType.CREDIT, PaymentType.fromValue("credit"))
+        assertEquals("بستانکاری", PaymentType.CREDIT.label)
+        assertFalse(PaymentType.CREDIT in PaymentType.selectable)
+        assertFalse(PaymentType.CREDIT.countsAsReceived)
         assertNull(PaymentType.fromValue(null))
         assertNull(PaymentType.fromValue("unknown"))
         assertEquals(DeliveryStatus.NOT_SENT, DeliveryStatus.fromValue("not_sent"))
@@ -1127,5 +1158,382 @@ class InvoiceLogicTest {
         assertEquals(state.deliveryStatus, restored.deliveryStatus)
         assertEquals(state.vatEnabled, restored.vatEnabled)
         assertNull(decodeInvoiceDraft("خراب", InvoiceEditUiState()))
+    }
+
+    @Test
+    fun `purchase price profit uses net unit price and saturates`() {
+        val item = InvoiceItem(
+            description = "جعبه",
+            quantity = 10,
+            unitPrice = 100_000,
+            unitDiscountMode = UnitDiscountMode.PERCENT,
+            unitDiscountValue = 1_000,
+            purchaseUnitPrice = 70_000,
+        )
+        // فی پس از تخفیف ۹۰٬۰۰۰ و سود واحد ۲۰٬۰۰۰ است.
+        assertEquals(90_000L, item.netUnitPrice)
+        assertEquals(20_000L, item.unitProfit)
+        assertEquals(200_000L, item.lineProfit)
+        assertEquals(700_000L, item.purchaseLineCost)
+
+        val unpriced = item.copy(purchaseUnitPrice = null)
+        assertNull(unpriced.unitProfit)
+        assertNull(unpriced.lineProfit)
+        assertNull(unpriced.purchaseLineCost)
+
+        // خرید گران‌تر از فروش سود منفی واقعی می‌دهد و خرید صفر سود
+        // کامل قیمت فروش است؛ هیچ‌کدام با «ثبت نشده» یکی نیست.
+        assertEquals(-10_000L, item.copy(purchaseUnitPrice = 100_000).unitProfit)
+        assertEquals(90_000L, item.copy(purchaseUnitPrice = 0).unitProfit)
+
+        val huge = InvoiceItem(
+            description = "جعبه",
+            quantity = Int.MAX_VALUE,
+            unitPrice = Long.MAX_VALUE,
+            purchaseUnitPrice = 0,
+        )
+        assertEquals(Long.MAX_VALUE, huge.lineProfit)
+        assertEquals(
+            Long.MIN_VALUE,
+            huge.copy(
+                unitPrice = 0,
+                purchaseUnitPrice = Long.MAX_VALUE,
+            ).lineProfit,
+        )
+        assertTrue(
+            "item-0" in InvoiceValidator.validate(
+                invoiceWith(
+                    invoiceItems = listOf(item.copy(purchaseUnitPrice = -1)),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `invoice purchase profit summary distinguishes partial and complete`() {
+        val priced = InvoiceItem(
+            description = "جعبه",
+            quantity = 2,
+            unitPrice = 100,
+            purchaseUnitPrice = 60,
+        )
+        val unpriced = InvoiceItem(description = "چاپ", quantity = 1, unitPrice = 50)
+        val partial = invoiceWith(invoiceItems = listOf(priced, unpriced))
+            .purchaseProfitSummary
+        assertEquals(120L, partial.knownPurchaseCost)
+        assertEquals(80L, partial.knownItemProfit)
+        assertEquals(1, partial.pricedItemCount)
+        assertEquals(2, partial.itemCount)
+        assertTrue(partial.isPartial)
+        assertFalse(partial.isComplete)
+
+        val complete = invoiceWith(invoiceItems = listOf(priced))
+            .purchaseProfitSummary
+        assertTrue(complete.isComplete)
+        assertEquals(80L, complete.knownItemProfit)
+
+        val none = invoiceWith(invoiceItems = listOf(unpriced))
+            .purchaseProfitSummary
+        assertFalse(none.hasAnyPurchasePrice)
+        assertNull(none.knownItemProfit)
+    }
+
+    @Test
+    fun `multiple extra charges override legacy fee in totals`() {
+        val charges = listOf(
+            InvoiceExtraCharge(title = "بسته‌بندی", amount = 30_000, sortOrder = 0),
+            InvoiceExtraCharge(title = "ارسال", amount = 20_000, sortOrder = 1),
+        )
+        assertEquals(50_000L, extraChargesTotal(charges, legacyExtraFee = 999))
+        assertEquals(999L, extraChargesTotal(emptyList(), legacyExtraFee = 999))
+
+        val totals = computeTotals(
+            items = listOf(InvoiceItem(description = "جعبه", quantity = 1, unitPrice = 100_000)),
+            discount = 0,
+            paidAmount = 0,
+            extraFee = 999,
+            vatEnabled = true,
+            vatBasisPoints = 1_000,
+            extraCharges = charges,
+        )
+        assertEquals(50_000L, totals.extraFee)
+        assertEquals(150_000L, totals.vatBase)
+        assertEquals(15_000L, totals.vatAmount)
+        assertEquals(165_000L, totals.total)
+
+        val invoice = invoiceWith().copy(
+            extraFee = 999,
+            extraCharges = charges,
+        )
+        assertEquals(50_000L, invoice.effectiveExtraFee)
+        assertFalse("extraFee" in InvoiceValidator.validate(invoice))
+        assertTrue(
+            "extraCharge-0" in InvoiceValidator.validate(
+                invoice.copy(
+                    extraCharges = listOf(
+                        InvoiceExtraCharge(title = " ", amount = 1),
+                    ),
+                ),
+            ),
+        )
+        assertTrue(
+            "extraCharge-1" in InvoiceValidator.validate(
+                invoice.copy(
+                    extraCharges = listOf(
+                        charges[0],
+                        InvoiceExtraCharge(title = "ارسال", amount = -1),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `save stores multiple extra charges and their sum`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val result = SaveInvoiceUseCase(repository)(
+            Invoice(
+                number = "1001",
+                issuedAt = 1,
+                items = listOf(
+                    InvoiceItem(description = "جعبه", quantity = 1, unitPrice = 100_000),
+                ),
+                extraFee = 999,
+                extraCharges = listOf(
+                    InvoiceExtraCharge(title = " ارسال ", amount = 20_000, sortOrder = 5),
+                    InvoiceExtraCharge(title = "بسته‌بندی", amount = 30_000, sortOrder = 2),
+                ),
+            ),
+            InvoiceStatus.ISSUED,
+        )
+        assertTrue(result is SaveInvoiceResult.Success)
+        assertEquals(150_000L, repository.saved?.total)
+        assertEquals(50_000L, repository.saved?.extraFee)
+        assertEquals(
+            listOf("بسته‌بندی", "ارسال"),
+            repository.saved?.extraCharges?.map { it.title },
+        )
+        assertEquals(
+            listOf(0, 1),
+            repository.saved?.extraCharges?.map { it.sortOrder },
+        )
+    }
+
+    private fun creditInvoice(
+        id: Long,
+        total: Long,
+        paid: Long,
+        customerId: Long? = 7,
+        status: InvoiceStatus = InvoiceStatus.PAID,
+        type: InvoiceType = InvoiceType.INVOICE,
+    ) = Invoice(
+        id = id,
+        number = (1000 + id).toString(),
+        type = type,
+        status = status,
+        issuedAt = 1,
+        customerId = customerId,
+        total = total,
+        paidAmount = paid,
+    )
+
+    @Test
+    fun `customer credit from overpayment application and deletion`() {
+        val overpaid = creditInvoice(id = 1, total = 100_000, paid = 150_000)
+        val open = creditInvoice(
+            id = 2,
+            total = 80_000,
+            paid = 0,
+            status = InvoiceStatus.ISSUED,
+        )
+        val cash = InvoicePayment(
+            id = 1,
+            invoiceId = 1,
+            amount = 150_000,
+            type = PaymentType.CASH,
+            paidAt = 2,
+        )
+        // پرداخت دقیق بستانکاری نمی‌سازد و اضافه‌پرداخت می‌سازد.
+        val exact = customerCreditSummary(
+            7,
+            listOf(creditInvoice(id = 1, total = 100_000, paid = 100_000)),
+            listOf(cash.copy(amount = 100_000)),
+        )
+        assertEquals(0L, exact.availableCredit)
+        assertEquals(0L, exact.balance)
+
+        val beforeApply = customerCreditSummary(
+            7,
+            listOf(overpaid, open),
+            listOf(cash),
+        )
+        assertEquals(50_000L, beforeApply.overpaidAmount)
+        assertEquals(50_000L, beforeApply.availableCredit)
+        // مانده: جمع صادرشده ۱۸۰ منهای پرداخت غیربستانکاری ۱۵۰.
+        assertEquals(30_000L, beforeApply.balance)
+
+        val creditPayment = InvoicePayment(
+            id = 2,
+            invoiceId = 2,
+            amount = 50_000,
+            type = PaymentType.CREDIT,
+            paidAt = 3,
+        )
+        val appliedOpen = open.copy(
+            paidAmount = 50_000,
+            status = InvoiceStatus.PARTIAL,
+        )
+        val afterApply = customerCreditSummary(
+            7,
+            listOf(overpaid, appliedOpen),
+            listOf(cash, creditPayment),
+        )
+        assertEquals(0L, afterApply.availableCredit)
+        assertEquals(50_000L, afterApply.creditAppliedAmount)
+        // بستانکاری در مانده مشتری پول تازه نیست؛ مانده همان ۳۰ است
+        // و مانده خود فاکتور دوم ۳۰ شده است.
+        assertEquals(30_000L, afterApply.balance)
+        assertEquals(30_000L, appliedOpen.remaining)
+
+        // حذف پرداخت بستانکاری، بستانکاری قابل اعمال را برمی‌گرداند.
+        val afterCreditDelete = customerCreditSummary(
+            7,
+            listOf(overpaid, open),
+            listOf(cash),
+        )
+        assertEquals(50_000L, afterCreditDelete.availableCredit)
+
+        // حذف فاکتور اضافه‌پرداخت‌شده بستانکاری را از بین می‌برد و
+        // اعمال‌شده قبلی عدد منفی نمی‌سازد.
+        val afterSourceDelete = customerCreditSummary(
+            7,
+            listOf(appliedOpen),
+            listOf(creditPayment),
+        )
+        assertEquals(0L, afterSourceDelete.availableCredit)
+        assertEquals(80_000L, afterSourceDelete.balance)
+
+        // ویرایش مبلغ پرداخت نقدی مانده و بستانکاری را از نو می‌سازد.
+        val edited = customerCreditSummary(
+            7,
+            listOf(overpaid.copy(paidAmount = 120_000), open),
+            listOf(cash.copy(amount = 120_000)),
+        )
+        assertEquals(20_000L, edited.availableCredit)
+        assertEquals(60_000L, edited.balance)
+
+        // پیش‌فاکتور و سند مشتری دیگر در حساب این مشتری نمی‌آیند.
+        val excluded = customerCreditSummary(
+            7,
+            listOf(
+                overpaid.copy(type = InvoiceType.PROFORMA),
+                overpaid.copy(id = 3, customerId = 8),
+            ),
+            listOf(cash),
+        )
+        assertEquals(0L, excluded.availableCredit)
+        assertEquals(0L, excluded.balance)
+    }
+
+    @Test
+    fun `record overpayment and reject credit as ordinary payment`() = runTest {
+        val repository = FakeInvoiceRepository()
+        val invoice = creditInvoice(
+            id = 5,
+            total = 100_000,
+            paid = 90_000,
+            status = InvoiceStatus.PARTIAL,
+        )
+        val over = RecordPaymentUseCase(repository)(
+            invoice,
+            amount = 30_000,
+            type = PaymentType.CASH,
+            paidAt = 5_000,
+        )
+        assertTrue(over is RecordPaymentResult.Success)
+        assertEquals(
+            listOf(5L, 30_000L, PaymentType.CASH, null, null, 5_000L),
+            repository.lastPaymentCall,
+        )
+        val credit = RecordPaymentUseCase(repository)(
+            invoice,
+            amount = 10_000,
+            type = PaymentType.CREDIT,
+            paidAt = 5_000,
+        )
+        assertTrue(credit is RecordPaymentResult.Invalid)
+    }
+
+    @Test
+    fun `apply customer credit validates available and remaining`() = runTest {
+        val repository = FakeInvoiceRepository()
+        repository.creditSummary = CustomerCreditSummary(
+            customerId = 7,
+            availableCredit = 40_000,
+            balance = 10_000,
+        )
+        val invoice = creditInvoice(
+            id = 5,
+            total = 100_000,
+            paid = 70_000,
+            status = InvoiceStatus.PARTIAL,
+        )
+        val tooMuchCredit = ApplyCustomerCreditUseCase(repository)(
+            invoice,
+            amount = 40_001,
+            paidAt = 6_000,
+        )
+        assertTrue(tooMuchCredit is RecordPaymentResult.Invalid)
+        assertNull(repository.lastApplyCreditCall)
+
+        val ok = ApplyCustomerCreditUseCase(repository)(
+            invoice,
+            amount = 30_000,
+            paidAt = 6_000,
+        )
+        assertTrue(ok is RecordPaymentResult.Success)
+        assertEquals(listOf(5L, 30_000L, 6_000L), repository.lastApplyCreditCall)
+
+        // سقف مانده جدا از سقف بستانکاری بررسی می‌شود.
+        repository.creditSummary = repository.creditSummary.copy(
+            availableCredit = 90_000,
+        )
+        val tooMuchRemaining = ApplyCustomerCreditUseCase(repository)(
+            invoice,
+            amount = 30_001,
+            paidAt = 6_000,
+        )
+        assertTrue(tooMuchRemaining is RecordPaymentResult.Invalid)
+    }
+
+    @Test
+    fun `reducing paid amount reverses applied credit first`() {
+        val rows = paymentLedgerAdjustments(
+            isNew = false,
+            existingPaidAmount = 50_000,
+            ledgerSum = 50_000,
+            newPaidAmount = 20_000,
+            issuedAt = 1_000,
+            now = 9_000,
+            existingCreditAmount = 50_000,
+        )
+        assertEquals(1, rows.size)
+        assertEquals(PaymentType.CREDIT, rows[0].type)
+        assertEquals(-30_000L, rows[0].amount)
+
+        val beyondCredit = paymentLedgerAdjustments(
+            isNew = false,
+            existingPaidAmount = 80_000,
+            ledgerSum = 80_000,
+            newPaidAmount = 10_000,
+            issuedAt = 1_000,
+            now = 9_000,
+            existingCreditAmount = 50_000,
+        )
+        assertEquals(
+            listOf(PaymentType.CREDIT, PaymentType.ADJUSTMENT),
+            beyondCredit.map { it.type },
+        )
+        assertEquals(listOf(-50_000L, -20_000L), beyondCredit.map { it.amount })
     }
 }

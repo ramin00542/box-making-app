@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.feature.customers.domain.model
 
 import ir.ramin00542.boxmaking.core.common.normalizePhone
+import java.math.BigInteger
 
 /** مدل دامنه مشتری؛ همان فیلدهای نسخه وب. */
 data class Customer(
@@ -22,13 +23,17 @@ data class Customer(
 
 /**
  * مشتری در فهرست، با شمار قالب‌ها و مانده حسابش برای کارت.
- * مانده همان [customerOpenRemaining] است: فقط فاکتور صادرشده یا
- * مانده‌دار بدهی است و پیش‌فاکتور و پیش‌نویس حساب نمی‌شوند.
+ * [balance] مانده مشتری است: جمع فاکتورهای صادرشده منهای
+ * پرداخت‌های غیربستانکاری؛ منفی یعنی مشتری بستانکار است.
+ * [openRemaining] نام قدیمی همان مانده برای سازگاری نمایش است و
+ * [availableCredit] بستانکاری قابل اعمال اوست.
  */
 data class CustomerListItem(
     val customer: Customer,
     val templateCount: Int,
     val openRemaining: Long = 0,
+    val balance: Long = openRemaining,
+    val availableCredit: Long = 0,
 )
 
 /** خلاصه قالب مشتری برای صفحه جزئیات او. */
@@ -52,26 +57,94 @@ data class CustomerInvoiceSummary(
     val total: Long,
     val paidAmount: Long,
     val itemCount: Int,
+    /** جمع پرداخت‌های بستانکاری اعمال‌شده روی همین سند. */
+    val creditAppliedAmount: Long = 0,
 ) {
-    val remaining: Long get() = maxOf(0L, total - paidAmount)
+    val remaining: Long get() = maxOf(0L, saturatingCustomerSubtract(total, paidAmount))
+
+    /** اضافه‌پرداخت همین سند؛ حداقل صفر. */
+    val overpaidAmount: Long get() = maxOf(0L, saturatingCustomerSubtract(paidAmount, total))
+
+    /** پرداخت واقعی غیربستانکاری همین سند. */
+    val nonCreditPaidAmount: Long
+        get() = saturatingCustomerSubtract(paidAmount, creditAppliedAmount)
+}
+
+private fun saturatingCustomerSum(values: Iterable<Long>): Long {
+    var total = BigInteger.ZERO
+    for (value in values) total += BigInteger.valueOf(value)
+    return total.coerceIn(
+        BigInteger.valueOf(Long.MIN_VALUE),
+        BigInteger.valueOf(Long.MAX_VALUE),
+    ).toLong()
+}
+
+private fun saturatingCustomerSubtract(a: Long, b: Long): Long =
+    (BigInteger.valueOf(a) - BigInteger.valueOf(b)).coerceIn(
+        BigInteger.valueOf(Long.MIN_VALUE),
+        BigInteger.valueOf(Long.MAX_VALUE),
+    ).toLong()
+
+private fun List<CustomerInvoiceSummary>.issuedInvoices():
+    List<CustomerInvoiceSummary> = filter {
+        it.typeValue == "invoice" &&
+            it.statusValue in setOf("issued", "partial", "paid")
+    }
+
+/**
+ * مانده باز بدهی مشتری از خلاصه سندهایش: فقط مانده فاکتور صادرشده
+ * یا مانده‌دار؛ پیش‌فاکتور، پیش‌نویس و لغوشده حساب نمی‌شوند. این
+ * عدد ناخالص است و بستانکاری از آن کم نشده؛ مانده خالص حساب
+ * [customerBalance] است.
+ */
+fun customerOpenRemaining(invoices: List<CustomerInvoiceSummary>): Long =
+    saturatingCustomerSum(
+        invoices
+            .filter {
+                it.typeValue == "invoice" &&
+                    (it.statusValue == "issued" || it.statusValue == "partial")
+            }
+            .map { it.remaining },
+    )
+
+/**
+ * مانده مشتری: جمع فاکتورهای صادرشده منهای پرداخت‌های
+ * غیربستانکاری همان‌ها. منفی یعنی مشتری بستانکار است. پرداخت
+ * بستانکاری پول تازه نیست و در این تفریق نمی‌آید؛ اثرش در مانده
+ * فاکتوری که رویش اعمال شده هست.
+ */
+fun customerBalance(invoices: List<CustomerInvoiceSummary>): Long {
+    val issued = invoices.issuedInvoices()
+    val issuedTotal = saturatingCustomerSum(issued.map { it.total })
+    val nonCreditPaid = saturatingCustomerSum(
+        issued.map { it.nonCreditPaidAmount },
+    )
+    return saturatingCustomerSubtract(issuedTotal, nonCreditPaid)
 }
 
 /**
- * مانده حساب مشتری از خلاصه سندهایش: فقط فاکتور صادرشده یا مانده‌دار
- * بدهی است؛ پیش‌فاکتور، پیش‌نویس، لغوشده و تسویه‌شده حساب نمی‌شوند.
+ * بستانکاری قابل اعمال مشتری: جمع اضافه‌پرداخت فاکتورهای
+ * صادرشده‌اش منهای بستانکاری اعمال‌شده روی سندهایش، حداقل صفر.
+ * کاملاً مشتق‌شده است؛ حذف یا ویرایش فاکتور و پرداخت آن را از نو
+ * می‌سازد و عدد کهنه‌ای ذخیره نشده است.
  */
-fun customerOpenRemaining(invoices: List<CustomerInvoiceSummary>): Long =
-    invoices
-        .filter {
-            it.typeValue == "invoice" &&
-                (it.statusValue == "issued" || it.statusValue == "partial")
-        }
-        .sumOf { it.remaining }
+fun customerAvailableCredit(invoices: List<CustomerInvoiceSummary>): Long {
+    val issued = invoices.issuedInvoices()
+    val overpaid = saturatingCustomerSum(issued.map { it.overpaidAmount })
+    val applied = saturatingCustomerSum(issued.map { it.creditAppliedAmount })
+    return maxOf(0L, saturatingCustomerSubtract(overpaid, applied))
+}
 
-/** فاکتورهای مشتری و مانده حسابش (فقط فاکتورهای صادرشده و مانده‌دار). */
+/**
+ * فاکتورهای مشتری و مانده حسابش. [totalRemaining] نام قدیمی همان
+ * [balance] است؛ منفی یعنی بستانکاری و [availableCredit] بخش قابل
+ * اعمال آن روی فاکتور تازه است.
+ */
 data class CustomerInvoices(
     val invoices: List<CustomerInvoiceSummary>,
     val totalRemaining: Long,
+    val balance: Long = totalRemaining,
+    val availableCredit: Long = 0,
 )
 
 /**

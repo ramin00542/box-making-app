@@ -42,6 +42,14 @@ data class FinanceSummary(
     /** پرداختی همه فاکتورهای صادرشده، سقف هر فاکتور جمع کل خودش. */
     val issuedPaid: Long = 0,
     val profitPercentBasisPoints: Long? = null,
+    /**
+     * هزینه خرید شناخته‌شده ردیف‌های فاکتورهای صادرشده دوره؛ در سود
+     * خالص دوره به‌جای خرج وصل‌شده همان فاکتورها می‌نشیند تا هزینه
+     * خرید دوبار شمرده نشود.
+     */
+    val purchaseCost: Long = 0,
+    /** خرج‌های دوره وصل به فاکتور دارای قیمت خرید که در سود دوره دوباره نیامده‌اند. */
+    val purchaseLinkedExpenses: Long = 0,
 )
 
 /**
@@ -76,7 +84,32 @@ data class MonthlyGoalProgress(
     val isReached: Boolean get() = isSet && remainingToman == 0L
 }
 
-/** سود یک فاکتور صادرشده؛ خرجش فقط خرج‌های وصل به همان فاکتور است. */
+/** مبنای هزینه‌ای که سود فاکتور با آن حساب شده است. */
+enum class InvoiceProfitBasis {
+    /** هیچ ردیفی قیمت خرید ندارد؛ سود = جمع کل − خرج وصل‌شده. */
+    LINKED_EXPENSES,
+
+    /** همه ردیف‌ها قیمت خرید دارند؛ سود = جمع کل − هزینه خرید. */
+    PURCHASE_PRICES,
+
+    /**
+     * بخشی از ردیف‌ها قیمت خرید دارند؛ سود شناخته‌شده ردیف‌ها جدا
+     * داده می‌شود و سود کلی با هزینه خرید شناخته‌شده حساب شده و
+     * کامل نیست.
+     */
+    PARTIAL_PURCHASE_PRICES,
+}
+
+/**
+ * سود یک فاکتور صادرشده. [expenses] خرج‌های وصل به همان فاکتور و
+ * [purchaseCost] هزینه خرید شناخته‌شده ردیف‌هاست. وقتی ردیفی قیمت
+ * خرید دارد خرج وصل‌شده در [profit] دوباره کم نمی‌شود، چون همان
+ * هزینه خرید است که حالا روی ردیف ثبت شده؛ [purchaseItemProfit]
+ * سود واقعی ردیف‌های دارای قیمت خرید است و [profitBasis] کامل یا
+ * جزئی‌بودن آن را روشن می‌کند. [received] دریافتی واقعی
+ * غیربستانکاری است و [remaining] بستانکاری اعمال‌شده را هم در
+ * تسویه شمرده است.
+ */
 data class InvoiceProfit(
     val invoiceId: Long,
     val number: String,
@@ -88,7 +121,16 @@ data class InvoiceProfit(
     val received: Long,
     val remaining: Long,
     val issuedAt: Long,
-)
+    val purchaseCost: Long = 0,
+    val purchaseItemProfit: Long? = null,
+    val purchasePricedItemCount: Int = 0,
+    val itemCount: Int = 0,
+    val profitBasis: InvoiceProfitBasis = InvoiceProfitBasis.LINKED_EXPENSES,
+) {
+    val hasAnyPurchasePrice: Boolean get() = purchasePricedItemCount > 0
+    val hasCompletePurchasePrices: Boolean
+        get() = itemCount > 0 && purchasePricedItemCount == itemCount
+}
 
 /** سود مشتری از فاکتورهای صادرشده و خرج‌های وصل به او یا فاکتورهایش. */
 data class CustomerProfit(
@@ -100,7 +142,17 @@ data class CustomerProfit(
     val profitPercentBasisPoints: Long?,
     val received: Long,
     val invoiceCount: Int,
-)
+    /** هزینه خرید شناخته‌شده ردیف‌های فاکتورهای این مشتری. */
+    val purchaseCost: Long = 0,
+    /** سود واقعی ردیف‌های دارای قیمت خرید؛ هیچ ردیفی ندارد یعنی null. */
+    val purchaseItemProfit: Long? = null,
+    val purchasePricedItemCount: Int = 0,
+    val itemCount: Int = 0,
+) {
+    val hasAnyPurchasePrice: Boolean get() = purchasePricedItemCount > 0
+    val hasCompletePurchasePrices: Boolean
+        get() = itemCount > 0 && purchasePricedItemCount == itemCount
+}
 
 /**
  * سود قالب؛ فروشش جمع ردیف‌های فاکتور وصل به قالب است و خرجش فقط
@@ -113,6 +165,30 @@ data class TemplateProfit(
     val expenses: Long,
     val profit: Long,
     val profitPercentBasisPoints: Long?,
+    /** هزینه خرید شناخته‌شده ردیف‌های وصل به این قالب. */
+    val purchaseCost: Long = 0,
+    /** سود واقعی ردیف‌های دارای قیمت خرید؛ هیچ ردیفی ندارد یعنی null. */
+    val purchaseItemProfit: Long? = null,
+    val purchasePricedItemCount: Int = 0,
+    val itemCount: Int = 0,
+) {
+    val hasAnyPurchasePrice: Boolean get() = purchasePricedItemCount > 0
+    val hasCompletePurchasePrices: Boolean
+        get() = itemCount > 0 && purchasePricedItemCount == itemCount
+}
+
+/**
+ * مانده و بستانکاری مشتق‌شده یک مشتری در گزارش حساب کارگاه؛ مانده
+ * منفی یعنی بستانکاری و بستانکاری قابل اعمال حداقل صفر است.
+ */
+data class FinanceCustomerCredit(
+    val customerId: Long,
+    val issuedTotal: Long = 0,
+    val nonCreditPaidAmount: Long = 0,
+    val creditAppliedAmount: Long = 0,
+    val overpaidAmount: Long = 0,
+    val availableCredit: Long = 0,
+    val balance: Long = 0,
 )
 
 /** سهم یک دسته از خرج دوره. */
@@ -259,10 +335,21 @@ data class JalaliMonthOption(
  *   دفتر هنگام بازشدن دیتابیس و هنگام ذخیره سند با ردیف تعدیل در
  *   تاریخ صدور به دفتر می‌آید تا مانده و حلقه تسویه و دریافتی دوره
  *   و تقویم همه از یک دفتر بخوانند و چیزی دوباره شمرده نشود.
- * - سود خالص دوره = فروش دوره − همه خرج‌های دوره (عمومی و وصل‌شده).
- * - سود فاکتور = جمع کل فاکتور − خرج وصل به همان فاکتور.
- * - سود مشتری خرج وصل به مشتری یا فاکتورهایش را یک بار می‌شمارد.
- * - سود قالب فروش ردیف‌های وصل به قالب منهای خرج مستقیم قالب است.
+ *   پرداخت بستانکاری (`credit`) دریافتی واقعی و ردیف تقویم نقدی
+ *   نیست، ولی در تسویه و مانده همان فاکتور شمرده می‌شود.
+ * - سود خالص دوره = فروش دوره − خرج‌های دوره − هزینه خرید
+ *   شناخته‌شده فاکتورهای دوره؛ خرج وصل به فاکتور دارای قیمت خرید
+ *   در سود دوره دوباره کم نمی‌شود تا هزینه خرید دوبار نیاید.
+ * - سود فاکتور بدون قیمت خرید = جمع کل − خرج وصل‌شده. با قیمت
+ *   خرید روی همه یا بخشی از ردیف‌ها، سود کلی = جمع کل − هزینه
+ *   خرید شناخته‌شده و خرج وصل‌شده دوباره کم نمی‌شود؛ سود واقعی
+ *   ردیف‌های دارای قیمت خرید و کامل یا جزئی‌بودنش جدا داده می‌شود.
+ * - سود مشتری و قالب همین قاعده را دارد: هزینه خرید شناخته‌شده
+ *   جای خرج وصل به فاکتور یا قالب دارای قیمت خرید می‌نشیند و بقیه
+ *   خرج‌های وصل‌شده یک بار شمرده می‌شوند.
+ * - مانده مشتری = جمع فاکتورهای صادرشده − پرداخت‌های
+ *   غیربستانکاری و بستانکاری قابل اعمال = اضافه‌پرداخت فاکتورهای
+ *   صادرشده − بستانکاری اعمال‌شده، حداقل صفر.
  * - درصد سود بر حسب یک‌صدم درصد است و وقتی فروش صفر است null می‌شود.
  * - جمع و تفریق مبلغ‌ها اشباع می‌شود تا سرریز، سود را برعکس نشان ندهد.
  */
@@ -282,6 +369,14 @@ object FinanceCalculator {
             BigInteger.valueOf(Long.MIN_VALUE),
             BigInteger.valueOf(Long.MAX_VALUE),
         ).toLong()
+
+    /** ضرب اشباع‌شده مبلغ در تعداد. */
+    fun saturatingMultiply(amount: Long, quantity: Int): Long =
+        (BigInteger.valueOf(amount) * BigInteger.valueOf(quantity.toLong()))
+            .coerceIn(
+                BigInteger.valueOf(Long.MIN_VALUE),
+                BigInteger.valueOf(Long.MAX_VALUE),
+            ).toLong()
 
     /** درصد سود بر حسب یک‌صدم درصد؛ فروش صفر یا منفی یعنی درصد تعریف‌نشده. */
     fun profitPercentBasisPoints(profit: Long, sales: Long): Long? {
@@ -425,12 +520,16 @@ object FinanceCalculator {
     fun summary(data: FinanceData, range: FinancePeriodRange): FinanceSummary {
         val issued = data.invoices.filter { it.isIssuedSale }
         val issuedIds = issued.mapTo(HashSet()) { it.id }
-        val sales = saturatingSum(
-            issued.filter { it.issuedAt in range }.map { it.total },
-        )
+        val periodIssued = issued.filter { it.issuedAt in range }
+        val periodIssuedIds = periodIssued.mapTo(HashSet()) { it.id }
+        val sales = saturatingSum(periodIssued.map { it.total })
+        // دریافتی واقعی دوره؛ اعمال بستانکاری پول تازه نیست.
         val received = saturatingSum(
             data.payments
-                .filter { it.invoiceId in issuedIds && it.paidAt in range }
+                .filter {
+                    it.invoiceId in issuedIds && it.paidAt in range &&
+                        it.countsAsReceived
+                }
                 .map { it.amount },
         )
         val periodExpenses = data.expenses.filter { it.expenseAt in range }
@@ -438,7 +537,26 @@ object FinanceCalculator {
         val general = saturatingSum(
             periodExpenses.filter { it.isGeneral }.map { it.amount },
         )
-        val net = saturatingSubtract(sales, expenses)
+        // هزینه خرید ردیف‌های فاکتورهای دوره در سود خالص می‌نشیند و
+        // خرج وصل به فاکتور دارای قیمت خرید دوباره کم نمی‌شود؛ خرج
+        // دوره برای نمایش همان جمع همه خرج‌هاست.
+        val pricedInvoiceIds = data.items
+            .filter { it.invoiceId in issuedIds && it.hasPurchaseUnitPrice }
+            .mapTo(HashSet()) { it.invoiceId }
+        val purchaseCost = saturatingSum(
+            data.items
+                .filter { it.invoiceId in periodIssuedIds }
+                .mapNotNull { it.purchaseLineCost },
+        )
+        val purchaseLinkedExpenses = saturatingSum(
+            periodExpenses
+                .filter { it.invoiceId in pricedInvoiceIds }
+                .map { it.amount },
+        )
+        val net = saturatingSubtract(
+            saturatingSubtract(sales, expenses),
+            saturatingSubtract(purchaseCost, purchaseLinkedExpenses),
+        )
         val receivable = saturatingSum(issued.map { it.remaining })
         val issuedTotal = saturatingSum(issued.map { it.total.coerceAtLeast(0L) })
         val issuedPaid = saturatingSum(
@@ -456,8 +574,48 @@ object FinanceCalculator {
             issuedTotal = issuedTotal,
             issuedPaid = issuedPaid,
             profitPercentBasisPoints = profitPercentBasisPoints(net, sales),
+            purchaseCost = purchaseCost,
+            purchaseLinkedExpenses = purchaseLinkedExpenses,
         )
     }
+
+    /**
+     * مانده و بستانکاری همه مشتری‌های دارای فاکتور صادرشده، مشتق‌شده
+     * از همان سندها و دفتر پرداخت. حذف یا ویرایش فاکتور و پرداخت
+     * عدد را از نو می‌سازد.
+     */
+    fun customerCredits(data: FinanceData): List<FinanceCustomerCredit> {
+        val issued = data.invoices.filter { it.isIssuedSale && it.customerId != null }
+        return issued.groupBy { it.customerId!! }.map { (customerId, invoices) ->
+            val invoiceIds = invoices.mapTo(HashSet()) { it.id }
+            val payments = data.payments.filter { it.invoiceId in invoiceIds }
+            val issuedTotal = saturatingSum(invoices.map { it.total })
+            val nonCreditPaid = saturatingSum(
+                payments.filter { it.countsAsReceived }.map { it.amount },
+            )
+            val creditApplied = saturatingSum(
+                payments.filter { it.isCredit }.map { it.amount },
+            )
+            val overpaid = saturatingSum(invoices.map { it.overpaidAmount })
+            FinanceCustomerCredit(
+                customerId = customerId,
+                issuedTotal = issuedTotal,
+                nonCreditPaidAmount = nonCreditPaid,
+                creditAppliedAmount = creditApplied,
+                overpaidAmount = overpaid,
+                availableCredit = maxOf(
+                    0L,
+                    saturatingSubtract(overpaid, creditApplied),
+                ),
+                balance = saturatingSubtract(issuedTotal, nonCreditPaid),
+            )
+        }.sortedBy { it.customerId }
+    }
+
+    /** مانده و بستانکاری یک مشتری؛ سند صادرشده ندارد یعنی خلاصه خالی. */
+    fun customerCredit(data: FinanceData, customerId: Long): FinanceCustomerCredit =
+        customerCredits(data).firstOrNull { it.customerId == customerId }
+            ?: FinanceCustomerCredit(customerId = customerId)
 
     // ---------- مقایسه با دوره قبل و هدف ماهانه ----------
 
@@ -679,15 +837,55 @@ object FinanceCalculator {
             .toPersianDigits()
     }
 
+    /**
+     * دریافتی واقعی یک فاکتور از دفتر پرداخت، بدون بستانکاری. اگر
+     * برای سند هیچ ردیف دفتری در داده نیست (داده قدیمیِ پیش از
+     * تطبیق دفتر) پرداخت‌شده روی خود سند مبناست تا دریافتی گم نشود.
+     */
+    private fun receivedForInvoice(
+        data: FinanceData,
+        invoice: FinanceInvoice,
+    ): Long {
+        val payments = data.payments.filter { it.invoiceId == invoice.id }
+        if (payments.isEmpty()) return invoice.paidAmount
+        return saturatingSum(
+            payments.filter { it.countsAsReceived }.map { it.amount },
+        )
+    }
+
     fun invoiceProfits(data: FinanceData): List<InvoiceProfit> {
         val expensesByInvoice = data.expenses
             .filter { it.invoiceId != null }
             .groupBy { it.invoiceId!! }
+        val itemsByInvoice = data.items.groupBy { it.invoiceId }
         return data.invoices.filter { it.isIssuedSale }.map { invoice ->
             val expenses = saturatingSum(
                 expensesByInvoice[invoice.id].orEmpty().map { it.amount },
             )
-            val profit = saturatingSubtract(invoice.total, expenses)
+            val items = itemsByInvoice[invoice.id].orEmpty()
+            val pricedItems = items.filter { it.hasPurchaseUnitPrice }
+            val purchaseCost = saturatingSum(
+                pricedItems.mapNotNull { it.purchaseLineCost },
+            )
+            val purchaseItemProfit = if (pricedItems.isEmpty()) {
+                null
+            } else {
+                saturatingSum(pricedItems.mapNotNull { it.lineProfit })
+            }
+            val basis = when {
+                pricedItems.isEmpty() -> InvoiceProfitBasis.LINKED_EXPENSES
+                pricedItems.size == items.size ->
+                    InvoiceProfitBasis.PURCHASE_PRICES
+                else -> InvoiceProfitBasis.PARTIAL_PURCHASE_PRICES
+            }
+            // با قیمت خرید، هزینه خرید روی ردیف‌ها ثبت شده و خرج
+            // وصل‌شده همان هزینه است؛ دوباره کم نمی‌شود. بدون قیمت
+            // خرید، قاعده قبلی جمع کل منهای خرج وصل‌شده می‌ماند.
+            val profit = if (pricedItems.isEmpty()) {
+                saturatingSubtract(invoice.total, expenses)
+            } else {
+                saturatingSubtract(invoice.total, purchaseCost)
+            }
             InvoiceProfit(
                 invoiceId = invoice.id,
                 number = invoice.number,
@@ -698,9 +896,14 @@ object FinanceCalculator {
                 profit = profit,
                 profitPercentBasisPoints =
                     profitPercentBasisPoints(profit, invoice.total),
-                received = invoice.paidAmount,
+                received = receivedForInvoice(data, invoice),
                 remaining = invoice.remaining,
                 issuedAt = invoice.issuedAt,
+                purchaseCost = purchaseCost,
+                purchaseItemProfit = purchaseItemProfit,
+                purchasePricedItemCount = pricedItems.size,
+                itemCount = items.size,
+                profitBasis = basis,
             )
         }.sortedWith(
             compareByDescending<InvoiceProfit> { it.profit }
@@ -719,22 +922,45 @@ object FinanceCalculator {
             invoice.customerId?.let { "id:$it" }
                 ?: "name:${invoice.customerName?.trim().orEmpty()}"
         }
+        val itemsByInvoice = data.items.groupBy { it.invoiceId }
         return groups.map { (key, invoices) ->
             val customerId = invoices.first().customerId
             val invoiceIds = invoices.mapTo(HashSet()) { it.id }
             // خرج وصل به مشتری یا فاکتورهایش فقط یک بار شمرده می‌شود.
-            val expenses = saturatingSum(
-                data.expenses.filter { expense ->
-                    (customerId != null && expense.customerId == customerId) ||
-                        expense.invoiceId in invoiceIds ||
-                        (customerId == null &&
-                            expense.invoiceId != null &&
-                            invoiceCustomer[expense.invoiceId] == null &&
-                            expense.invoiceId in invoiceIds)
-                }.map { it.amount },
+            val linkedExpenses = data.expenses.filter { expense ->
+                (customerId != null && expense.customerId == customerId) ||
+                    expense.invoiceId in invoiceIds ||
+                    (customerId == null &&
+                        expense.invoiceId != null &&
+                        invoiceCustomer[expense.invoiceId] == null &&
+                        expense.invoiceId in invoiceIds)
+            }
+            val expenses = saturatingSum(linkedExpenses.map { it.amount })
+            val items = invoices.flatMap { itemsByInvoice[it.id].orEmpty() }
+            val pricedItems = items.filter { it.hasPurchaseUnitPrice }
+            val pricedInvoiceIds = pricedItems.mapTo(HashSet()) { it.invoiceId }
+            val purchaseCost = saturatingSum(
+                pricedItems.mapNotNull { it.purchaseLineCost },
+            )
+            val purchaseItemProfit = if (pricedItems.isEmpty()) {
+                null
+            } else {
+                saturatingSum(pricedItems.mapNotNull { it.lineProfit })
+            }
+            // خرج وصل به فاکتور دارای قیمت خرید در سود مشتری دوباره
+            // کم نمی‌شود؛ خرج مشتری و خرج فاکتور بدون قیمت خرید
+            // همان یک بار می‌آید و هزینه خرید شناخته‌شده جایش را
+            // برای فاکتورهای قیمت‌دار می‌گیرد.
+            val expensesInProfit = saturatingSum(
+                linkedExpenses
+                    .filter { it.invoiceId !in pricedInvoiceIds }
+                    .map { it.amount },
             )
             val sales = saturatingSum(invoices.map { it.total })
-            val profit = saturatingSubtract(sales, expenses)
+            val profit = saturatingSubtract(
+                saturatingSubtract(sales, expensesInProfit),
+                purchaseCost,
+            )
             CustomerProfit(
                 key = key,
                 label = invoices.first().customerName?.takeIf { it.isNotBlank() }
@@ -743,8 +969,14 @@ object FinanceCalculator {
                 expenses = expenses,
                 profit = profit,
                 profitPercentBasisPoints = profitPercentBasisPoints(profit, sales),
-                received = saturatingSum(invoices.map { it.paidAmount }),
+                received = saturatingSum(
+                    invoices.map { receivedForInvoice(data, it) },
+                ),
                 invoiceCount = invoices.size,
+                purchaseCost = purchaseCost,
+                purchaseItemProfit = purchaseItemProfit,
+                purchasePricedItemCount = pricedItems.size,
+                itemCount = items.size,
             )
         }.sortedByDescending { it.profit }
     }
@@ -752,22 +984,36 @@ object FinanceCalculator {
     fun templateProfits(data: FinanceData): List<TemplateProfit> {
         val issuedIds = data.invoices.filter { it.isIssuedSale }
             .mapTo(HashSet()) { it.id }
-        val salesByTemplate = data.items
+        val itemsByTemplate = data.items
             .filter { it.templateId != null && it.invoiceId in issuedIds }
             .groupBy { it.templateId!! }
         val expensesByTemplate = data.expenses
             .filter { it.templateId != null }
             .groupBy { it.templateId!! }
-        val templateIds = salesByTemplate.keys + expensesByTemplate.keys
+        val templateIds = itemsByTemplate.keys + expensesByTemplate.keys
         val labels = data.templateOptions.associate { it.id to it.label }
         return templateIds.map { templateId ->
-            val sales = saturatingSum(
-                salesByTemplate[templateId].orEmpty().map { it.lineTotal },
-            )
+            val items = itemsByTemplate[templateId].orEmpty()
+            val sales = saturatingSum(items.map { it.lineTotal })
             val expenses = saturatingSum(
                 expensesByTemplate[templateId].orEmpty().map { it.amount },
             )
-            val profit = saturatingSubtract(sales, expenses)
+            val pricedItems = items.filter { it.hasPurchaseUnitPrice }
+            val purchaseCost = saturatingSum(
+                pricedItems.mapNotNull { it.purchaseLineCost },
+            )
+            val purchaseItemProfit = if (pricedItems.isEmpty()) {
+                null
+            } else {
+                saturatingSum(pricedItems.mapNotNull { it.lineProfit })
+            }
+            // با قیمت خرید روی ردیف‌های قالب، خرج مستقیم قالب همان
+            // هزینه خرید است و در سود قالب دوباره کم نمی‌شود.
+            val profit = if (pricedItems.isEmpty()) {
+                saturatingSubtract(sales, expenses)
+            } else {
+                saturatingSubtract(sales, purchaseCost)
+            }
             TemplateProfit(
                 templateId = templateId,
                 label = labels[templateId]
@@ -777,6 +1023,10 @@ object FinanceCalculator {
                 expenses = expenses,
                 profit = profit,
                 profitPercentBasisPoints = profitPercentBasisPoints(profit, sales),
+                purchaseCost = purchaseCost,
+                purchaseItemProfit = purchaseItemProfit,
+                purchasePricedItemCount = pricedItems.size,
+                itemCount = items.size,
             )
         }.sortedByDescending { it.profit }
     }
@@ -1057,7 +1307,8 @@ object FinanceCalculator {
             val invoice = issuedById[payment.invoiceId] ?: continue
             val checkNumber = payment.checkNumber
                 ?.trim()?.takeIf { it.isNotEmpty() }
-            if (payment.paidAt in range) {
+            // اعمال بستانکاری ردیف دریافتی تقویم نقدی نیست.
+            if (payment.countsAsReceived && payment.paidAt in range) {
                 val customer = invoice.customerName
                     ?.trim()?.takeIf { it.isNotEmpty() }
                 entries += FinanceCalendarEntry(

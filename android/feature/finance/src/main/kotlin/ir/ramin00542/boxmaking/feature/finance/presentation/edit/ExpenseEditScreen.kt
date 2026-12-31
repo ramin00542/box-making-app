@@ -43,7 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +73,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PillSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
-import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOTO_HELPER
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
@@ -85,6 +83,10 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
@@ -160,7 +162,9 @@ fun ExpenseEditScreen(
             onDismiss = { showDiscardConfirm = false },
         )
     }
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             pill = true,
             title = if (uiState.isNew) "خرج تازه" else "ویرایش خرج",
@@ -171,6 +175,7 @@ fun ExpenseEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
@@ -677,38 +682,27 @@ fun ExpenseEditScreen(
                     },
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
         }
-        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
-            Text(
-                text = firstError,
-                color = WorkshopColors.Danger,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        SavePillButton(
-            // مبلغ معتبر روی خود دکمه دیده می‌شود تا قبل از ذخیره معلوم
-            // باشد چه مبلغی ثبت می‌شود؛ مبلغ نامعتبر یا صفر متن ساده دارد.
-            text = if (previewAmountToman != null && previewAmountToman > 0) {
-                "ذخیره خرج · " +
-                    previewAmountToman.toMoneyText(uiState.currencyUnit)
-            } else {
-                "ذخیره خرج"
-            },
-            state = when {
-                uiState.isSaved -> SaveButtonState.SUCCESS
-                uiState.isSaving -> SaveButtonState.SAVING
-                else -> SaveButtonState.IDLE
-            },
-            onClick = onSave,
-            enabled = !uiState.notFound,
-            // پدینگ بیرون ارتفاع است تا دکمه تمام‌عرض بلندتر شود و
-            // فشرده نشود؛ ارتفاع ثابت ندارد تا متن مبلغ‌دار با فونت
-            // بزرگ دوخطی شود و بریده نشود.
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        )
+    }
+    // دکمه ذخیره شناور روی محتوا، بدون قاب یا نوار سیاه پشت آن؛
+    // پدینگ پایین اسکرول محتوا را از زیر آن بیرون نگه می‌دارد.
+    if (!uiState.isLoading && !uiState.notFound) FloatingSaveButton(
+        text = if (previewAmountToman != null && previewAmountToman > 0) {
+            "ذخیره خرج · " + previewAmountToman.toMoneyText(uiState.currencyUnit)
+        } else {
+            "ذخیره خرج"
+        },
+        state = when {
+            uiState.isSaved -> SaveButtonState.SUCCESS
+            uiState.isSaving -> SaveButtonState.SAVING
+            else -> SaveButtonState.IDLE
+        },
+        onClick = onSave,
+        enabled = !uiState.notFound,
+        errorText = uiState.fieldErrors.values.firstOrNull(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
     if (showBladeSheet) {
         BladeCategorySheet(

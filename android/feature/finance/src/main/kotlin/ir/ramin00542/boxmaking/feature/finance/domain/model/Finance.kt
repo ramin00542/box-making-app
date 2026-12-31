@@ -186,16 +186,51 @@ data class FinanceInvoice(
             status in setOf("issued", "partial", "paid")
 
     val remaining: Long get() = maxOf(0L, total - paidAmount)
+
+    /** اضافه‌پرداخت سند؛ روی فاکتور صادرشده بستانکاری مشتری می‌سازد. */
+    val overpaidAmount: Long get() = maxOf(0L, paidAmount - total)
 }
 
-/** ردیف فاکتور برای سود قالب؛ فروش قالب جمع ردیف‌های وصل به آن است. */
+/**
+ * ردیف فاکتور برای سود قالب و سود خرید؛ فروش قالب جمع ردیف‌های وصل
+ * به آن است. [netUnitPrice] قیمت واحد پس از تخفیف واحد و
+ * [purchaseUnitPrice] قیمت خرید داخلی است؛ null یعنی ثبت نشده و در
+ * خروجی مشتری نمی‌آید.
+ */
 data class FinanceInvoiceItem(
     val invoiceId: Long,
     val templateId: Long?,
     val lineTotal: Long,
-)
+    val quantity: Int = 0,
+    val netUnitPrice: Long = 0,
+    val purchaseUnitPrice: Long? = null,
+) {
+    val hasPurchaseUnitPrice: Boolean get() = purchaseUnitPrice != null
 
-/** پرداخت دفتر فاکتور برای دریافتی واقعی و چک‌های پیش‌رو. */
+    /** سود هر واحد: قیمت پس از تخفیف منهای قیمت خرید؛ بدون خرید null. */
+    val unitProfit: Long?
+        get() = purchaseUnitPrice?.let { purchase ->
+            FinanceCalculator.saturatingSubtract(netUnitPrice, purchase)
+        }
+
+    /** سود کل ردیف با اشباع سرریز؛ بدون قیمت خرید null. */
+    val lineProfit: Long?
+        get() = unitProfit?.let { profit ->
+            FinanceCalculator.saturatingMultiply(profit, quantity)
+        }
+
+    /** هزینه خرید کل ردیف با اشباع سرریز؛ بدون قیمت خرید null. */
+    val purchaseLineCost: Long?
+        get() = purchaseUnitPrice?.let { purchase ->
+            FinanceCalculator.saturatingMultiply(purchase, quantity)
+        }
+}
+
+/**
+ * پرداخت دفتر فاکتور برای دریافتی واقعی و چک‌های پیش‌رو. نوع
+ * `credit` اعمال بستانکاری است: در تسویه فاکتور شمرده می‌شود ولی
+ * دریافتی واقعی و گزارش نقدی نیست.
+ */
 data class FinancePayment(
     val invoiceId: Long,
     val amount: Long,
@@ -203,7 +238,12 @@ data class FinancePayment(
     val checkNumber: String?,
     val checkDueAt: Long?,
     val paidAt: Long,
-)
+) {
+    val isCredit: Boolean get() = type == "credit"
+
+    /** دریافت واقعی پول است؟ بستانکاری پول تازه‌ای وارد نمی‌کند. */
+    val countsAsReceived: Boolean get() = !isCredit
+}
 
 /** همه داده لازم گزارش حساب کارگاه در یک عکس لحظه‌ای. */
 data class FinanceData(

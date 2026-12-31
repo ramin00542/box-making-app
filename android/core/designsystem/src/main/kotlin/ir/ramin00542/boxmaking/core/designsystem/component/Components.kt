@@ -1759,6 +1759,9 @@ fun WorkshopListScaffold(
     // پروفایل سمت راست سربرگ (در راست‌چین CenterStart) و جستجو سمت
     // چپ می‌ماند؛ تنظیمات داخل پروفایل است و تب جدا ندارد.
     onOpenProfile: (() -> Unit)? = null,
+    // وضعیت جمع‌شدن سربرگ و چیپ و فیلتر با اسکرول؛ صفحه می‌تواند
+    // نمونه خودش را بدهد تا بالای فهرست را هم به آن وصل کند.
+    scrollChromeState: ScrollChromeState? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1770,6 +1773,8 @@ fun WorkshopListScaffold(
     var wasActiveTab by rememberSaveable { mutableStateOf(isActiveTab) }
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
+    val ownChromeState = rememberScrollChromeState()
+    val chromeState = scrollChromeState ?: ownChromeState
 
     fun closeSearchIfEmpty() {
         // فقط‌فاصله هم خالی است و هنگام بستن پاک می‌شود.
@@ -1790,6 +1795,8 @@ fun WorkshopListScaffold(
     // برگشت از مرگ پروسه روی همان تب فعال استثناست و حالت باز
     // برگردانده‌شده را نمی‌بندد.
     LaunchedEffect(isActiveTab) {
+        // ورود به تب با سربرگ دیده‌شده شروع می‌شود.
+        if (isActiveTab) chromeState.show()
         if (!isActiveTab) {
             focusManager.clearFocus()
             if (searchValue.isBlank()) searchExpanded = false
@@ -1833,6 +1840,7 @@ fun WorkshopListScaffold(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .scrollChrome(chromeState)
             // لمس بیرون جستجو فقط مشاهده می‌شود و مصرف نمی‌شود تا کلیک
             // کارت‌ها و فیلترها و اسکرول دست نخورند؛ جستجوی خالی با آن
             // بسته می‌شود و با متن فقط فوکوس و صفحه‌کلید کنار می‌روند.
@@ -1873,6 +1881,11 @@ fun WorkshopListScaffold(
             },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+          CollapsibleChrome(
+            visible = chromeState.visible || searchExpanded ||
+                searchValue.isNotBlank(),
+          ) {
+            Column {
             // عنوان و زیرعنوان و دایره جستجو در یک قرص شیشه‌ای ملایم
             // در یک ردیف‌اند تا سربرگ بلند نشود و فهرست بالاتر بیاید.
             // ارتفاع و رفتار جستجو همان قبلی است: با بازشدن جستجو عنوان
@@ -1968,6 +1981,8 @@ fun WorkshopListScaffold(
                     content = extra,
                 )
             }
+            }
+          }
             Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
             content()
         }
@@ -2196,6 +2211,7 @@ fun WorkshopSegmentedSelector(
     onSelectIndex: (Int) -> Unit,
     modifier: Modifier = Modifier,
     helper: String? = null,
+    enabled: Boolean = true,
 ) {
     Column(modifier = modifier) {
         Text(
@@ -2213,6 +2229,7 @@ fun WorkshopSegmentedSelector(
                 .height(54.dp)
                 .clip(RoundedCornerShape(50))
                 .background(WorkshopColors.Surface2)
+                .alpha(if (enabled) 1f else 0.55f)
                 .padding(5.dp),
         ) {
             val gap = 4.dp
@@ -2257,7 +2274,9 @@ fun WorkshopSegmentedSelector(
                                 this.selected = selected
                                 contentDescription = "$label: $option"
                             }
-                            .pressClickable { onSelectIndex(index) },
+                            .pressClickable(enabled = enabled) {
+                            onSelectIndex(index)
+                        },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

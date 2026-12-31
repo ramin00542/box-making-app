@@ -15,6 +15,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoiceItem
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.normalizeExpenseCategoryName
+import java.math.BigInteger
 
 fun ExpenseEntity.toDomain(): Expense = Expense(
     id = id,
@@ -92,7 +93,35 @@ fun InvoiceItemEntity.toFinanceItem(): FinanceInvoiceItem = FinanceInvoiceItem(
     invoiceId = invoiceId,
     templateId = templateId,
     lineTotal = lineTotal,
+    quantity = quantity,
+    netUnitPrice = netUnitPrice(),
+    purchaseUnitPrice = purchaseUnitPrice,
 )
+
+/**
+ * قیمت واحد پس از تخفیف واحد، با همان قاعده دامنه فاکتور: تخفیف
+ * مبلغی مستقیم و تخفیف درصدی روی فی با گرد کردن نیم به بالا کم
+ * می‌شود و نتیجه منفی نمی‌شود.
+ */
+private fun InvoiceItemEntity.netUnitPrice(): Long {
+    val discountAmount = when (unitDiscountMode) {
+        "percent" -> {
+            val basisPoints = unitDiscountValue.coerceIn(0, 10_000)
+            if (unitPrice <= 0 || basisPoints == 0L) {
+                0L
+            } else {
+                ((BigInteger.valueOf(unitPrice) *
+                    BigInteger.valueOf(basisPoints) +
+                    BigInteger.valueOf(5_000)) /
+                    BigInteger.valueOf(10_000))
+                    .coerceAtMost(BigInteger.valueOf(Long.MAX_VALUE))
+                    .toLong()
+            }
+        }
+        else -> unitDiscountValue.coerceAtLeast(0)
+    }
+    return maxOf(0L, unitPrice - discountAmount)
+}
 
 fun InvoicePaymentEntity.toFinancePayment(): FinancePayment = FinancePayment(
     invoiceId = invoiceId,

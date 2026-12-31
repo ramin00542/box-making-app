@@ -42,19 +42,32 @@ enum class InvoiceStatus(val value: String, val label: String) {
  * نوع در دفتر می‌نشیند تا جمع دفتر همیشه با پرداخت‌شده سند یکی باشد
  * و هیچ پرداختی بیرون دفتر نماند. مبلغ ردیف تعدیل می‌تواند منفی
  * باشد (کم‌کردن پرداخت‌شده) و در دریافتی دوره همان‌طور کم می‌شود.
+ *
+ * [CREDIT] اعمال بستانکاری مشتری روی یک فاکتور است، نه دریافت تازه
+ * پول: در تسویه همان فاکتور شمرده می‌شود، ولی در دریافتی واقعی و
+ * گزارش نقدی شمرده نمی‌شود. پرداخت عادی بیشتر از مانده مجاز است و
+ * اضافه‌اش بستانکاری مشتق‌شده مشتری می‌شود؛ اعمال آن فقط با
+ * `applyCustomerCredit` و تأیید کاربر در رابط انجام می‌شود.
  */
 enum class PaymentType(val value: String, val label: String) {
     CASH("cash", "نقدی"),
     TRANSFER("transfer", "کارت‌به‌کارت یا حواله"),
     CHECK("check", "چک"),
+    CREDIT("credit", "بستانکاری"),
     ADJUSTMENT("adjustment", "تعدیل پرداخت"),
     ;
+
+    /** دریافت واقعی پول است؟ بستانکاری پول تازه‌ای وارد کارگاه نمی‌کند. */
+    val countsAsReceived: Boolean get() = this != CREDIT
 
     companion object {
         fun fromValue(value: String?): PaymentType? =
             entries.firstOrNull { it.value == value }
 
-        /** نوع‌هایی که کاربر هنگام ثبت پرداخت تازه انتخاب می‌کند. */
+        /**
+         * نوع‌هایی که کاربر هنگام ثبت پرداخت عادی تازه انتخاب می‌کند.
+         * بستانکاری در این فهرست نیست؛ فقط با اعمال بستانکاری ثبت می‌شود.
+         */
         val selectable: List<PaymentType> = listOf(CASH, TRANSFER, CHECK)
     }
 }
@@ -88,6 +101,31 @@ val INVOICE_ITEM_UNITS: List<String> = listOf(
     "عدد", "کارتن", "بسته", "برگ", "رول", "ست", "کیلوگرم",
 )
 
+/** جمع اشباع‌شده مبلغ‌ها؛ سرریز Long علامت مبلغ را برعکس نمی‌کند. */
+internal fun saturatingMoneySum(values: Iterable<Long>): Long {
+    var total = BigInteger.ZERO
+    for (value in values) total += BigInteger.valueOf(value)
+    return total.coerceIn(
+        BigInteger.valueOf(Long.MIN_VALUE),
+        BigInteger.valueOf(Long.MAX_VALUE),
+    ).toLong()
+}
+
+/** تفریق اشباع‌شده مبلغ‌ها. */
+internal fun saturatingMoneySubtract(a: Long, b: Long): Long =
+    (BigInteger.valueOf(a) - BigInteger.valueOf(b)).coerceIn(
+        BigInteger.valueOf(Long.MIN_VALUE),
+        BigInteger.valueOf(Long.MAX_VALUE),
+    ).toLong()
+
+/** ضرب اشباع‌شده مبلغ در تعداد. */
+internal fun saturatingMoneyMultiply(amount: Long, quantity: Int): Long =
+    (BigInteger.valueOf(amount) * BigInteger.valueOf(quantity.toLong()))
+        .coerceIn(
+            BigInteger.valueOf(Long.MIN_VALUE),
+            BigInteger.valueOf(Long.MAX_VALUE),
+        ).toLong()
+
 /**
  * ردیف کالا یا خدمت فاکتور با اتصال اختیاری به قالب برش.
  *
@@ -106,6 +144,12 @@ data class InvoiceItem(
     val unit: String = "عدد",
     val unitDiscountMode: UnitDiscountMode = UnitDiscountMode.AMOUNT,
     val unitDiscountValue: Long = 0,
+    /**
+     * قیمت خرید هر واحد به تومان برای سود داخلی کارگاه؛ null یعنی
+     * ثبت نشده و نباید در خروجی مشتری دیده شود. صفر یعنی خرید رایگان
+     * یا هزینه خرید صفرِ ثبت‌شده، نه «نامشخص».
+     */
+    val purchaseUnitPrice: Long? = null,
 ) {
     /** تخفیف هر واحد به تومان؛ درصد روی فی و نیم به بالا گرد می‌شود. */
     val unitDiscountAmount: Long
@@ -135,6 +179,72 @@ data class InvoiceItem(
         } catch (e: ArithmeticException) {
             Long.MAX_VALUE
         }
+
+    /** قیمت خرید این ردیف ثبت شده است؟ */
+    val hasPurchaseUnitPrice: Boolean get() = purchaseUnitPrice != null
+
+    /**
+     * سود هر واحد به تومان: قیمت واحد پس از تخفیف واحد منهای قیمت
+     * خرید. قیمت خرید ثبت‌نشده null می‌دهد و سود منفی (خرید گران‌تر
+     * از فروش) همان منفی می‌ماند؛ تفریق اشباع می‌شود.
+     */
+    val unitProfit: Long?
+        get() = purchaseUnitPrice?.let { saturatingMoneySubtract(netUnitPrice, it) }
+
+    /** سود کل ردیف: سود واحد × تعداد، با اشباع سرریز؛ بدون قیمت خرید null. */
+    val lineProfit: Long?
+        get() = unitProfit?.let { saturatingMoneyMultiply(it, quantity) }
+
+    /** هزینه خرید کل ردیف: قیمت خرید واحد × تعداد، با اشباع سرریز. */
+    val purchaseLineCost: Long?
+        get() = purchaseUnitPrice?.let { saturatingMoneyMultiply(it, quantity) }
+}
+
+/**
+ * یک هزینه اضافی فاکتور، مثل بسته‌بندی یا ارسال؛ مبلغ تومان صحیح.
+ * چند هزینه اضافی می‌تواند روی یک سند باشد و ترتیب نمایششان
+ * [sortOrder] است. فیلدهای قدیمی `extraFee` و `extraFeeLabel` روی
+ * [Invoice] برای سازگاری می‌مانند، ولی وقتی این فهرست خالی نیست
+ * محاسبه جمع فقط از همین ردیف‌هاست.
+ */
+data class InvoiceExtraCharge(
+    val id: Long = 0,
+    val title: String,
+    val amount: Long,
+    val sortOrder: Int = 0,
+)
+
+/**
+ * جمع هزینه‌های اضافی مؤثر سند: اگر فهرست تازه خالی نیست جمع همان
+ * ردیف‌ها (با اشباع سرریز)، وگرنه [legacyExtraFee] قدیمی. این قاعده
+ * تنها جای تصمیم بین قالب تازه و قدیمی است تا جمع کل و ذخیره و
+ * نمایش از هم جدا نشوند.
+ */
+fun extraChargesTotal(
+    extraCharges: List<InvoiceExtraCharge>,
+    legacyExtraFee: Long = 0,
+): Long = if (extraCharges.isEmpty()) {
+    legacyExtraFee
+} else {
+    saturatingMoneySum(extraCharges.map { it.amount })
+}
+
+/**
+ * خلاصه سود خرید ردیف‌های یک فاکتور برای نمایش داخلی. سود و هزینه
+ * شناخته‌شده فقط ردیف‌های دارای قیمت خرید را می‌شمارد؛ [isComplete]
+ * یعنی همه ردیف‌ها قیمت خرید دارند و عدد، سود واقعی همه ردیف‌هاست.
+ * وقتی هیچ ردیفی قیمت خرید ندارد [knownItemProfit] null است تا با
+ * سود صفرِ واقعی اشتباه نشود.
+ */
+data class InvoicePurchaseProfitSummary(
+    val knownPurchaseCost: Long = 0,
+    val knownItemProfit: Long? = null,
+    val pricedItemCount: Int = 0,
+    val itemCount: Int = 0,
+) {
+    val hasAnyPurchasePrice: Boolean get() = pricedItemCount > 0
+    val isComplete: Boolean get() = itemCount > 0 && pricedItemCount == itemCount
+    val isPartial: Boolean get() = hasAnyPurchasePrice && !isComplete
 }
 
 /**
@@ -206,10 +316,49 @@ data class Invoice(
     val vatAmount: Long = 0,
     /** توضیحات چاپی سند؛ در پیش‌نمایش و چاپ دیده می‌شود. */
     val printNotes: String? = null,
+    /**
+     * هزینه‌های اضافی چندگانه سند. خالی یعنی سند قدیمی یا بدون هزینه
+     * اضافی تازه و در آن حالت [extraFee] قدیمی مبنای محاسبه است.
+     * Repository هنگام خواندن این فهرست را پر و [extraFee] را جمع
+     * همین فهرست می‌کند.
+     */
+    val extraCharges: List<InvoiceExtraCharge> = emptyList(),
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
-    val remaining: Long get() = maxOf(0L, total - paidAmount)
+    val remaining: Long get() = maxOf(0L, saturatingMoneySubtract(total, paidAmount))
+
+    /**
+     * اضافه‌پرداخت همین سند: پرداخت‌شده منهای جمع کل، حداقل صفر.
+     * روی فاکتور صادرشده مشتری‌دار همین اضافه، بستانکاری مشتق‌شده
+     * مشتری را می‌سازد؛ پرداخت بستانکاریِ اعمال‌شده روی سندهای دیگر
+     * از آن کم می‌شود (نگاه کنید به [customerCreditSummary]).
+     */
+    val overpaidAmount: Long
+        get() = maxOf(0L, saturatingMoneySubtract(paidAmount, total))
+
+    val isOverpaid: Boolean get() = overpaidAmount > 0L
+
+    /** هزینه اضافی مؤثر: جمع [extraCharges] اگر خالی نیست، وگرنه [extraFee]. */
+    val effectiveExtraFee: Long get() = extraChargesTotal(extraCharges, extraFee)
+
+    /** سود خرید ردیف‌ها؛ فقط داخلی است و در خروجی مشتری نمی‌آید. */
+    val purchaseProfitSummary: InvoicePurchaseProfitSummary
+        get() {
+            val priced = items.filter { it.hasPurchaseUnitPrice }
+            return InvoicePurchaseProfitSummary(
+                knownPurchaseCost = saturatingMoneySum(
+                    priced.mapNotNull { it.purchaseLineCost },
+                ),
+                knownItemProfit = if (priced.isEmpty()) {
+                    null
+                } else {
+                    saturatingMoneySum(priced.mapNotNull { it.lineProfit })
+                },
+                pricedItemCount = priced.size,
+                itemCount = items.size,
+            )
+        }
 
     /** درصد اضافه به صورت عدد درصدی، مثل 7.5 برای نمایش در فرم. */
     val surchargePercent: Double get() = surchargeBasisPoints / 100.0
@@ -232,6 +381,82 @@ data class Invoice(
         dueAt != null && remaining > 0 &&
             (status == InvoiceStatus.ISSUED || status == InvoiceStatus.PARTIAL) &&
             dueAt < now
+}
+
+/**
+ * حساب بستانکاری و مانده یک مشتری، کاملاً مشتق‌شده از فاکتورهای
+ * صادرشده و دفتر پرداختشان؛ هیچ مانده ذخیره‌شده‌ای نیست تا حذف یا
+ * ویرایش فاکتور و پرداخت، عدد کهنه جا نگذارد.
+ *
+ * - [overpaidAmount] جمع اضافه‌پرداخت فاکتورهای صادرشده مشتری است.
+ * - [creditAppliedAmount] جمع پرداخت‌های نوع بستانکاری همان مشتری است.
+ * - [availableCredit] بستانکاری قابل اعمال است: اضافه‌پرداخت منهای
+ *   بستانکاری اعمال‌شده، حداقل صفر.
+ * - [balance] مانده مشتری است: جمع فاکتورهای صادرشده منهای
+ *   پرداخت‌های غیربستانکاری؛ منفی یعنی مشتری بستانکار است. پرداخت
+ *   بستانکاری در این تفریق نمی‌آید، چون پول تازه‌ای نیست و اثرش در
+ *   مانده همان فاکتوری که رویش اعمال شده دیده می‌شود.
+ */
+data class CustomerCreditSummary(
+    val customerId: Long? = null,
+    val issuedTotal: Long = 0,
+    val nonCreditPaidAmount: Long = 0,
+    val creditAppliedAmount: Long = 0,
+    val overpaidAmount: Long = 0,
+    val availableCredit: Long = 0,
+    val balance: Long = 0,
+) {
+    /** مشتری بستانکار است و مانده‌اش منفی است؟ */
+    val hasCreditBalance: Boolean get() = balance < 0L
+
+    /** بستانکاری قابل اعمال روی فاکتور تازه دارد؟ */
+    val hasAvailableCredit: Boolean get() = availableCredit > 0L
+}
+
+/**
+ * ساخت [CustomerCreditSummary] از سندها و دفتر پرداخت. فقط فاکتور
+ * صادرشده (issued/partial/paid) همان مشتری شمرده می‌شود؛ پیش‌فاکتور،
+ * پیش‌نویس، لغوشده و سند مشتری دیگر هیچ اثری ندارند. [payments]
+ * باید دفتر پرداخت همان سندها باشد؛ پرداخت سند خارج از این مجموعه
+ * نادیده گرفته می‌شود. همه جمع‌ها اشباع می‌شوند.
+ */
+fun customerCreditSummary(
+    customerId: Long?,
+    invoices: List<Invoice>,
+    payments: List<InvoicePayment>,
+): CustomerCreditSummary {
+    if (customerId == null) return CustomerCreditSummary()
+    val issued = invoices.filter { invoice ->
+        invoice.customerId == customerId &&
+            invoice.type == InvoiceType.INVOICE &&
+            invoice.status in setOf(
+                InvoiceStatus.ISSUED,
+                InvoiceStatus.PARTIAL,
+                InvoiceStatus.PAID,
+            )
+    }
+    val issuedIds = issued.mapTo(HashSet()) { it.id }
+    val ownPayments = payments.filter { it.invoiceId in issuedIds }
+    val issuedTotal = saturatingMoneySum(issued.map { it.total })
+    val nonCreditPaid = saturatingMoneySum(
+        ownPayments.filter { it.type != PaymentType.CREDIT }.map { it.amount },
+    )
+    val creditApplied = saturatingMoneySum(
+        ownPayments.filter { it.type == PaymentType.CREDIT }.map { it.amount },
+    )
+    val overpaid = saturatingMoneySum(issued.map { it.overpaidAmount })
+    return CustomerCreditSummary(
+        customerId = customerId,
+        issuedTotal = issuedTotal,
+        nonCreditPaidAmount = nonCreditPaid,
+        creditAppliedAmount = creditApplied,
+        overpaidAmount = overpaid,
+        availableCredit = maxOf(
+            0L,
+            saturatingMoneySubtract(overpaid, creditApplied),
+        ),
+        balance = saturatingMoneySubtract(issuedTotal, nonCreditPaid),
+    )
 }
 
 /** حالت یک مرحله سند در کارت بازشونده فهرست فاکتور. */
@@ -299,13 +524,22 @@ data class InvoiceCustomerOption(
 
 /**
  * اطلاعات مشتری برای خروجی سند: نشانی و مانده کل حساب او.
- * مانده کل فقط فاکتورهای صادرشده و مانده‌دار همان مشتری است؛
- * پیش‌فاکتور و پیش‌نویس و لغوشده در آن نیست و با مانده همین سند
- * یکی نیست. null یعنی مشتری ثبت‌شده‌ای وصل نیست یا داده‌ای نیست.
+ * مانده از فاکتورهای صادرشده و پرداخت‌های غیربستانکاری درمی‌آید
+ * و منفی یعنی بستانکاری؛ پیش‌فاکتور و پیش‌نویس و لغوشده در آن
+ * نیست و با مانده همین سند یکی نیست. null یعنی مشتری ثبت‌شده‌ای
+ * وصل نیست یا داده‌ای نیست.
  */
 data class InvoiceCustomerExportInfo(
     val address: String? = null,
+    /**
+     * مانده کل حساب مشتری به تومان؛ منفی یعنی بستانکاری. همان
+     * [balanceToman] است و نام قدیمی برای سازگاری خروجی مانده است.
+     */
     val totalRemainingToman: Long? = null,
+    /** مانده مشتری؛ منفی یعنی بستانکاری (نگاه کنید به [CustomerCreditSummary]). */
+    val balanceToman: Long? = null,
+    /** بستانکاری قابل اعمال مشتری به تومان؛ حداقل صفر. */
+    val availableCreditToman: Long? = null,
 )
 
 /** گزینه انتخاب قالب در ردیف فاکتور؛ شرح از نام و ابعاد پر می‌شود. */
@@ -356,7 +590,9 @@ data class InvoiceTotals(
  * ۱) جمع ردیف‌ها (هر ردیف: تعداد × (فی − تخفیف واحد))؛
  * ۲) درصد اضافه روی جمع ردیف‌ها؛
  * ۳) کم‌کردن تخفیف کل؛
- * ۴) افزودن هزینه اضافی (بسته‌بندی/ارسال)؛
+ * ۴) افزودن هزینه‌های اضافی (بسته‌بندی/ارسال)؛ اگر فهرست چندگانه
+ *    داده شده باشد جمع همان‌هاست و هزینه اضافی قدیمی نادیده گرفته
+ *    می‌شود، وگرنه همان هزینه اضافی قدیمی تک‌ردیفی است؛
  * ۵) مالیات بر ارزش افزوده روی (جمع پس از تخفیف + هزینه اضافی)؛
  * ۶) جمع کل = مبنای مالیات + مبلغ مالیات.
  * مبلغ درصد اضافه و مالیات به تومان صحیح گرد می‌شوند (نیم به بالا).
@@ -373,6 +609,7 @@ fun computeTotals(
     extraFee: Long = 0,
     vatEnabled: Boolean = false,
     vatBasisPoints: Int = DEFAULT_VAT_BASIS_POINTS,
+    extraCharges: List<InvoiceExtraCharge> = emptyList(),
 ): InvoiceTotals {
     val max = BigInteger.valueOf(Long.MAX_VALUE)
     var subtotal = BigInteger.ZERO
@@ -385,7 +622,16 @@ fun computeTotals(
     // گرد کردن نیم به بالا به تومان صحیح: (جمع × درصد + نیم مخرج) ÷ مخرج.
     val surcharge = (surchargeBase * BigInteger.valueOf(basisPoints.toLong()) +
         BigInteger.valueOf(5_000)) / BigInteger.valueOf(10_000)
-    val fee = BigInteger.valueOf(extraFee.coerceAtLeast(0))
+    // هزینه اضافی مؤثر: فهرست چندگانه بر مقدار قدیمی مقدم است.
+    val fee = if (extraCharges.isEmpty()) {
+        BigInteger.valueOf(extraFee.coerceAtLeast(0))
+    } else {
+        var chargeSum = BigInteger.ZERO
+        for (charge in extraCharges) {
+            chargeSum += BigInteger.valueOf(charge.amount)
+        }
+        chargeSum.coerceAtLeast(BigInteger.ZERO)
+    }
     // مبنای مالیات منفی نمی‌شود؛ تخفیف بزرگ‌تر از مبنا خطای اعتبارسنجی است.
     val vatBase = (subtotal + surcharge - BigInteger.valueOf(discount) + fee)
         .coerceAtLeast(BigInteger.ZERO)
@@ -471,6 +717,10 @@ fun Invoice.canAcceptPayment(): Boolean =
  * - تغییر تازه کاربر نسبت به پرداخت قبلی، برای سند تازه پرداخت
  *   اولیه نقدی در تاریخ صدور و برای سند موجود ردیف امروز است؛
  *   افزایش نقدی و کاهش تعدیل منفی است تا دریافتی دوره اصلاح شود.
+ * - کاهش «پرداخت‌شده» روی سندی که بستانکاری رویش اعمال شده، اول
+ *   همان بستانکاری را با ردیف بستانکاری منفی برمی‌گرداند تا
+ *   بستانکاری قابل اعمال مشتری برگردد و دریافتی نقدی دست نخورد؛
+ *   کاهش بیشتر از بستانکاری اعمال‌شده تعدیل منفی می‌شود.
  * داده موجود دست نمی‌خورد: پرداخت قبلی و مانده همان می‌مانند و فقط
  * ردیف‌های گمشده به دفتر اضافه می‌شوند.
  */
@@ -481,6 +731,7 @@ fun paymentLedgerAdjustments(
     newPaidAmount: Long,
     issuedAt: Long,
     now: Long,
+    existingCreditAmount: Long = 0,
 ): List<InvoicePayment> {
     val rows = mutableListOf<InvoicePayment>()
     if (!isNew) {
@@ -499,17 +750,34 @@ fun paymentLedgerAdjustments(
     } else {
         newPaidAmount - existingPaidAmount
     }
-    if (userChange != 0L) {
+    if (userChange > 0L) {
         rows += InvoicePayment(
             amount = userChange,
-            type = if (userChange > 0L) {
-                PaymentType.CASH
-            } else {
-                PaymentType.ADJUSTMENT
-            },
+            type = PaymentType.CASH,
             paidAt = if (isNew && issuedAt > 0L) issuedAt else now,
             createdAt = now,
         )
+    } else if (userChange < 0L) {
+        // برگشت بستانکاری اعمال‌شده پیش از تعدیل نقدی؛ هر دو ردیف
+        // منفی‌اند و جمعشان دقیقاً همان کاهش پرداخت‌شده است.
+        val creditReversal = minOf(-userChange, existingCreditAmount.coerceAtLeast(0L))
+        if (creditReversal > 0L) {
+            rows += InvoicePayment(
+                amount = -creditReversal,
+                type = PaymentType.CREDIT,
+                paidAt = now,
+                createdAt = now,
+            )
+        }
+        val adjustment = userChange + creditReversal
+        if (adjustment != 0L) {
+            rows += InvoicePayment(
+                amount = adjustment,
+                type = PaymentType.ADJUSTMENT,
+                paidAt = now,
+                createdAt = now,
+            )
+        }
     }
     return rows
 }
@@ -592,8 +860,20 @@ object InvoiceValidator {
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
         if (invoice.discount < 0) errors["discount"] = "تخفیف نمی‌تواند منفی باشد."
-        if (invoice.extraFee < 0) {
+        // وقتی فهرست هزینه‌های اضافی هست همان‌ها مبنایند و مقدار
+        // قدیمی فقط جمع سازگاری است؛ منفی‌بودن ردیف‌ها جدا بررسی می‌شود.
+        if (invoice.extraCharges.isEmpty() && invoice.extraFee < 0) {
             errors["extraFee"] = "هزینه اضافی نمی‌تواند منفی باشد."
+        }
+        invoice.extraCharges.forEachIndexed { index, charge ->
+            when {
+                charge.title.isBlank() ->
+                    errors["extraCharge-$index"] =
+                        "عنوان هزینه اضافی ${index + 1} را وارد کن."
+                charge.amount < 0 ->
+                    errors["extraCharge-$index"] =
+                        "مبلغ هزینه اضافی ${index + 1} نمی‌تواند منفی باشد."
+            }
         }
         when {
             invoice.vatBasisPoints < 0 ->
@@ -635,6 +915,9 @@ object InvoiceValidator {
                     item.unitDiscountValue > item.unitPrice ->
                     errors["item-$index"] =
                         "تخفیف واحد ردیف ${index + 1} نمی‌تواند از قیمت واحد بیشتر باشد."
+                item.purchaseUnitPrice != null && item.purchaseUnitPrice < 0 ->
+                    errors["item-$index"] =
+                        "قیمت خرید ردیف ${index + 1} نمی‌تواند منفی باشد."
             }
         }
         if (invoice.items.isEmpty()) {
@@ -649,6 +932,7 @@ object InvoiceValidator {
             invoice.extraFee,
             invoice.vatEnabled,
             invoice.vatBasisPoints,
+            invoice.extraCharges,
         )
         if (totals.overflow) {
             errors["form"] =
@@ -664,19 +948,42 @@ object InvoiceValidator {
             errors["discount"] =
                 "تخفیف نمی‌تواند از جمع ردیف‌ها، درصد اضافه و هزینه اضافی بیشتر باشد."
         }
-        if (!totals.overflow && "paidAmount" !in errors &&
-            invoice.paidAmount > totals.total
-        ) {
-            errors["paidAmount"] = "پرداخت‌شده نمی‌تواند از جمع کل بیشتر باشد."
-        }
+        // پرداخت‌شده بیشتر از جمع کل خطا نیست: سند تسویه است و
+        // اضافه‌اش بستانکاری مشتق‌شده مشتری می‌شود.
         return errors
     }
 
-    /** بررسی مبلغ یک پرداخت تازه نسبت به مانده؛ خطا یا null. */
+    /**
+     * بررسی مبلغ یک پرداخت عادی تازه؛ خطا یا null. پرداخت بیشتر از
+     * [remaining] مجاز است و اضافه‌اش بستانکاری مشتری می‌شود، پس
+     * مانده سقف پرداخت نیست و فقط برای سازگاری امضا مانده است.
+     */
     fun validatePayment(amount: Long?, remaining: Long): String? = when {
         amount == null || amount <= 0 ->
             "مبلغ پرداخت باید عدد صحیح تومان و بزرگ‌تر از صفر باشد."
-        amount > remaining -> "مبلغ پرداخت از مانده فاکتور بیشتر است."
+        else -> null
+    }
+
+    /**
+     * بررسی اعمال بستانکاری: مبلغ باید مثبت، حداکثر بستانکاری قابل
+     * اعمال مشتری و حداکثر مانده همین فاکتور باشد؛ خطا یا null.
+     * بررسی نهایی و اتمیک در Repository و داخل تراکنش انجام می‌شود.
+     */
+    fun validateCreditApplication(
+        amount: Long?,
+        availableCredit: Long,
+        remaining: Long,
+    ): String? = when {
+        amount == null || amount <= 0 ->
+            "مبلغ بستانکاری باید عدد صحیح تومان و بزرگ‌تر از صفر باشد."
+        availableCredit <= 0 ->
+            "این مشتری بستانکاری قابل اعمال ندارد."
+        amount > availableCredit ->
+            "مبلغ بستانکاری از بستانکاری قابل اعمال مشتری بیشتر است."
+        remaining <= 0 ->
+            "این فاکتور مانده‌ای ندارد و بستانکاری رویش اعمال نمی‌شود."
+        amount > remaining ->
+            "مبلغ بستانکاری از مانده فاکتور بیشتر است."
         else -> null
     }
 
@@ -686,6 +993,10 @@ object InvoiceValidator {
         checkNumber: String?,
         checkDueAt: Long?,
     ): String? = when {
+        type == PaymentType.CREDIT ->
+            "بستانکاری پرداخت عادی نیست و فقط با اعمال بستانکاری ثبت می‌شود."
+        type == PaymentType.ADJUSTMENT ->
+            "تعدیل پرداخت را کاربر مستقیم ثبت نمی‌کند."
         type != PaymentType.CHECK -> null
         checkNumber.isNullOrBlank() -> "شماره چک را وارد کن."
         checkDueAt == null -> "سررسید چک را وارد کن."

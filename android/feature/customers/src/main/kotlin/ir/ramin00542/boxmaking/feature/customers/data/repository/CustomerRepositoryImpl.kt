@@ -12,8 +12,9 @@ import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoices
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
+import ir.ramin00542.boxmaking.feature.customers.domain.model.customerAvailableCredit
+import ir.ramin00542.boxmaking.feature.customers.domain.model.customerBalance
 import ir.ramin00542.boxmaking.feature.customers.domain.model.customerMatchesSearch
-import ir.ramin00542.boxmaking.feature.customers.domain.model.customerOpenRemaining
 import ir.ramin00542.boxmaking.feature.customers.domain.repository.CustomerRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -37,23 +38,34 @@ class CustomerRepositoryImpl @Inject constructor(
         return combine(
             customerDao.observeAll("", ""),
             invoiceDao.observeAll("", "", "", ""),
-        ) { allRows, invoiceRows ->
+            invoiceDao.observeAllPayments(),
+        ) { allRows, invoiceRows, payments ->
             val rows = allRows.filter {
                 customerMatchesSearch(it.customer.toDomain(), query)
             }
+            // بستانکاری اعمال‌شده هر سند از دفتر پرداخت می‌آید تا
+            // مانده مشتری پرداخت بستانکاری را پول تازه نشمارد.
+            val creditByInvoice = payments
+                .filter { it.type == "credit" }
+                .groupBy { it.invoiceId }
+                .mapValues { (_, rows) -> rows.sumOf { it.amount } }
             val summariesByCustomer = invoiceRows
                 .filter { it.invoice.customerId != null }
                 .groupBy { it.invoice.customerId }
                 .mapValues { (_, customerRows) ->
-                    customerRows.map { it.toSummary() }
+                    customerRows.map {
+                        it.toSummary(creditByInvoice[it.invoice.id] ?: 0L)
+                    }
                 }
             rows.map {
+                val summaries = summariesByCustomer[it.customer.id].orEmpty()
+                val balance = customerBalance(summaries)
                 CustomerListItem(
                     customer = it.customer.toDomain(),
                     templateCount = it.templateCount,
-                    openRemaining = customerOpenRemaining(
-                        summariesByCustomer[it.customer.id].orEmpty(),
-                    ),
+                    openRemaining = balance,
+                    balance = balance,
+                    availableCredit = customerAvailableCredit(summaries),
                 )
             }
         }
@@ -73,12 +85,26 @@ class CustomerRepositoryImpl @Inject constructor(
             .map { rows -> rows.map { it.toSummary() } }
 
     override fun observeInvoices(customerId: Long): Flow<CustomerInvoices> =
-        invoiceDao.observeForCustomer(customerId).map { rows ->
-            val invoices = rows.map { it.toSummary() }
+        combine(
+            invoiceDao.observeForCustomer(customerId),
+            invoiceDao.observePaymentsForCustomer(customerId),
+        ) { rows, payments ->
+            val creditByInvoice = payments
+                .filter { it.type == "credit" }
+                .groupBy { it.invoiceId }
+                .mapValues { (_, paymentRows) ->
+                    paymentRows.sumOf { it.amount }
+                }
+            val invoices = rows.map {
+                it.toSummary(creditByInvoice[it.invoice.id] ?: 0L)
+            }
+            val balance = customerBalance(invoices)
             CustomerInvoices(
                 invoices = invoices,
-                // پیش‌فاکتور بدهی مشتری نیست و در مانده حساب نمی‌شود.
-                totalRemaining = customerOpenRemaining(invoices),
+                // مانده خالص حساب؛ منفی یعنی بستانکاری مشتری.
+                totalRemaining = balance,
+                balance = balance,
+                availableCredit = customerAvailableCredit(invoices),
             )
         }
 

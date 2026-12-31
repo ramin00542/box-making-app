@@ -42,10 +42,13 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
-import ir.ramin00542.boxmaking.feature.invoices.presentation.share.CUSTOMER_TOTAL_REMAINING_LABEL
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.customerBalanceAmountToman
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.customerBalanceLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.INVOICE_DOCUMENT_FOOTER
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareSheet
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceDocumentTitle
@@ -123,22 +126,27 @@ fun InvoicePreviewDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        ScrollChromeContainer(
+            modifier = Modifier.background(WorkshopColors.Bg),
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(WorkshopColors.Bg)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
+            CollapsibleChrome {
             CurvedHeader(
                 pill = true,
                 title = "پیش‌نمایش ${invoice.type.label}",
                 subtitle = "همان چیزی که مشتری می‌بیند",
                 onBack = onDismiss,
             )
+            }
             Spacer(modifier = Modifier.height(14.dp))
+            Box(modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
                     .background(DocumentPaper.Bg)
@@ -193,14 +201,15 @@ fun InvoicePreviewDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = CUSTOMER_TOTAL_REMAINING_LABEL,
+                            text = customerBalanceLabel(totalRemaining),
                             color = DocumentPaper.Ink,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.5.sp,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = totalRemaining.toMoneyText(currencyUnit),
+                            text = customerBalanceAmountToman(totalRemaining)
+                                .toMoneyText(currencyUnit),
                             color = DocumentPaper.Olive,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.5.sp,
@@ -215,9 +224,16 @@ fun InvoicePreviewDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // پدینگ پایین برگه تا پانویس زیر دکمه‌های شناور نرود.
+                Spacer(modifier = Modifier.height(150.dp))
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 if (shareBlockedReason != null) {
                     Text(
                         text = shareBlockedReason,
@@ -247,6 +263,8 @@ fun InvoicePreviewDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            }
+        }
         }
     }
 }
@@ -577,8 +595,9 @@ fun invoiceShareText(
     }
     customerInfo.totalRemainingToman?.let { totalRemaining ->
         appendLine(
-            "$CUSTOMER_TOTAL_REMAINING_LABEL: " +
-                totalRemaining.toMoneyText(currencyUnit),
+            "${customerBalanceLabel(totalRemaining)}: " +
+                customerBalanceAmountToman(totalRemaining)
+                    .toMoneyText(currencyUnit),
         )
     }
     invoicePrintNotes(invoice, settings)?.let { notes ->

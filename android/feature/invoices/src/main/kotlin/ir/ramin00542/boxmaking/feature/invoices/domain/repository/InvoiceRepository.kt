@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices.domain.repository
 
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
@@ -10,6 +11,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOpti
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** قرارداد دسترسی به فاکتورها (Repository Pattern). */
 interface InvoiceRepository {
@@ -45,10 +47,12 @@ interface InvoiceRepository {
     suspend fun deleteInvoice(invoice: Invoice)
 
     /**
-     * ثبت پرداخت در دفتر پرداخت سند و به‌روزکردن آخرین پرداخت و مانده و
-     * وضعیت، همه در یک تراکنش. چک بدون شماره یا سررسید ثبت نمی‌شود.
-     * false یعنی سند پیدا نشد، وضعیتش اجازه پرداخت نمی‌دهد، مبلغ از مانده
-     * بیشتر است یا جزئیات چک کامل نیست.
+     * ثبت پرداخت عادی در دفتر پرداخت سند و به‌روزکردن آخرین پرداخت و
+     * مانده و وضعیت، همه در یک تراکنش. پرداخت بیشتر از مانده مجاز
+     * است؛ سند تسویه می‌شود و اضافه‌اش بستانکاری مشتری است. چک بدون
+     * شماره یا سررسید ثبت نمی‌شود و بستانکاری و تعدیل پرداخت عادی
+     * نیستند. false یعنی سند پیدا نشد، وضعیتش اجازه پرداخت نمی‌دهد
+     * یا جزئیات پرداخت کامل نیست.
      */
     suspend fun recordPayment(
         id: Long,
@@ -60,8 +64,35 @@ interface InvoiceRepository {
     ): Boolean
 
     /**
-     * تسویه کامل فاکتور؛ مانده به‌عنوان یک پرداخت با نوع انتخابی در دفتر
-     * ثبت می‌شود. سند تسویه‌شده بدون پرداخت تازه true برمی‌گرداند.
+     * مانده و بستانکاری مشتق‌شده یک مشتری از فاکتورهای صادرشده و
+     * دفتر پرداختشان؛ مشتری null خلاصه خالی می‌دهد. مانده منفی یعنی
+     * بستانکاری و بستانکاری قابل اعمال حداقل صفر است.
+     */
+    fun observeCustomerCredit(customerId: Long?): Flow<CustomerCreditSummary> =
+        flowOf(CustomerCreditSummary(customerId = customerId))
+
+    suspend fun getCustomerCredit(customerId: Long?): CustomerCreditSummary =
+        CustomerCreditSummary(customerId = customerId)
+
+    /**
+     * اعمال بستانکاری مشتری روی یک فاکتور، پس از تأیید کاربر در
+     * رابط: سقف بستانکاری قابل اعمال و مانده فاکتور داخل همان
+     * تراکنش دوباره بررسی می‌شود و یک پرداخت نوع بستانکاری
+     * (`credit`) در دفتر می‌نشیند. این پرداخت در تسویه فاکتور
+     * شمرده می‌شود ولی دریافتی نقدی نیست. false یعنی سند یا مشتری
+     * نیست، سند اجازه پرداخت نمی‌دهد، مبلغ مثبت نیست یا از سقف
+     * بستانکاری یا مانده بیشتر است.
+     */
+    suspend fun applyCustomerCredit(
+        invoiceId: Long,
+        amount: Long,
+        paidAt: Long = System.currentTimeMillis(),
+    ): Boolean = false
+
+    /**
+     * تسویه کامل فاکتور؛ مانده به‌عنوان یک پرداخت عادی با نوع انتخابی
+     * در دفتر ثبت می‌شود. سند تسویه‌شده بدون پرداخت تازه true
+     * برمی‌گرداند. تسویه با بستانکاری از [applyCustomerCredit] است.
      */
     suspend fun markPaid(
         id: Long,

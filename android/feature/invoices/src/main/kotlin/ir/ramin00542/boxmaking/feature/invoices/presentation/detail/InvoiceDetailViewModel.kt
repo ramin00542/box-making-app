@@ -8,13 +8,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.checkMoneyInput
-import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ApplyCustomerCreditUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
@@ -51,6 +51,8 @@ data class InvoiceDetailUiState(
     val checkNumberError: String? = null,
     val checkDueError: String? = null,
     val paymentDone: Boolean = false,
+    /** بستانکاری با تأیید کاربر اعمال شد؛ پیامش جدا از پرداخت عادی است. */
+    val creditDone: Boolean = false,
     /** خطای کارهای سند (صدور، برگرداندن، ارسال، عکس) برای نمایش در صفحه. */
     val actionError: String? = null,
     val isDeleted: Boolean = false,
@@ -66,6 +68,7 @@ class InvoiceDetailViewModel @Inject constructor(
     private val observeCustomerExportInfo:
         ObserveInvoiceCustomerExportInfoUseCase,
     private val recordPayment: RecordPaymentUseCase,
+    private val applyCustomerCredit: ApplyCustomerCreditUseCase,
     private val markPaid: MarkInvoicePaidUseCase,
     private val setStatus: SetInvoiceStatusUseCase,
     private val issueInvoice: IssueInvoiceUseCase,
@@ -124,7 +127,12 @@ class InvoiceDetailViewModel @Inject constructor(
 
     fun onPaymentTextChange(text: String) {
         local.update {
-            it.copy(paymentText = text, paymentError = null, paymentDone = false)
+            it.copy(
+                paymentText = text,
+                paymentError = null,
+                paymentDone = false,
+                creditDone = false,
+            )
         }
     }
 
@@ -197,15 +205,12 @@ class InvoiceDetailViewModel @Inject constructor(
         val invoice = uiState.value.invoice ?: return
         if (!validateCheckFields()) return
         val unit = settingsRepository.settings.value.currencyUnit
+        // پرداخت بیشتر از مانده مجاز است؛ اضافه‌اش بستانکاری مشتری
+        // می‌شود و پیش‌نمایشش در صفحه روشن دیده می‌شود.
         val check = checkMoneyInput(
             raw = local.value.paymentText,
             unit = unit,
-            maxToman = invoice.remaining,
             emptyMessage = "مبلغ پرداخت را وارد کن.",
-            maxMessage = "مبلغ پرداخت از مانده فاکتور " +
-                "(${invoice.remaining.toMoneyText(unit)}) بیشتر است و " +
-                "ثبت نمی‌شود؛ برای تسویه کامل چیپ «مانده کامل» یا " +
-                "دکمه تسویه کامل را بزن.",
         )
         val amount = check.amountToman
         if (check.error != null) {
@@ -242,6 +247,38 @@ class InvoiceDetailViewModel @Inject constructor(
                     }
                     is RecordPaymentResult.Invalid -> local.update {
                         it.copy(paymentError = result.message, paymentDone = false)
+                    }
+                }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
+    /**
+     * اعمال بستانکاری مشتری روی همین فاکتور؛ فقط بعد از تأیید کاربر
+     * در رابط صدا زده می‌شود و مبلغش کمینه بستانکاری و مانده است.
+     */
+    fun onApplyCustomerCredit(amountToman: Long) {
+        if (local.value.isBusy) return
+        val invoice = uiState.value.invoice ?: return
+        local.update {
+            it.copy(isBusy = true, actionError = null, creditDone = false)
+        }
+        viewModelScope.launch {
+            try {
+                when (
+                    val result = applyCustomerCredit(invoice, amountToman)
+                ) {
+                    is RecordPaymentResult.Success -> local.update {
+                        it.copy(
+                            paymentError = null,
+                            paymentDone = false,
+                            creditDone = true,
+                        )
+                    }
+                    is RecordPaymentResult.Invalid -> local.update {
+                        it.copy(actionError = result.message)
                     }
                 }
             } finally {

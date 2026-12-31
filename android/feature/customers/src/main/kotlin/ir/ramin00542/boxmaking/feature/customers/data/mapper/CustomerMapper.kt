@@ -52,7 +52,9 @@ fun TemplateWithCustomer.toSummary(): CustomerTemplateSummary {
     )
 }
 
-fun InvoiceListRow.toSummary(): CustomerInvoiceSummary = CustomerInvoiceSummary(
+fun InvoiceListRow.toSummary(
+    creditAppliedAmount: Long = 0,
+): CustomerInvoiceSummary = CustomerInvoiceSummary(
     id = invoice.id,
     number = invoice.number,
     typeValue = invoice.type,
@@ -61,4 +63,5 @@ fun InvoiceListRow.toSummary(): CustomerInvoiceSummary = CustomerInvoiceSummary(
     total = invoice.total,
     paidAmount = invoice.paidAmount,
     itemCount = itemCount,
+    creditAppliedAmount = creditAppliedAmount,
 )
