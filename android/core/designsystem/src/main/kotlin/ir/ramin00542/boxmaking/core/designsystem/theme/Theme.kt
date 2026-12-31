@@ -122,10 +122,10 @@ object WorkshopColors {
         if (paletteKey == key) return
         paletteKey = key
         if (dark) {
-            // مثل عکس مرجع: پس‌زمینه کاملاً مشکی و ساده، کارت ذغالی
-            // گرد، سبز لیمویی برای دکمه و چیپ انتخاب‌شده و تب فعال
-            // با متن مشکی روی آن.
-            Bg = Color(0xFF000000)
+            // قاب مشکی دور محتوا حذف شد: پس‌زمینه همان رنگ سطح
+            // کارت است تا کارت‌ها مستقیم روی پس‌زمینه بنشینند و
+            // حاشیه #262626 خود کارت مرز آن‌ها باشد.
+            Bg = Color(0xFF151515)
             Surface = Color(0xFF151515)
             Surface2 = Color(0xFF1F1F1F)
             Ink = Color(0xFFF2F2F2)
@@ -147,7 +147,7 @@ object WorkshopColors {
                 listOf(Color(0xFF1E1E1E), Color(0xFF1E1E1E)),
             )
             CardGradient = Brush.linearGradient(
-                listOf(Color(0xFF141414), Color(0xFF141414)),
+                listOf(Color(0xFF151515), Color(0xFF151515)),
             )
             DangerGradient = Brush.linearGradient(
                 listOf(Color(0xFFB3402A), Color(0xFFB3402A)),
@@ -298,7 +298,7 @@ private val DarkColors = darkColorScheme(
     onSecondary = Color(0xFF141414),
     secondaryContainer = Color(0xFF1F1F1F),
     onSecondaryContainer = Color(0xFFF2F2F2),
-    background = Color(0xFF000000),
+    background = Color(0xFF151515),
     onBackground = Color(0xFFF2F2F2),
     surface = Color(0xFF151515),
     onSurface = Color(0xFFF2F2F2),

@@ -53,7 +53,7 @@ class WorkshopColorsTest {
     @Test
     fun `تم تیره مشکی خالص و سبز لیمویی خوانا است`() {
         WorkshopColors.applyPalette(dark = true)
-        assertEquals(Color(0xFF000000), WorkshopColors.Bg)
+        assertEquals(Color(0xFF151515), WorkshopColors.Bg)
         assertEquals(Color(0xFFC8F542), WorkshopColors.Kraft)
         assertReadablePairs()
     }
