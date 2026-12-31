@@ -137,7 +137,7 @@ object WorkshopColors {
             // شیشه روی مشکی خالص: ذغالی کمی روشن‌تر از کارت با هایلایت
             // لبه بالا و مرز سفید کم‌آلفا؛ آلفای بالا خوانایی متن روشن
             // و خاکستری را روی آن حفظ می‌کند.
-            GlassSurface = Color(0xD9282828)
+            GlassSurface = Color(0xD91F1F1F)
             SheetSurface = Color(0xFF1A1A1A)
             GlassBorder = Color(0x40FFFFFF)
             GlassHighlight = Color(0x26FFFFFF)
