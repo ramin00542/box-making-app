@@ -197,8 +197,8 @@ fun CurvedHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
                 ),
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.Bold,
@@ -210,8 +210,8 @@ fun CurvedHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 10.5.sp,
-                        lineHeight = 13.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
                     ),
                     color = WorkshopColors.Muted,
                     // زیرعنوان بلند تا دو خط می‌آید و در ارتفاع ثابت
@@ -470,7 +470,7 @@ fun WorkshopCard(
                         .background(WorkshopColors.Surface)
                         .border(
                             1.dp,
-                            WorkshopColors.Line.copy(alpha = 0.35f),
+                            WorkshopColors.Line,
                             cardShape,
                         )
                 },
@@ -1972,8 +1972,8 @@ fun FloatingBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight)
-            .workshopGlass(RoundedCornerShape(32.dp), prominent = true),
-        shape = RoundedCornerShape(32.dp),
+            .workshopGlass(RoundedCornerShape(30.dp), prominent = true),
+        shape = RoundedCornerShape(30.dp),
         // سطح شیشه‌ای مودیفایر دیده می‌شود؛ رنگ خود Surface شفاف است.
         color = Color.Transparent,
     ) {
@@ -1996,14 +1996,13 @@ fun FloatingBottomNav(
                     WorkshopColors.OnKraft,
                     closeness,
                 )
-                Column(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
+                        // تب فعال مثل طرح کاربر پهن‌تر است و آیکون و
+                        // برچسبش کنار هم در قرص لیمویی می‌نشینند.
+                        .weight(1f + 0.85f * closeness)
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        // مربع گرد لیمویی تب فعال؛ آلفایش با نزدیکی به
-                        // موقعیت pager می‌آید و متن سبز تیره روی آن در
-                        // هر دو تم خوانا می‌ماند.
+                        .clip(RoundedCornerShape(22.dp))
                         .background(
                             WorkshopColors.Kraft.copy(alpha = closeness),
                         )
@@ -2012,37 +2011,54 @@ fun FloatingBottomNav(
                             this.selected = selected
                         }
                         .pressClickable { onSelect(index) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier
-                            // با پنج تب آیکون و برچسب کمی کوچک‌تر
-                            // می‌شوند تا هر پنج تب خوانا جا شوند.
-                            .size(if (items.size > 4) 22.dp else 22.dp)
-                            .scale(1f + 0.08f * closeness),
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        // برچسب انتخاب‌شده بزرگ نمی‌شود تا «حساب
-                        // کارگاه» در پنج تب بریده نشود؛ فقط رنگ و وزن
-                        // و نقطه وضعیت را نشان می‌دهند.
-                        fontSize = if (items.size > 4) 10.sp else 11.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = if (selected) {
-                            FontWeight.ExtraBold
-                        } else {
-                            FontWeight.Medium
-                        },
-                        color = contentColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (selected) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = item.label,
+                                fontSize = 13.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = contentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = contentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

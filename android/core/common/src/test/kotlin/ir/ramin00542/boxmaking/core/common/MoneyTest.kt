@@ -15,6 +15,27 @@ class MoneyTest {
         assertEquals("850000", 85000L.toMoneyInputText(CurrencyUnit.RIAL))
     }
 
+
+    @Test
+    fun `compact money text matches user design lists`() {
+        assertEquals(
+            "۳٫۴۵۵ میلیارد ریال",
+            345_500_000L.toCompactMoneyText(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            "۹۳ میلیون ریال",
+            9_300_000L.toCompactMoneyText(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            "۸۵۰٬۰۰۰ ریال",
+            85_000L.toCompactMoneyText(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            "−۱٫۵ میلیون تومان",
+            (-1_500_000L).toCompactMoneyText(CurrencyUnit.TOMAN),
+        )
+    }
+
     @Test
     fun `money input parses back to stored toman`() {
         assertEquals(85000L, parseMoneyInput("۸۵٬۰۰۰", CurrencyUnit.TOMAN))

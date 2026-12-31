@@ -13,7 +13,7 @@ class WorkshopSizesTest {
     fun `اندازه سربرگ و جستجو و ناوبری در همه بخش‌ها ثابت است`() {
         assertEquals(52.dp, WorkshopSizes.HeaderHeight)
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
-        assertEquals(64.dp, WorkshopSizes.BottomNavHeight)
+        assertEquals(56.dp, WorkshopSizes.BottomNavHeight)
         assertEquals(46.dp, WorkshopSizes.SearchHeight)
         // بازطراحی نمونه مرجع: ناوبری شناور پایین‌تر می‌نشیند و
         // پدینگ پایین فهرست برای دکمه + بیشتر شد.
@@ -24,7 +24,7 @@ class WorkshopSizesTest {
     @Test
     fun `توکن‌های بازطراحی نمونه کارت گرد و دکمه بزرگ و فاصله سخاوتمند است`() {
         assertEquals(16.dp, WorkshopSizes.ScreenPadding)
-        assertEquals(24.dp, WorkshopSizes.CardRadius)
+        assertEquals(20.dp, WorkshopSizes.CardRadius)
         assertEquals(16.dp, WorkshopSizes.CardPadding)
         assertEquals(52.dp, WorkshopSizes.PrimaryButtonHeight)
         assertTrue(WorkshopSizes.PrimaryButtonHeight > WorkshopSizes.HeaderActionHeight)

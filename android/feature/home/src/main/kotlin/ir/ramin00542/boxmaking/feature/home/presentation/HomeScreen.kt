@@ -2,7 +2,6 @@ package ir.ramin00542.boxmaking.feature.home.presentation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,9 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,17 +46,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.SettlementRingCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopIcons
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
@@ -95,9 +88,9 @@ fun HomeRoute(
 }
 
 /**
- * خانه طرح تازه: پروفایل سمت راست سربرگ، عنوان وسط، جستجو سمت چپ؛
- * کارت قهرمان جعبه‌سازی، چهار میانبر، خلاصه واقعی ماه و حلقه تسویه و
- * فاکتورهای اخیر از داده موجود. عدد ساختگی و موجودی مواد جعلی ندارد.
+ * خانه به طرح فایل کاربر: پروفایل سمت راست سربرگ، عنوان وسط، جستجو
+ * سمت چپ؛ خلاصه ماه و نوار تسویه در یک کارت، فاکتورهای اخیر و سه
+ * دکمه سریع و شروع سفارش. عدد ساختگی و موجودی مواد جعلی ندارد.
  */
 @Composable
 fun HomeScreen(
@@ -214,22 +207,8 @@ fun HomeScreen(
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
-            item(key = "hero") {
-                Spacer(modifier = Modifier.height(2.dp))
-                HeroCard(onNewInvoice = onNewInvoice)
-            }
-            item(key = "shortcuts") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ShortcutCard("قالب‌های برش", WorkshopIcons.Scissors, Modifier.weight(1f), onOpenTemplates)
-                    ShortcutCard("فاکتور", WorkshopIcons.Document, Modifier.weight(1f), onOpenInvoices)
-                    ShortcutCard("مشتریان", WorkshopIcons.People, Modifier.weight(1f), onOpenCustomers)
-                    ShortcutCard("گزارش‌ها", WorkshopIcons.Chart, Modifier.weight(1f), onOpenFinance)
-                }
-            }
             item(key = "month") {
+                Spacer(modifier = Modifier.height(2.dp))
                 WorkshopCard {
                     Text(
                         text = "خلاصه این ماه",
@@ -237,25 +216,75 @@ fun HomeScreen(
                         color = WorkshopColors.Ink,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     HomeKpiRow(
-                        label = "فروش این ماه",
-                        value = summary.monthSalesToman.toMoneyText(unit),
+                        label = "فروش",
+                        value = summary.monthSalesToman.toCompactMoneyText(unit),
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     HomeKpiRow(
-                        label = "سود خالص این ماه",
-                        value = summary.monthNetProfitToman.toMoneyText(unit),
+                        label = "سود خالص",
+                        value = summary.monthNetProfitToman.toCompactMoneyText(unit),
                         valueColor = if (summary.monthNetProfitToman < 0) {
                             WorkshopColors.Danger
                         } else {
                             WorkshopColors.Ok
                         },
                     )
+                    if (summary.monthSalesToman > 0 &&
+                        summary.monthNetProfitToman == summary.monthSalesToman
+                    ) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "هزینه‌ای ثبت نشده؛ سود هنوز دقیق نیست.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WorkshopColors.Warn,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(WorkshopColors.Line),
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "تسویه فاکتورهای صادرشده: " +
+                            summary.settlementPercentLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = WorkshopColors.Ink,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(WorkshopColors.Surface2),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(
+                                    summary.settlementFraction.coerceIn(0f, 1f),
+                                )
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(WorkshopColors.Kraft),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HomeKpiRow(
+                        label = "تسویه‌شده",
+                        value = summary.issuedPaidToman.toCompactMoneyText(unit),
+                        valueColor = WorkshopColors.Ok,
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     HomeKpiRow(
                         label = "مانده طلب",
-                        value = summary.receivableToman.toMoneyText(unit),
+                        value = summary.receivableToman.toCompactMoneyText(unit),
                         valueColor = if (summary.receivableToman > 0) {
                             WorkshopColors.Warn
                         } else {
@@ -263,15 +292,6 @@ fun HomeScreen(
                         },
                     )
                 }
-            }
-            item(key = "settlement") {
-                SettlementRingCard(
-                    fraction = summary.settlementFraction,
-                    percentLabel = summary.settlementPercentLabel,
-                    paidToman = summary.issuedPaidToman,
-                    receivableToman = summary.receivableToman,
-                    hasBasis = summary.hasSettlementBasis,
-                )
             }
             item(key = "recent-title") {
                 Text(
@@ -318,6 +338,23 @@ fun HomeScreen(
                     )
                 }
             }
+            item(key = "quick-actions") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        QuickActionButton("＋ فاکتور جدید", Modifier.weight(1f), onNewInvoice)
+                        QuickActionButton("ثبت دریافتی", Modifier.weight(1f), onOpenInvoices)
+                        QuickActionButton("＋ مشتری جدید", Modifier.weight(1f), onOpenCustomers)
+                    }
+                    PrimaryPillButton(
+                        text = "شروع سفارش",
+                        onClick = onNewInvoice,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             item(key = "bottom") {
                 Spacer(modifier = Modifier.height(WorkshopSizes.ListBottomPadding))
             }
@@ -326,107 +363,31 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeroCard(onNewInvoice: () -> Unit) {
-    val lime = WorkshopColors.Kraft
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(WorkshopSizes.CardRadius))
-            .background(WorkshopColors.Surface)
-            .border(
-                1.dp,
-                WorkshopColors.Line.copy(alpha = 0.4f),
-                RoundedCornerShape(WorkshopSizes.CardRadius),
-            )
-            .padding(WorkshopSpacing.CardPadding),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "جعبه‌سازی حرفه‌ای",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = WorkshopColors.KraftDeep,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "با دقت بیشتر\nبا کیفیت بالاتر",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                PrimaryPillButton(
-                    text = "شروع سفارش",
-                    onClick = onNewInvoice,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            // نقش خطی جعبه مقوایی با همان سبز لیمویی طرح، بدون دارایی کپی‌شده.
-            Canvas(modifier = Modifier.size(96.dp)) {
-                val stroke = 3.dp.toPx()
-                fun line(from: Offset, to: Offset) = drawLine(
-                    color = lime,
-                    start = Offset(from.x * size.width, from.y * size.height),
-                    end = Offset(to.x * size.width, to.y * size.height),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
-                line(Offset(0.5f, 0.08f), Offset(0.92f, 0.28f))
-                line(Offset(0.92f, 0.28f), Offset(0.92f, 0.72f))
-                line(Offset(0.92f, 0.72f), Offset(0.5f, 0.92f))
-                line(Offset(0.5f, 0.92f), Offset(0.08f, 0.72f))
-                line(Offset(0.08f, 0.72f), Offset(0.08f, 0.28f))
-                line(Offset(0.08f, 0.28f), Offset(0.5f, 0.08f))
-                line(Offset(0.08f, 0.28f), Offset(0.5f, 0.48f))
-                line(Offset(0.92f, 0.28f), Offset(0.5f, 0.48f))
-                line(Offset(0.5f, 0.48f), Offset(0.5f, 0.92f))
-                line(Offset(0.29f, 0.18f), Offset(0.71f, 0.38f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShortcutCard(
+private fun QuickActionButton(
     label: String,
-    icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
-            .height(76.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.Surface)
-            .border(
-                1.dp,
-                WorkshopColors.Line.copy(alpha = 0.4f),
-                RoundedCornerShape(20.dp),
-            )
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
             .semantics { role = Role.Button }
             .clickable { onClick() }
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = WorkshopColors.KraftDeep,
-                modifier = Modifier.size(26.dp),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                softWrap = false,
-                color = WorkshopColors.Ink,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = WorkshopColors.Ink,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -491,7 +452,7 @@ private fun RecentInvoiceCard(
             Spacer(modifier = Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = invoice.totalToman.toMoneyText(unit),
+                    text = invoice.totalToman.toCompactMoneyText(unit),
                     style = MaterialTheme.typography.bodyLarge,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
@@ -501,7 +462,7 @@ private fun RecentInvoiceCard(
                 Text(
                     text = if (invoice.remainingToman > 0) {
                         "${invoice.statusLabel} · مانده " +
-                            invoice.remainingToman.toMoneyText(unit)
+                            invoice.remainingToman.toCompactMoneyText(unit)
                     } else {
                         invoice.statusLabel
                     },

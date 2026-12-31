@@ -118,11 +118,11 @@ object WorkshopColors {
             // گرد، سبز لیمویی برای دکمه و چیپ انتخاب‌شده و تب فعال
             // با متن مشکی روی آن.
             Bg = Color(0xFF000000)
-            Surface = Color(0xFF141414)
-            Surface2 = Color(0xFF1E1E1E)
-            Ink = Color(0xFFF5F5F0)
-            Muted = Color(0xFFA8A8A0)
-            Line = Color(0xFF2E2E2E)
+            Surface = Color(0xFF151515)
+            Surface2 = Color(0xFF1C1C1C)
+            Ink = Color(0xFFF2F2F2)
+            Muted = Color(0xFFA8A8A8)
+            Line = Color(0xFF262626)
             Kraft = Color(0xFFC8F542)
             KraftDeep = Color(0xFFD9FF6A)
             KraftSoft = Color(0xFF26330F)
@@ -137,7 +137,7 @@ object WorkshopColors {
             // شیشه روی مشکی خالص: ذغالی کمی روشن‌تر از کارت با هایلایت
             // لبه بالا و مرز سفید کم‌آلفا؛ آلفای بالا خوانایی متن روشن
             // و خاکستری را روی آن حفظ می‌کند.
-            GlassSurface = Color(0xD91C1C1E)
+            GlassSurface = Color(0xD9282828)
             SheetSurface = Color(0xFF1A1A1A)
             GlassBorder = Color(0x40FFFFFF)
             GlassHighlight = Color(0x26FFFFFF)
@@ -252,12 +252,12 @@ object WorkshopSizes {
     val CardGap: Dp = WorkshopSpacing.CardGap
 
     /** شعاع کارت‌های تخت ذغالی نمونه؛ خیلی گرد و بدون سایه سنگین. */
-    val CardRadius = 24.dp
+    val CardRadius = 20.dp
 
     /** پدینگ داخلی کارت‌ها؛ فاصله سخاوتمند نمونه. */
     val CardPadding: Dp = WorkshopSpacing.CardPadding
     val EmptyStateHeight = 190.dp
-    val BottomNavHeight = 64.dp
+    val BottomNavHeight = 56.dp
     val BottomNavHorizontalPadding = 14.dp
     val BottomNavBottomPadding = 10.dp
     val FieldHeight = 54.dp
@@ -299,11 +299,11 @@ private val DarkColors = darkColorScheme(
     onSecondaryContainer = Color(0xFFF5F5F0),
     background = Color(0xFF000000),
     onBackground = Color(0xFFF5F5F0),
-    surface = Color(0xFF141414),
+    surface = Color(0xFF151515),
     onSurface = Color(0xFFF5F5F0),
-    surfaceVariant = Color(0xFF1E1E1E),
+    surfaceVariant = Color(0xFF1C1C1C),
     onSurfaceVariant = Color(0xFFA8A8A0),
-    outline = Color(0xFF2E2E2E),
+    outline = Color(0xFF262626),
     error = Color(0xFFFF8A75),
     onError = Color(0xFF141414),
 )
@@ -313,7 +313,7 @@ private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
@@ -326,11 +326,11 @@ private fun appTypography(fontFamily: FontFamily): Typography {
     headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
     headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
     labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
-    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 33.sp),
-    titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, lineHeight = 24.sp),
+    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
+    titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 25.sp),
+    titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 23.sp),
     titleSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 24.sp),
+    bodyLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 21.sp),
     bodySmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 19.sp),
     labelLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 20.sp),

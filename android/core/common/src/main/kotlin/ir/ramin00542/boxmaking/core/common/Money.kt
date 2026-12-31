@@ -8,6 +8,36 @@ package ir.ramin00542.boxmaking.core.common
 fun Long.toMoneyText(unit: CurrencyUnit): String =
     "${toDisplayMoneyValue(unit).toPersianText()} ${unit.label}"
 
+
+/**
+ * مبلغ کوتاه فهرست و خلاصه خانه به مدل طرح کاربر، مثل «۳٫۴۵۵ میلیارد
+ * ریال» یا «۹۳ میلیون ریال»؛ حداکثر سه رقم اعشار و صفر اضافی حذف
+ * می‌شود. مبلغ کمتر از یک میلیون کامل می‌آید تا دقتش گم نشود و این
+ * نمایش فقط برای فهرست و خلاصه است، نه سند و دفتر پرداخت.
+ */
+fun Long.toCompactMoneyText(unit: CurrencyUnit): String {
+    val display = toDisplayMoneyValue(unit)
+    val absValue = kotlin.math.abs(display.toDouble())
+    if (absValue < 1_000_000.0) return toMoneyText(unit)
+    val (scaled, suffix) = if (absValue >= 1_000_000_000.0) {
+        display / 1_000_000_000.0 to "میلیارد"
+    } else {
+        display / 1_000_000.0 to "میلیون"
+    }
+    val formatted = String.format(java.util.Locale.ROOT, "%.3f", scaled)
+        .trimEnd('0').trimEnd('.')
+    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
+    val persian = formatted.map { ch ->
+        when {
+            ch.isDigit() -> persianDigits[ch - '0']
+            ch == '.' -> '٫'
+            ch == '-' -> '−'
+            else -> ch
+        }
+    }.joinToString("")
+    return "$persian $suffix ${unit.label}"
+}
+
 /** متن اولیه فیلد مبلغ از مبلغ ذخیره‌شده (تومان) با واحد انتخابی؛ رقم خام لاتین و اشباع‌شده. */
 fun Long.toMoneyInputText(unit: CurrencyUnit): String =
     toDisplayMoneyValue(unit).toString()
