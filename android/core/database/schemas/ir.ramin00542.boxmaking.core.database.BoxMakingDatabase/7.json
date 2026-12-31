@@ -29,14 +29,12 @@
           {
             "fieldPath": "customerName",
             "columnName": "customerName",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "customerId",
             "columnName": "customerId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "boxType",
@@ -47,8 +45,7 @@
           {
             "fieldPath": "bladeType",
             "columnName": "bladeType",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "status",
@@ -59,80 +56,67 @@
           {
             "fieldPath": "lengthMm",
             "columnName": "lengthMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "widthMm",
             "columnName": "widthMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "heightMm",
             "columnName": "heightMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "sheetWidthMm",
             "columnName": "sheetWidthMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "sheetHeightMm",
             "columnName": "sheetHeightMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "perSheet",
             "columnName": "perSheet",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "material",
             "columnName": "material",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "thicknessMm",
             "columnName": "thicknessMm",
-            "affinity": "REAL",
-            "notNull": false
+            "affinity": "REAL"
           },
           {
             "fieldPath": "printCoating",
             "columnName": "printCoating",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "storageLocation",
             "columnName": "storageLocation",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "madeAt",
             "columnName": "madeAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "maker",
             "columnName": "maker",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "madeCost",
             "columnName": "madeCost",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "usageCount",
@@ -143,20 +127,17 @@
           {
             "fieldPath": "lastUsedAt",
             "columnName": "lastUsedAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "notes",
             "columnName": "notes",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "tags",
             "columnName": "tags",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "createdAt",
@@ -173,8 +154,7 @@
           {
             "fieldPath": "photoPath",
             "columnName": "photoPath",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "isStarred",
@@ -197,11 +177,9 @@
             "columnNames": [
               "code"
             ],
-            "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_cutting_templates_code` ON `${TABLE_NAME}` (`code`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       },
       {
         "tableName": "customers",
@@ -222,32 +200,27 @@
           {
             "fieldPath": "brand",
             "columnName": "brand",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "mobile",
             "columnName": "mobile",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "phone",
             "columnName": "phone",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "address",
             "columnName": "address",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "notes",
             "columnName": "notes",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "isSample",
@@ -273,9 +246,7 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "invoices",
@@ -314,20 +285,17 @@
           {
             "fieldPath": "dueAt",
             "columnName": "dueAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "customerId",
             "columnName": "customerId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "customerName",
             "columnName": "customerName",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "discount",
@@ -356,8 +324,7 @@
           {
             "fieldPath": "notes",
             "columnName": "notes",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "isSample",
@@ -401,44 +368,37 @@
           {
             "fieldPath": "receiptPhotoPath",
             "columnName": "receiptPhotoPath",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "issuedConfirmedAt",
             "columnName": "issuedConfirmedAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastPaymentType",
             "columnName": "lastPaymentType",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "lastPaymentAmount",
             "columnName": "lastPaymentAmount",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastPaymentAt",
             "columnName": "lastPaymentAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastPaymentCheckNumber",
             "columnName": "lastPaymentCheckNumber",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "lastPaymentCheckDueAt",
             "columnName": "lastPaymentCheckDueAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "extraFee",
@@ -450,8 +410,7 @@
           {
             "fieldPath": "extraFeeLabel",
             "columnName": "extraFeeLabel",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "vatEnabled",
@@ -477,8 +436,7 @@
           {
             "fieldPath": "printNotes",
             "columnName": "printNotes",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -494,16 +452,13 @@
             "columnNames": [
               "number"
             ],
-            "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_invoices_number` ON `${TABLE_NAME}` (`number`)"
           },
           {
             "name": "index_invoices_customerId",
-            "unique": false,
             "columnNames": [
               "customerId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_invoices_customerId` ON `${TABLE_NAME}` (`customerId`)"
           }
         ],
@@ -540,8 +495,7 @@
           {
             "fieldPath": "templateId",
             "columnName": "templateId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "description",
@@ -604,20 +558,16 @@
         "indices": [
           {
             "name": "index_invoice_items_invoiceId",
-            "unique": false,
             "columnNames": [
               "invoiceId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_invoice_items_invoiceId` ON `${TABLE_NAME}` (`invoiceId`)"
           },
           {
             "name": "index_invoice_items_templateId",
-            "unique": false,
             "columnNames": [
               "templateId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_invoice_items_templateId` ON `${TABLE_NAME}` (`templateId`)"
           }
         ],
@@ -677,14 +627,12 @@
           {
             "fieldPath": "checkNumber",
             "columnName": "checkNumber",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "checkDueAt",
             "columnName": "checkDueAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "paidAt",
@@ -708,11 +656,9 @@
         "indices": [
           {
             "name": "index_invoice_payments_invoiceId",
-            "unique": false,
             "columnNames": [
               "invoiceId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_invoice_payments_invoiceId` ON `${TABLE_NAME}` (`invoiceId`)"
           }
         ],
@@ -748,13 +694,10 @@
           }
         ],
         "primaryKey": {
-          "autoGenerate": false,
           "columnNames": [
             "key"
           ]
-        },
-        "indices": [],
-        "foreignKeys": []
+        }
       },
       {
         "tableName": "expenses",
@@ -787,8 +730,7 @@
           {
             "fieldPath": "categoryDetail",
             "columnName": "categoryDetail",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "expenseAt",
@@ -805,62 +747,52 @@
           {
             "fieldPath": "checkNumber",
             "columnName": "checkNumber",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "checkDueAt",
             "columnName": "checkDueAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "customerId",
             "columnName": "customerId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "customerName",
             "columnName": "customerName",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "templateId",
             "columnName": "templateId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "templateName",
             "columnName": "templateName",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "invoiceId",
             "columnName": "invoiceId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "invoiceNumber",
             "columnName": "invoiceNumber",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "receiptPhotoPath",
             "columnName": "receiptPhotoPath",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "notes",
             "columnName": "notes",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "isRecurring",
@@ -872,20 +804,17 @@
           {
             "fieldPath": "recurringDay",
             "columnName": "recurringDay",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "recurringSourceId",
             "columnName": "recurringSourceId",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "recurringMonthKey",
             "columnName": "recurringMonthKey",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "createdAt",
@@ -909,47 +838,37 @@
         "indices": [
           {
             "name": "index_expenses_expenseAt",
-            "unique": false,
             "columnNames": [
               "expenseAt"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_expenses_expenseAt` ON `${TABLE_NAME}` (`expenseAt`)"
           },
           {
             "name": "index_expenses_categoryName",
-            "unique": false,
             "columnNames": [
               "categoryName"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_expenses_categoryName` ON `${TABLE_NAME}` (`categoryName`)"
           },
           {
             "name": "index_expenses_customerId",
-            "unique": false,
             "columnNames": [
               "customerId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_expenses_customerId` ON `${TABLE_NAME}` (`customerId`)"
           },
           {
             "name": "index_expenses_templateId",
-            "unique": false,
             "columnNames": [
               "templateId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_expenses_templateId` ON `${TABLE_NAME}` (`templateId`)"
           },
           {
             "name": "index_expenses_invoiceId",
-            "unique": false,
             "columnNames": [
               "invoiceId"
             ],
-            "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_expenses_invoiceId` ON `${TABLE_NAME}` (`invoiceId`)"
           },
           {
@@ -959,7 +878,6 @@
               "recurringSourceId",
               "recurringMonthKey"
             ],
-            "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_expenses_recurringSourceId_recurringMonthKey` ON `${TABLE_NAME}` (`recurringSourceId`, `recurringMonthKey`)"
           }
         ],
@@ -1049,14 +967,11 @@
             "columnNames": [
               "name"
             ],
-            "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_expense_categories_name` ON `${TABLE_NAME}` (`name`)"
           }
-        ],
-        "foreignKeys": []
+        ]
       }
     ],
-    "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
       "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2b2eca95550ecae4077b1237a611a949')"
