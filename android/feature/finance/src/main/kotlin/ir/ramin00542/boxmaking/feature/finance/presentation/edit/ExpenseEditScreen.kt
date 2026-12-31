@@ -162,6 +162,16 @@ fun ExpenseEditScreen(
             onDismiss = { showDiscardConfirm = false },
         )
     }
+    // مبلغ معتبر جاری برای کارت مبلغ بالای فرم و متن دکمه ذخیره؛
+    // مبلغ خالی یا نامعتبر پیش‌نمایش و مبلغ روی دکمه ندارد و خطایش
+    // کنار فیلد مبلغ می‌آید. تعریف بیرون ستون فرم است چون دکمه
+    // ذخیره شناور هم بیرون ستون است و به همین مقدار نیاز دارد.
+    val amountCheck = checkMoneyInput(
+        raw = uiState.amountText,
+        unit = uiState.currencyUnit,
+        allowEmpty = true,
+    )
+    val previewAmountToman = amountCheck.amountToman
     ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
         CollapsibleChrome {
@@ -197,18 +207,6 @@ fun ExpenseEditScreen(
             }
             return@Column
         }
-        // مبلغ معتبر جاری برای کارت مبلغ بالای فرم و متن دکمه ذخیره؛
-        // مبلغ خالی یا نامعتبر پیش‌نمایش و مبلغ روی دکمه ندارد و خطایش
-        // کنار فیلد مبلغ می‌آید.
-        // بررسی زنده مبلغ خرج: صفر و منفی و سرریز و ریالی غیرمضرب ۱۰
-        // همان لحظه کنار فیلد خطا می‌گیرد و پیش‌نمایش و مبلغ روی دکمه
-        // ذخیره فقط از مبلغ معتبر می‌آید.
-        val amountCheck = checkMoneyInput(
-            raw = uiState.amountText,
-            unit = uiState.currencyUnit,
-            allowEmpty = true,
-        )
-        val previewAmountToman = amountCheck.amountToman
         val categoryNames = uiState.data.categories.map { it.name }
             .ifEmpty { listOf(uiState.categoryName) }
         // دسته‌های پرتکرار و اخیر برای چیپ‌های سریع زیر مبلغ؛ فهرست
