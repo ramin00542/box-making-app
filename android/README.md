@@ -32,7 +32,7 @@
 
 با هر push روی مسیر `android/**`، workflow گیت‌هاب (`.github/workflows/android-apk.yml`) تست واحد را اجرا و APK دیباگ را به‌عنوان artifact آپلود می‌کند؛ از صفحه Actions همان اجرا دانلودش کن و روی گوشی نصب کن. اجرای دستی هم با دکمه Run workflow ممکن است.
 
-ساخت محلی با JDK 17 و Android SDK:
+ساخت محلی با JDK 25 و Android SDK:
 
 ```bash
 cd android

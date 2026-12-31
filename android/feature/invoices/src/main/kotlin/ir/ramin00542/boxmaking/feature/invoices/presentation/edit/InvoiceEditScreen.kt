@@ -29,7 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1111,7 +1112,7 @@ private fun CustomerPickerSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = WorkshopColors.SheetSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
@@ -1239,7 +1240,7 @@ private fun TemplateMultiPickerSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = WorkshopColors.SheetSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),

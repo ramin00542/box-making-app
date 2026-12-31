@@ -26,7 +26,7 @@ object WorkshopTypeface {
 
     private fun load(context: Context, fontRes: Int): Typeface =
         try {
-            context.resources.getFont(fontRes) ?: Typeface.DEFAULT
+            context.resources.getFont(fontRes)
         } catch (e: Exception) {
             Typeface.DEFAULT
         }

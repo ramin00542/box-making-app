@@ -7,7 +7,11 @@ plugins {
 
 android {
     namespace = "ir.ramin00542.boxmaking"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "ir.ramin00542.boxmaking"

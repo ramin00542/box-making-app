@@ -16,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -194,12 +196,14 @@ fun AmountSlider(
                 fontWeight = FontWeight.ExtraBold,
             )
         }
+        val sliderState = remember { SliderState(value = fraction, valueRange = 0f..1f) }
+        sliderState.value = fraction
         Slider(
-            value = fraction,
+            state = sliderState,
             onValueChange = { newFraction ->
+                sliderState.value = newFraction
                 onAmountChange(amountFromSliderFraction(newFraction, maxToman))
             },
-            valueRange = 0f..1f,
             enabled = maxToman > 0L,
             colors = SliderDefaults.colors(
                 thumbColor = WorkshopColors.Kraft,

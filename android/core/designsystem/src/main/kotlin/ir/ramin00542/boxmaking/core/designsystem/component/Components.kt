@@ -42,7 +42,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.TextFieldLineLimits
+import androidx.compose.foundation.text.rememberTextFieldState
+import androidx.compose.foundation.text.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -55,7 +57,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -490,6 +494,40 @@ fun WorkshopCard(
     }
 }
 
+/** فیلد جستجوی پایه با TextFieldState (API جاری Compose)؛ مقدار بیرونی
+ * همچنان منبع حقیقت است و هر دو جهت بدون حلقه همگام می‌مانند. */
+@Composable
+private fun SearchBasicTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onSearch: () -> Unit = {},
+) {
+    val textState = rememberTextFieldState(value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (textState.text.toString() != value) {
+            textState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }.collect { text ->
+            if (text != currentValue) currentOnValueChange(text)
+        }
+    }
+    BasicTextField(
+        state = textState,
+        modifier = modifier.semantics { contentDescription = placeholder },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
+        cursorBrush = SolidColor(WorkshopColors.KraftDeep),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { onSearch() },
+    )
+}
+
 /** نوار جستجوی قرصی؛ متن با BasicTextField وسط‌چین عمودی است تا در
  * ارتفاع جمع‌وجور از بالا و پایین بریده نشود. */
 @Composable
@@ -535,17 +573,11 @@ fun PillSearchField(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            BasicTextField(
+            SearchBasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = placeholder },
-                singleLine = true,
-                textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
-                cursorBrush = SolidColor(WorkshopColors.KraftDeep),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { }),
+                placeholder = placeholder,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         if (value.isNotEmpty()) {
@@ -1031,7 +1063,7 @@ fun WorkshopDropdown(
         val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
             shape = sheetShape,
             containerColor = WorkshopColors.SheetSurface,
             scrimColor = Color.Black.copy(alpha = 0.62f),
@@ -1523,12 +1555,12 @@ fun CollapsibleSearchField(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    BasicTextField(
+                    SearchBasicTextField(
                         value = value,
                         onValueChange = onValueChange,
+                        placeholder = placeholder,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = placeholder }
                             .focusRequester(focusRequester)
                             .onFocusChanged { state ->
                                 if (state.isFocused) {
@@ -1537,21 +1569,15 @@ fun CollapsibleSearchField(
                                     closeSearch()
                                 }
                             },
-                        singleLine = true,
-                        textStyle = fieldTextStyle().copy(color = WorkshopColors.Ink),
-                        cursorBrush = SolidColor(WorkshopColors.KraftDeep),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                if (value.isBlank()) {
-                                    closeSearch()
-                                } else {
-                                    // با متن، جستجو باز می‌ماند تا فیلتر فعال
-                                    // پنهان نشود؛ فقط صفحه‌کلید کنار می‌رود.
-                                    focusManager.clearFocus()
-                                }
-                            },
-                        ),
+                        onSearch = {
+                            if (value.isBlank()) {
+                                closeSearch()
+                            } else {
+                                // با متن، جستجو باز می‌ماند تا فیلتر فعال
+                                // پنهان نشود؛ فقط صفحه‌کلید کنار می‌رود.
+                                focusManager.clearFocus()
+                            }
+                        },
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))

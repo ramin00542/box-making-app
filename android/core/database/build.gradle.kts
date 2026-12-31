@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "ir.ramin00542.boxmaking.core.database"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 26
@@ -21,7 +25,7 @@ android {
     sourceSets {
         getByName("androidTest") {
             // اسکیماهای commit‌شده Room برای MigrationTestHelper در assets تست قرار می‌گیرند.
-            assets.srcDir("$projectDir/schemas")
+            assets.directories.add("$projectDir/schemas")
         }
     }
 }
