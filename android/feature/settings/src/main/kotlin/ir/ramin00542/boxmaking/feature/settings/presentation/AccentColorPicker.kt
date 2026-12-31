@@ -66,10 +66,10 @@ fun AccentColorPicker(
     onAccentColorChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selected = normalizeAccentArgb(selectedArgb)
+    val selectedColor = normalizeAccentArgb(selectedArgb)
     // اسلایدرها و کد هگز از رنگ ذخیره‌شده شروع می‌کنند و هر تغییر
     // این‌جا هم وضعیت محلی و هم تنظیم ماندگار را با هم جلو می‌برد.
-    val initialHsl = remember { accentHsl(selected) }
+    val initialHsl = remember { accentHsl(selectedColor) }
     var hue by rememberSaveable { mutableFloatStateOf(initialHsl.hue) }
     var saturation by rememberSaveable {
         mutableFloatStateOf(initialHsl.saturation)
@@ -77,7 +77,7 @@ fun AccentColorPicker(
     var lightness by rememberSaveable {
         mutableFloatStateOf(initialHsl.lightness)
     }
-    var hexText by rememberSaveable { mutableStateOf(formatAccentHex(selected)) }
+    var hexText by rememberSaveable { mutableStateOf(formatAccentHex(selectedColor)) }
     var hexError by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun applyColor(argb: Long) {
@@ -113,7 +113,7 @@ fun AccentColorPicker(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 rowPresets.forEach { preset ->
-                    val isSelected = preset.argb == selected
+                    val isSelected = preset.argb == selectedColor
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,14 +190,14 @@ fun AccentColorPicker(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(selected))
+                    .background(Color(selectedColor))
                     .padding(horizontal = 18.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "پیش‌نمایش دکمه اصلی",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color(readableOnAccentArgb(selected)),
+                    color = Color(readableOnAccentArgb(selectedColor)),
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
@@ -205,7 +205,7 @@ fun AccentColorPicker(
             Spacer(modifier = Modifier.size(12.dp))
             Text(
                 text = AccentColorPresets
-                    .firstOrNull { it.argb == selected }
+                    .firstOrNull { it.argb == selectedColor }
                     ?.label
                     ?: "رنگ دلخواه",
                 style = MaterialTheme.typography.bodyMedium,
