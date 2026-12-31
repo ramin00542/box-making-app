@@ -240,15 +240,15 @@ fun SettlementRingCard(
     )
     val ringColor = WorkshopColors.Kraft
     val trackColor = WorkshopColors.Surface2
-    WorkshopCard(modifier = modifier, glass = true) {
+    WorkshopCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(84.dp)
                     .semantics {
                         contentDescription =
                             "حلقه تسویه طلب‌ها: $percentLabel از طلب " +
@@ -256,8 +256,8 @@ fun SettlementRingCard(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.size(104.dp)) {
-                    val strokeWidth = 11.dp.toPx()
+                Canvas(modifier = Modifier.size(84.dp)) {
+                    val strokeWidth = 9.dp.toPx()
                     val inset = strokeWidth / 2f
                     val arcSize = Size(
                         width = size.width - strokeWidth,
@@ -290,7 +290,7 @@ fun SettlementRingCard(
                 Text(
                     text = percentLabel,
                     color = WorkshopColors.Ink,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -315,8 +315,7 @@ fun SettlementRingCard(
                     )
                 } else {
                     Text(
-                        text = "از جمع کل همه فاکتورهای صادرشده؛ " +
-                            "پیش‌فاکتور و پیش‌نویس و لغوشده در آن نیست.",
+                        text = "از جمع فاکتورهای صادرشده",
                         color = WorkshopColors.Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -680,7 +679,7 @@ fun KpiTableCard(
 ) {
     val unit = LocalCurrencyUnit.current
     // کارت برجسته شاخص‌ها سطح شیشه‌ای دارد.
-    WorkshopCard(modifier = modifier, glass = true) {
+    WorkshopCard(modifier = modifier) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -858,7 +857,7 @@ fun GoalProgressCard(
 ) {
     val fraction = goalFraction(percent)
     // کارت برجسته هدف سطح شیشه‌ای دارد.
-    WorkshopCard(modifier = modifier, glass = true) {
+    WorkshopCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

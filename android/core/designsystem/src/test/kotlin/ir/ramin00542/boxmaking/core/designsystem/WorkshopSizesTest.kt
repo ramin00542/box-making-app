@@ -11,32 +11,32 @@ class WorkshopSizesTest {
 
     @Test
     fun `اندازه سربرگ و جستجو و ناوبری در همه بخش‌ها ثابت است`() {
-        assertEquals(56.dp, WorkshopSizes.HeaderHeight)
+        assertEquals(52.dp, WorkshopSizes.HeaderHeight)
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
-        assertEquals(58.dp, WorkshopSizes.BottomNavHeight)
-        assertEquals(50.dp, WorkshopSizes.SearchHeight)
+        assertEquals(64.dp, WorkshopSizes.BottomNavHeight)
+        assertEquals(46.dp, WorkshopSizes.SearchHeight)
         // بازطراحی نمونه مرجع: ناوبری شناور پایین‌تر می‌نشیند و
         // پدینگ پایین فهرست برای دکمه + بیشتر شد.
-        assertEquals(88.dp, WorkshopSizes.ListBottomPadding)
+        assertEquals(96.dp, WorkshopSizes.ListBottomPadding)
         assertEquals(48.dp, WorkshopSizes.HeaderActionHeight)
     }
 
     @Test
     fun `توکن‌های بازطراحی نمونه کارت گرد و دکمه بزرگ و فاصله سخاوتمند است`() {
-        assertEquals(20.dp, WorkshopSizes.ScreenPadding)
-        assertEquals(28.dp, WorkshopSizes.CardRadius)
-        assertEquals(22.dp, WorkshopSizes.CardPadding)
-        assertEquals(58.dp, WorkshopSizes.PrimaryButtonHeight)
+        assertEquals(16.dp, WorkshopSizes.ScreenPadding)
+        assertEquals(24.dp, WorkshopSizes.CardRadius)
+        assertEquals(16.dp, WorkshopSizes.CardPadding)
+        assertEquals(52.dp, WorkshopSizes.PrimaryButtonHeight)
         assertTrue(WorkshopSizes.PrimaryButtonHeight > WorkshopSizes.HeaderActionHeight)
-        assertTrue(WorkshopSizes.CardGap >= 14.dp)
-        assertTrue(WorkshopSizes.SectionGap >= 12.dp)
+        assertTrue(WorkshopSizes.CardGap >= 10.dp)
+        assertTrue(WorkshopSizes.SectionGap >= 8.dp)
     }
 
     @Test
     fun `سیستم فاصله ثابت یک حاشیه و یک فاصله کارت دارد`() {
-        assertEquals(20.dp, WorkshopSpacing.ScreenHorizontal)
-        assertEquals(16.dp, WorkshopSpacing.CardGap)
-        assertEquals(22.dp, WorkshopSpacing.CardPadding)
+        assertEquals(16.dp, WorkshopSpacing.ScreenHorizontal)
+        assertEquals(12.dp, WorkshopSpacing.CardGap)
+        assertEquals(16.dp, WorkshopSpacing.CardPadding)
         // توکن‌های قدیمی اندازه از همان سیستم فاصله می‌خوانند.
         assertEquals(WorkshopSpacing.ScreenHorizontal, WorkshopSizes.ScreenPadding)
         assertEquals(WorkshopSpacing.CardGap, WorkshopSizes.CardGap)

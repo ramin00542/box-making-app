@@ -181,15 +181,9 @@ fun CurvedHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.HeaderHeight)
-            .then(
-                if (pill) {
-                    Modifier
-                        .workshopGlass(RoundedCornerShape(28.dp))
-                        .padding(horizontal = 4.dp)
-                } else {
-                    Modifier
-                },
-            ),
+            // سربرگ تخت روی پس‌زمینه است؛ قرص براق کروم حذف شد تا
+            // مثل عکس مرجع فقط عنوان و دو دایره کوچک دیده شود.
+            .then(if (pill) Modifier.padding(horizontal = 4.dp) else Modifier),
     ) {
         Column(
             modifier = Modifier
@@ -203,8 +197,8 @@ fun CurvedHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.5.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
                 ),
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.Bold,
@@ -216,8 +210,8 @@ fun CurvedHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
                     ),
                     color = WorkshopColors.Muted,
                     // زیرعنوان بلند تا دو خط می‌آید و در ارتفاع ثابت
@@ -242,8 +236,9 @@ fun CurvedHeader(
                 // مینیمال نمونه روی سطح تقریباً مات با مرز روشن.
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .workshopGlass(CircleShape),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(WorkshopColors.Surface2),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -678,14 +673,14 @@ fun MeasurePill(text: String, modifier: Modifier = Modifier) {
 fun CustomerAvatar(name: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(54.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(WorkshopColors.AvatarGradient),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name.trim().firstOrNull()?.toString() ?: "؟",
-            fontSize = 22.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
             color = WorkshopColors.HeaderButtonText,
         )
@@ -728,7 +723,7 @@ fun EmptyState(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(25.dp),
                     tint = WorkshopColors.KraftDeep,
                 )
             }
@@ -1480,9 +1475,10 @@ fun CollapsibleSearchField(
                 .align(Alignment.CenterEnd)
                 .width(animatedWidth)
                 .height(WorkshopSizes.SearchHeight)
-                // شیشه تقریباً مات: برق لبه بالا و مرز روشن دارد ولی
-                // عنوان سربرگ از پشت آن خوانده نمی‌شود.
-                .workshopGlass(RoundedCornerShape(50))
+                // تخت و مات مثل عکس مرجع؛ بدون برق کروم و عنوان از
+                // پشت آن خوانده نمی‌شود.
+                .clip(RoundedCornerShape(50))
+                .background(WorkshopColors.Surface2)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
                     if (!expanded) {
@@ -1506,7 +1502,7 @@ fun CollapsibleSearchField(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
                     .then(
                         if (expanded) {
@@ -1601,9 +1597,10 @@ fun FloatingAddButton(
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .size(58.dp)
+            .size(52.dp)
             .clip(CircleShape)
             .background(WorkshopColors.KraftGradient)
+            .border(0.75.dp, WorkshopColors.GlassBorder, CircleShape)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -1856,9 +1853,8 @@ fun WorkshopListScaffold(
                         horizontal = WorkshopSizes.ScreenPadding,
                         vertical = WorkshopSizes.HeaderVerticalPadding,
                     )
-                    .workshopGlass(RoundedCornerShape(28.dp))
-                    // فاصله کم داخلی تا دایره جستجو به لبه قرص نچسبد.
-                    .padding(horizontal = 4.dp),
+                    // سربرگ تخت روی پس‌زمینه، بدون قرص کروم.
+                    .padding(horizontal = 0.dp),
             ) {
                 val headerTravelPx = with(density) { (maxWidth * 0.9f).toPx() }
                 if (!searchExpanded || searchProgress < 0.99f) {
@@ -1890,8 +1886,9 @@ fun WorkshopListScaffold(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .workshopGlass(CircleShape),
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(WorkshopColors.Surface2),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -1975,15 +1972,15 @@ fun FloatingBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .height(WorkshopSizes.BottomNavHeight)
-            .workshopGlass(RoundedCornerShape(50), prominent = true),
-        shape = RoundedCornerShape(50),
+            .workshopGlass(RoundedCornerShape(32.dp), prominent = true),
+        shape = RoundedCornerShape(32.dp),
         // سطح شیشه‌ای مودیفایر دیده می‌شود؛ رنگ خود Surface شفاف است.
         color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items.forEachIndexed { index, item ->
@@ -1992,23 +1989,23 @@ fun FloatingBottomNav(
                 // و برچسب و نقطه زیر آن تدریجی و هم‌گام با صفحه است.
                 val closeness =
                     (1f - kotlin.math.abs(pagerPosition - index)).coerceIn(0f, 1f)
+                // تب فعال مربع گرد لیمویی پر با متن مشکی مثل عکس
+                // مرجع؛ گذار رنگ با موقعیت pager تدریجی است.
                 val contentColor = androidx.compose.ui.graphics.lerp(
                     WorkshopColors.Muted,
-                    WorkshopColors.KraftDeep,
+                    WorkshopColors.OnKraft,
                     closeness,
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(50))
-                        // قرص نرم سبز تب فعال؛ آلفایش با نزدیکی به
+                        .clip(RoundedCornerShape(24.dp))
+                        // مربع گرد لیمویی تب فعال؛ آلفایش با نزدیکی به
                         // موقعیت pager می‌آید و متن سبز تیره روی آن در
                         // هر دو تم خوانا می‌ماند.
                         .background(
-                            WorkshopColors.KraftSoft.copy(
-                                alpha = 0.6f * closeness,
-                            ),
+                            WorkshopColors.Kraft.copy(alpha = closeness),
                         )
                         .semantics {
                             role = Role.Tab
@@ -2025,7 +2022,7 @@ fun FloatingBottomNav(
                         modifier = Modifier
                             // با پنج تب آیکون و برچسب کمی کوچک‌تر
                             // می‌شوند تا هر پنج تب خوانا جا شوند.
-                            .size(if (items.size > 4) 21.dp else 22.dp)
+                            .size(if (items.size > 4) 22.dp else 22.dp)
                             .scale(1f + 0.08f * closeness),
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -2034,7 +2031,7 @@ fun FloatingBottomNav(
                         // برچسب انتخاب‌شده بزرگ نمی‌شود تا «حساب
                         // کارگاه» در پنج تب بریده نشود؛ فقط رنگ و وزن
                         // و نقطه وضعیت را نشان می‌دهند.
-                        fontSize = if (items.size > 4) 9.5.sp else 11.sp,
+                        fontSize = if (items.size > 4) 10.sp else 11.sp,
                         lineHeight = 13.sp,
                         fontWeight = if (selected) {
                             FontWeight.ExtraBold
@@ -2045,14 +2042,6 @@ fun FloatingBottomNav(
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(4.dp)
-                            .alpha(closeness)
-                            .clip(CircleShape)
-                            .background(WorkshopColors.Kraft),
                     )
                 }
             }

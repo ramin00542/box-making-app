@@ -203,17 +203,17 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CustomerAvatar(name = customer.name)
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = customer.name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 StatusDotLabel(
                     text = if (hasBalance) "مانده دارد" else "بدون مانده",
                     color = if (hasBalance) {
@@ -224,7 +224,7 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         KpiPanel {
             KpiRow(label = "برند", value = customer.brand ?: "بدون برند")
             KpiRow(
@@ -240,7 +240,7 @@ private fun CustomerCard(item: CustomerListItem, onClick: () -> Unit) {
                 RollingMoneyText(
                     amountToman = item.openRemaining,
                     unit = LocalCurrencyUnit.current,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = if (hasBalance) {
                         WorkshopColors.Warn
                     } else {

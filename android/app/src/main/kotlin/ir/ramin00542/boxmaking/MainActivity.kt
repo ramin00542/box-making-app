@@ -42,13 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathBuilder
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
@@ -66,6 +59,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.core.designsystem.component.BottomNavItem
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingBottomNav
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopIcons
 import ir.ramin00542.boxmaking.core.designsystem.component.SwipeBackContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopBackground
@@ -649,11 +643,11 @@ private fun WorkshopBottomNav(
         ) {
             FloatingBottomNav(
                 items = listOf(
-                    BottomNavItem("قالب‌های برش", TemplateLineIcon),
-                    BottomNavItem("مشتری‌ها", CustomerLineIcon),
-                    BottomNavItem("خانه", HomeLineIcon),
-                    BottomNavItem("فاکتور", InvoiceLineIcon),
-                    BottomNavItem("حساب کارگاه", FinanceLineIcon),
+                    BottomNavItem("قالب‌ها", WorkshopIcons.Box),
+                    BottomNavItem("مشتری‌ها", WorkshopIcons.People),
+                    BottomNavItem("خانه", WorkshopIcons.Home),
+                    BottomNavItem("فاکتورها", WorkshopIcons.Document),
+                    BottomNavItem("حساب کارگاه", WorkshopIcons.Chart),
                 ),
                 selectedIndex = pagerState.currentPage,
                 // موقعیت پیوسته pager؛ نشان ناوبری حین کشیدن و حین
@@ -665,102 +659,4 @@ private fun WorkshopBottomNav(
         }
     }
 
-}
-
-/**
- * آیکون‌های خطی مینیمال ناوبری نمونه مرجع، با رسم برداری خود برنامه
- * تا وابستگی آیکون تازه لازم نباشد. خط‌ها گرد و هم‌ضخامت‌اند و رنگ
- * نهایی را ناوبری از وضعیت تب می‌دهد؛ تب فعال سبز لیمویی می‌شود.
- */
-private fun lineIcon(
-    name: String,
-    builder: PathBuilder.() -> Unit,
-): ImageVector =
-    ImageVector.Builder(
-        name = name,
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            fill = null,
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.7f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            pathBuilder = builder,
-        )
-    }.build()
-
-/** جعبه خطی قالب‌های برش. */
-private val TemplateLineIcon: ImageVector = lineIcon("TemplateLine") {
-    moveTo(12f, 3.5f)
-    lineTo(20f, 7.5f)
-    lineTo(20f, 16.5f)
-    lineTo(12f, 20.5f)
-    lineTo(4f, 16.5f)
-    lineTo(4f, 7.5f)
-    close()
-    moveTo(4f, 7.5f)
-    lineTo(12f, 11.5f)
-    lineTo(20f, 7.5f)
-    moveTo(12f, 11.5f)
-    lineTo(12f, 20.5f)
-}
-
-/** آدمک خطی مشتری‌ها. */
-private val CustomerLineIcon: ImageVector = lineIcon("CustomerLine") {
-    moveTo(8.4f, 8f)
-    arcTo(3.6f, 3.6f, 0f, false, true, 15.6f, 8f)
-    arcTo(3.6f, 3.6f, 0f, false, true, 8.4f, 8f)
-    moveTo(4.5f, 20f)
-    curveTo(5.5f, 16f, 8.5f, 14.5f, 12f, 14.5f)
-    curveTo(15.5f, 14.5f, 18.5f, 16f, 19.5f, 20f)
-}
-
-/** سند خطی فاکتور. */
-private val InvoiceLineIcon: ImageVector = lineIcon("InvoiceLine") {
-    moveTo(6f, 3.5f)
-    lineTo(15f, 3.5f)
-    lineTo(18.5f, 7f)
-    lineTo(18.5f, 20.5f)
-    lineTo(6f, 20.5f)
-    close()
-    moveTo(15f, 3.5f)
-    lineTo(15f, 7f)
-    lineTo(18.5f, 7f)
-    moveTo(9f, 12f)
-    lineTo(15.5f, 12f)
-    moveTo(9f, 15.5f)
-    lineTo(13.5f, 15.5f)
-}
-
-/** نمودار خطی حساب کارگاه. */
-private val FinanceLineIcon: ImageVector = lineIcon("FinanceLine") {
-    moveTo(4f, 4f)
-    lineTo(4f, 20f)
-    lineTo(20f, 20f)
-    moveTo(7f, 15f)
-    lineTo(11f, 10.5f)
-    lineTo(14f, 13f)
-    lineTo(18f, 7.5f)
-    moveTo(15f, 7.5f)
-    lineTo(18f, 7.5f)
-    lineTo(18f, 10.5f)
-}
-
-/** خانه خطی تب وسط ناوبری. */
-private val HomeLineIcon: ImageVector = lineIcon("HomeLine") {
-    moveTo(4f, 11f)
-    lineTo(12f, 4f)
-    lineTo(20f, 11f)
-    moveTo(6.5f, 9.5f)
-    lineTo(6.5f, 20f)
-    lineTo(17.5f, 20f)
-    lineTo(17.5f, 9.5f)
-    moveTo(10f, 20f)
-    lineTo(10f, 14.5f)
-    lineTo(14f, 14.5f)
-    lineTo(14f, 20f)
 }

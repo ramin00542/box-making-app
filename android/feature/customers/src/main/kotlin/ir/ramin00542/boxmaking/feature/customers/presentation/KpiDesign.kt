@@ -43,11 +43,11 @@ internal fun KpiPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.Surface2)
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }

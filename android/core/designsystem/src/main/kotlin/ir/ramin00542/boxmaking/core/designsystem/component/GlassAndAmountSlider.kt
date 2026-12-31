@@ -58,7 +58,7 @@ fun Modifier.workshopGlass(
     val border = WorkshopColors.GlassBorder
     this
         .shadow(
-            elevation = if (prominent) 10.dp else 4.dp,
+            elevation = if (prominent) 14.dp else 4.dp,
             shape = shape,
             clip = false,
             ambientColor = Color.Black.copy(alpha = if (prominent) 0.14f else 0.08f),
@@ -68,11 +68,11 @@ fun Modifier.workshopGlass(
         .background(
             Brush.verticalGradient(
                 0f to highlight,
-                (if (prominent) 0.7f else 0.35f) to surface,
+                (if (prominent) 0.22f else 0.3f) to surface,
                 1f to surface,
             ),
         )
-        .border(1.dp, border, shape)
+        .border(0.75.dp, border, shape)
 }
 
 /**

@@ -57,7 +57,9 @@ import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SettlementRingCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
@@ -141,8 +143,7 @@ fun HomeScreen(
                     horizontal = WorkshopSizes.ScreenPadding,
                     vertical = WorkshopSizes.HeaderVerticalPadding,
                 )
-                .workshopGlass(RoundedCornerShape(28.dp))
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 0.dp),
         ) {
             if (!searchExpanded || searchProgress < 0.99f) {
                 CurvedHeader(
@@ -170,8 +171,9 @@ fun HomeScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .workshopGlass(CircleShape),
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(WorkshopColors.Surface2),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -219,12 +221,12 @@ fun HomeScreen(
             item(key = "shortcuts") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ShortcutCard("قالب‌های برش", Modifier.weight(1f), onOpenTemplates)
-                    ShortcutCard("فاکتور", Modifier.weight(1f), onOpenInvoices)
-                    ShortcutCard("مشتریان", Modifier.weight(1f), onOpenCustomers)
-                    ShortcutCard("گزارش‌ها", Modifier.weight(1f), onOpenFinance)
+                    ShortcutCard("قالب‌های برش", WorkshopIcons.Scissors, Modifier.weight(1f), onOpenTemplates)
+                    ShortcutCard("فاکتور", WorkshopIcons.Document, Modifier.weight(1f), onOpenInvoices)
+                    ShortcutCard("مشتریان", WorkshopIcons.People, Modifier.weight(1f), onOpenCustomers)
+                    ShortcutCard("گزارش‌ها", WorkshopIcons.Chart, Modifier.weight(1f), onOpenFinance)
                 }
             }
             item(key = "month") {
@@ -349,11 +351,11 @@ private fun HeroCard(onNewInvoice: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "با دقت بیشتر\nبا کیفیت بالاتر",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 PrimaryPillButton(
                     text = "شروع سفارش",
                     onClick = onNewInvoice,
@@ -361,7 +363,7 @@ private fun HeroCard(onNewInvoice: () -> Unit) {
             }
             Spacer(modifier = Modifier.width(12.dp))
             // نقش خطی جعبه مقوایی با همان سبز لیمویی طرح، بدون دارایی کپی‌شده.
-            Canvas(modifier = Modifier.size(112.dp)) {
+            Canvas(modifier = Modifier.size(96.dp)) {
                 val stroke = 3.dp.toPx()
                 fun line(from: Offset, to: Offset) = drawLine(
                     color = lime,
@@ -388,43 +390,37 @@ private fun HeroCard(onNewInvoice: () -> Unit) {
 @Composable
 private fun ShortcutCard(
     label: String,
+    icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
-            .height(84.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .height(76.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.Surface)
             .border(
                 1.dp,
                 WorkshopColors.Line.copy(alpha = 0.4f),
-                RoundedCornerShape(24.dp),
+                RoundedCornerShape(20.dp),
             )
             .semantics { role = Role.Button }
             .clickable { onClick() }
-            .padding(8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(WorkshopColors.KraftSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.size(18.dp)) {
-                    drawCircle(
-                        color = WorkshopColors.KraftDeep,
-                        radius = size.minDimension / 3f,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = WorkshopColors.KraftDeep,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                softWrap = false,
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
