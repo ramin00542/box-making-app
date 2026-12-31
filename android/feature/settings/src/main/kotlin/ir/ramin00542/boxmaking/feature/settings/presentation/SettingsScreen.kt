@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +49,15 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSele
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 
 @Composable
 fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel(),
+    // اسکرول تنظیمات از بیرون پیجر نگه داشته می‌شود تا تعویض تب دور
+    // جای آن را گم نکند.
+    scrollState: ScrollState? = null,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     SettingsScreen(
@@ -66,6 +71,7 @@ fun SettingsRoute(
         onWorkshopAddressChange = viewModel::setWorkshopAddress,
         onShowWorkshopContactOnInvoiceChange =
             viewModel::setShowWorkshopContactOnInvoice,
+        scrollState = scrollState,
     )
 }
 
@@ -80,25 +86,41 @@ fun SettingsScreen(
     onWorkshopPhoneChange: (String) -> Unit = {},
     onWorkshopAddressChange: (String) -> Unit = {},
     onShowWorkshopContactOnInvoiceChange: (Boolean) -> Unit = {},
+    scrollState: ScrollState? = null,
 ) {
     // بدون کلید: اگر با هر حرف از تنظیمات بازسازی شود نشانگر می‌پرد.
-    var workshopName by remember { mutableStateOf(settings.workshopName) }
-    var defaultInvoiceNotes by remember {
+    // ماندگارند تا مرگ پروسه متن نیمه‌کاره را، حتی پیش از نوشته‌شدن
+    // روی دیسک، برگرداند؛ مقدار اولیه از تنظیمات ذخیره‌شده می‌آید.
+    var workshopName by rememberSaveable {
+        mutableStateOf(settings.workshopName)
+    }
+    var defaultInvoiceNotes by rememberSaveable {
         mutableStateOf(settings.defaultInvoiceNotes)
     }
-    var workshopPhone by remember { mutableStateOf(settings.workshopPhone) }
-    var workshopAddress by remember { mutableStateOf(settings.workshopAddress) }
+    var workshopPhone by rememberSaveable {
+        mutableStateOf(settings.workshopPhone)
+    }
+    var workshopAddress by rememberSaveable {
+        mutableStateOf(settings.workshopAddress)
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
             title = "تنظیمات",
             subtitle = "ظاهر، پول و پیش‌فرض‌های کارگاه",
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            pill = true,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .verticalScroll(scrollState ?: rememberScrollState())
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // خلاصه زنده تنظیمات مثل KPI نمونه؛ با هر تغییر همان لحظه
@@ -268,7 +290,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۶",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۷",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,

@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +91,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
 
 object InvoiceListTestTags {
     const val SEARCH_FIELD = "invoice_search_field"
@@ -102,6 +105,7 @@ fun InvoiceListRoute(
     isActiveTab: Boolean = true,
     onAddInvoice: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    listState: LazyListState? = null,
     viewModel: InvoiceListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -125,6 +129,7 @@ fun InvoiceListRoute(
         onQuickFilterChange = viewModel::onQuickFilterChange,
         onAddInvoice = onAddInvoice,
         onOpenInvoice = onOpenInvoice,
+        listState = listState,
     )
 }
 
@@ -145,13 +150,14 @@ fun InvoiceListScreen(
     onDeliveryFilterChange: (DeliveryStatus?) -> Unit = {},
     quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
     onQuickFilterChange: (InvoiceQuickFilter) -> Unit = {},
+    listState: LazyListState? = null,
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
-    var filtersOpen by remember { mutableStateOf(false) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val hasActiveFilter = searchQuery.isNotBlank() ||
         statusFilter != null || typeFilter != null || deliveryFilter != null ||
         quickFilter != InvoiceQuickFilter.ALL
@@ -319,13 +325,34 @@ fun InvoiceListScreen(
                     } else {
                         "با دکمه «فاکتور تازه» اولین سند را صادر کن."
                     },
-                    actionLabel = "فاکتور تازه",
-                    onAction = onAddInvoice,
-                    actionTestTag = InvoiceListTestTags.ADD_BUTTON,
+                    // در جستجوی بی‌نتیجه دکمه افزودن شناور هست و
+                    // دکمه دوم نمی‌آید؛ به‌جایش فیلترها پاک می‌شود.
+                    actionLabel = if (hasActiveFilter) {
+                        "برداشتن فیلترها"
+                    } else {
+                        "فاکتور تازه"
+                    },
+                    onAction = if (hasActiveFilter) {
+                        {
+                            onSearchQueryChange("")
+                            onStatusFilterChange(null)
+                            onTypeFilterChange(null)
+                            onDeliveryFilterChange(null)
+                            onQuickFilterChange(InvoiceQuickFilter.ALL)
+                        }
+                    } else {
+                        onAddInvoice
+                    },
+                    actionTestTag = if (hasActiveFilter) {
+                        null
+                    } else {
+                        InvoiceListTestTags.ADD_BUTTON
+                    },
                 )
             }
 
             else -> LazyColumn(
+                state = listState ?: rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(InvoiceListTestTags.LIST),
@@ -355,7 +382,7 @@ fun InvoiceListScreen(
 @Composable
 private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
     val invoice = item.invoice
-    var stagesExpanded by remember(invoice.id) { mutableStateOf(false) }
+    var stagesExpanded by rememberSaveable(invoice.id) { mutableStateOf(false) }
     val overdue = invoice.isOverdue(System.currentTimeMillis())
     val remainingColor = when {
         overdue -> WorkshopColors.Danger
@@ -448,9 +475,10 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             invoice.status != InvoiceStatus.CANCELLED &&
             invoice.status != InvoiceStatus.DRAFT
         ) {
-            val paidPercent = (
-                paidFraction(invoice.paidAmount, invoice.total) * 100
-                ).toInt()
+            val paidPercent = paidPercentInt(
+                invoice.paidAmount,
+                invoice.total,
+            )
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -698,7 +726,8 @@ private fun QuickFilterChip(
 ) {
     Box(
         modifier = Modifier
-            .height(36.dp)
+            // هدف لمسی چیپ فیلتر سریع دست‌کم ۴۸dp است.
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) {

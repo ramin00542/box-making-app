@@ -35,7 +35,11 @@ interface InvoiceRepository {
      */
     suspend fun suggestNextNumber(): String
 
-    /** null یعنی رکورد هنگام ویرایش حذف شده بود و چیزی ذخیره نشد. */
+    /**
+     * ذخیره سند و ردیف‌ها و ردیف‌های دفتر پرداخت در یک تراکنش؛
+     * پرداخت اولیه و تغییر پرداخت‌شده و شکاف قدیمی دفتر ردیف دفتر
+     * می‌گیرند. null یعنی رکورد هنگام ویرایش حذف شده بود.
+     */
     suspend fun saveInvoice(invoice: Invoice): Invoice?
 
     suspend fun deleteInvoice(invoice: Invoice)
@@ -67,7 +71,11 @@ interface InvoiceRepository {
         paidAt: Long,
     ): Boolean
 
-    /** تغییر وضعیت دستی: صدور، لغو یا برگرداندن از لغو. */
+    /**
+     * تغییر وضعیت دستی: صدور، لغو یا برگرداندن از لغو. لغو یا
+     * پیش‌نویس‌کردن سند پرداخت‌شده false است تا پرداختش از گزارش
+     * مالی حذف نشود.
+     */
     suspend fun setStatus(id: Long, choice: InvoiceStatus): Boolean
 
     /**
@@ -79,11 +87,15 @@ interface InvoiceRepository {
 
     /**
      * برگرداندن فاکتور صادرشده به پیش‌فاکتور پیش‌نویس؛ تأیید صدور پاک
-     * می‌شود و شماره و مبلغ‌ها و دفتر پرداخت می‌مانند.
+     * می‌شود و شماره و مبلغ‌ها می‌مانند. سند پرداخت‌شده برنمی‌گردد
+     * (false) تا پرداختش از گزارش مالی حذف نشود.
      */
     suspend fun revertToProforma(id: Long): Boolean
 
-    /** وضعیت ارسال سند را عوض می‌کند؛ false یعنی سند پیدا نشد. */
+    /**
+     * وضعیت ارسال سند را عوض می‌کند؛ false یعنی سند پیدا نشد یا
+     * پیش‌نویس و لغوشده را تازه ارسال‌شده می‌کند.
+     */
     suspend fun setDeliveryStatus(id: Long, deliveryStatus: DeliveryStatus): Boolean
 
     /** مسیر عکس رسید را عوض می‌کند؛ null یعنی حذف عکس. */

@@ -1,7 +1,5 @@
 package ir.ramin00542.boxmaking.feature.customers.data.repository
 
-import ir.ramin00542.boxmaking.core.common.escapeLikePattern
-import ir.ramin00542.boxmaking.core.common.searchDigits
 import androidx.room.withTransaction
 import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
@@ -14,11 +12,13 @@ import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoices
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
+import ir.ramin00542.boxmaking.feature.customers.domain.model.customerMatchesSearch
 import ir.ramin00542.boxmaking.feature.customers.domain.model.customerOpenRemaining
 import ir.ramin00542.boxmaking.feature.customers.domain.repository.CustomerRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** پیاده‌سازی محلی Repository مشتری با Room؛ آفلاین و روی گوشی. */
@@ -30,13 +30,17 @@ class CustomerRepositoryImpl @Inject constructor(
 ) : CustomerRepository {
 
     override fun observeCustomers(query: String): Flow<List<CustomerListItem>> {
-        val digits = searchDigits(query).takeIf { it.length >= 3 }.orEmpty()
+        // جستجو در حافظه و با نرمال‌سازی فارسی انجام می‌شود تا «ي/ك»
+        // و رقم فارسی شماره هم مشتری را پیدا کنند؛ مقیاس داده محلی است.
         // مانده حساب کارت از همان خلاصه سندها و قاعده جزئیات مشتری
         // حساب می‌شود تا عدد کارت و صفحه مشتری همیشه یکی باشد.
         return combine(
-            customerDao.observeAll(escapeLikePattern(query), escapeLikePattern(digits)),
+            customerDao.observeAll("", ""),
             invoiceDao.observeAll("", "", "", ""),
-        ) { rows, invoiceRows ->
+        ) { allRows, invoiceRows ->
+            val rows = allRows.filter {
+                customerMatchesSearch(it.customer.toDomain(), query)
+            }
             val summariesByCustomer = invoiceRows
                 .filter { it.invoice.customerId != null }
                 .groupBy { it.invoice.customerId }
@@ -60,6 +64,9 @@ class CustomerRepositoryImpl @Inject constructor(
 
     override suspend fun getCustomer(id: Long): Customer? =
         customerDao.getById(id)?.toDomain()
+
+    override suspend fun getAllCustomers(): List<Customer> =
+        customerDao.observeOptions().first().map { it.toDomain() }
 
     override fun observeTemplates(customerId: Long): Flow<List<CustomerTemplateSummary>> =
         templateDao.observeForCustomer(customerId)

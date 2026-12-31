@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.finance.presentation.list
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -80,6 +81,9 @@ data class FinanceUiState(
     /** ماه شمسی گزارش انتخاب‌شده با چرخ ماه؛ null یعنی دوره عادی. */
     val reportYear: Int? = null,
     val reportMonth: Int? = null,
+    /** بازه دلخواه انتخاب‌شده؛ برای برگشت فیلدهای تاریخ بعد از مرگ پروسه. */
+    val customFrom: Long? = null,
+    val customTo: Long? = null,
     val outstanding: List<OutstandingInvoice> = emptyList(),
     val recurringDues: List<RecurringExpenseDue> = emptyList(),
     val filteredExpenses: List<Expense> = emptyList(),
@@ -93,6 +97,7 @@ data class FinanceUiState(
 
 @HiltViewModel
 class FinanceListViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     observeData: ObserveFinanceDataUseCase,
     private val createRecurring: CreateRecurringExpenseUseCase,
     private val settingsRepository: SettingsRepository,
@@ -109,7 +114,49 @@ class FinanceListViewModel @Inject constructor(
         val reportMonth: Int? = null,
     )
 
-    private val controls = MutableStateFlow(Controls())
+    // جستجو و دوره و فیلترها در SavedStateHandle می‌مانند تا مرگ
+    // پروسه در پس‌زمینه آن‌ها را بی‌صدا پاک نکند.
+    private val controls = MutableStateFlow(
+        Controls(
+            query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
+            period = FinancePeriod.entries.firstOrNull {
+                it.name == savedStateHandle.get<String>(KEY_PERIOD)
+            } ?: FinancePeriod.MONTH,
+            customFrom = savedStateHandle.get<Long>(KEY_CUSTOM_FROM),
+            customTo = savedStateHandle.get<Long>(KEY_CUSTOM_TO),
+            filters = FinanceFilters(
+                categoryName = savedStateHandle.get<String>(KEY_FILTER_CATEGORY),
+                paymentType = ExpensePaymentType.entries.firstOrNull {
+                    it.name == savedStateHandle.get<String>(KEY_FILTER_PAYMENT)
+                },
+                customerId = savedStateHandle.get<Long>(KEY_FILTER_CUSTOMER),
+                fromMillis = savedStateHandle.get<Long>(KEY_FILTER_FROM),
+                toMillis = savedStateHandle.get<Long>(KEY_FILTER_TO),
+            ),
+            reportYear = savedStateHandle.get<Int>(KEY_REPORT_YEAR),
+            reportMonth = savedStateHandle.get<Int>(KEY_REPORT_MONTH),
+        ),
+    )
+
+    private fun persistControls() {
+        val control = controls.value
+        savedStateHandle[KEY_QUERY] = control.query
+        savedStateHandle[KEY_PERIOD] = control.period.name
+        savedStateHandle[KEY_CUSTOM_FROM] = control.customFrom
+        savedStateHandle[KEY_CUSTOM_TO] = control.customTo
+        savedStateHandle[KEY_FILTER_CATEGORY] = control.filters.categoryName
+        savedStateHandle[KEY_FILTER_PAYMENT] = control.filters.paymentType?.name
+        savedStateHandle[KEY_FILTER_CUSTOMER] = control.filters.customerId
+        savedStateHandle[KEY_FILTER_FROM] = control.filters.fromMillis
+        savedStateHandle[KEY_FILTER_TO] = control.filters.toMillis
+        savedStateHandle[KEY_REPORT_YEAR] = control.reportYear
+        savedStateHandle[KEY_REPORT_MONTH] = control.reportMonth
+    }
+
+    private fun updateControls(transform: (Controls) -> Controls) {
+        controls.update(transform)
+        persistControls()
+    }
     val searchQuery: StateFlow<String> = controls
         .map { it.query }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
@@ -153,6 +200,8 @@ class FinanceListViewModel @Inject constructor(
             upcomingPayments = FinanceCalculator.upcomingPayments(data, now),
             reportYear = control.reportYear,
             reportMonth = control.reportMonth,
+            customFrom = control.customFrom,
+            customTo = control.customTo,
             outstanding = FinanceCalculator.outstandingInvoices(data),
             recurringDues = FinanceCalculator.recurringDues(data, now),
             filteredExpenses = filterExpenses(data.expenses, control),
@@ -201,9 +250,9 @@ class FinanceListViewModel @Inject constructor(
     }
 
     fun onSearchQueryChange(query: String) =
-        controls.update { it.copy(query = query) }
+        updateControls { it.copy(query = query) }
 
-    fun onPeriodChange(period: FinancePeriod) = controls.update {
+    fun onPeriodChange(period: FinancePeriod) = updateControls {
         it.copy(
             period = period,
             message = null,
@@ -213,7 +262,7 @@ class FinanceListViewModel @Inject constructor(
     }
 
     /** انتخاب ماه گزارش با چرخ ماه؛ بازه دقیق همان ماه شمسی می‌شود. */
-    fun onReportMonthChange(year: Int, month: Int) = controls.update {
+    fun onReportMonthChange(year: Int, month: Int) = updateControls {
         it.copy(
             period = FinancePeriod.CUSTOM,
             reportYear = year,
@@ -222,7 +271,7 @@ class FinanceListViewModel @Inject constructor(
         )
     }
 
-    fun onCustomFromChange(millis: Long?) = controls.update {
+    fun onCustomFromChange(millis: Long?) = updateControls {
         it.copy(
             customFrom = millis,
             period = FinancePeriod.CUSTOM,
@@ -231,7 +280,7 @@ class FinanceListViewModel @Inject constructor(
         )
     }
 
-    fun onCustomToChange(millis: Long?) = controls.update {
+    fun onCustomToChange(millis: Long?) = updateControls {
         it.copy(
             customTo = millis,
             period = FinancePeriod.CUSTOM,
@@ -241,9 +290,9 @@ class FinanceListViewModel @Inject constructor(
     }
 
     fun onFiltersChange(filters: FinanceFilters) =
-        controls.update { it.copy(filters = filters) }
+        updateControls { it.copy(filters = filters) }
 
-    fun clearFilters() = controls.update { it.copy(filters = FinanceFilters()) }
+    fun clearFilters() = updateControls { it.copy(filters = FinanceFilters()) }
 
     fun onCreateRecurring(definitionId: Long) {
         viewModelScope.launch {
@@ -270,5 +319,19 @@ class FinanceListViewModel @Inject constructor(
         settingsRepository.update {
             it.copy(monthlyGoalToman = goalToman.coerceAtLeast(0L))
         }
+    }
+
+    private companion object {
+        const val KEY_QUERY = "finance_list_query"
+        const val KEY_PERIOD = "finance_list_period"
+        const val KEY_CUSTOM_FROM = "finance_list_custom_from"
+        const val KEY_CUSTOM_TO = "finance_list_custom_to"
+        const val KEY_FILTER_CATEGORY = "finance_list_filter_category"
+        const val KEY_FILTER_PAYMENT = "finance_list_filter_payment"
+        const val KEY_FILTER_CUSTOMER = "finance_list_filter_customer"
+        const val KEY_FILTER_FROM = "finance_list_filter_from"
+        const val KEY_FILTER_TO = "finance_list_filter_to"
+        const val KEY_REPORT_YEAR = "finance_list_report_year"
+        const val KEY_REPORT_MONTH = "finance_list_report_month"
     }
 }

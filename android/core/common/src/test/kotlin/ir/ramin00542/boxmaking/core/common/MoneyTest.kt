@@ -144,4 +144,21 @@ class MoneyTest {
             checkMoneyInput("۸۵٬۰۰۰", CurrencyUnit.TOMAN).amountToman,
         )
     }
+
+    @Test
+    fun `rial display saturates instead of overflowing`() {
+        // مبلغ افراطی در نمایش ریال منفی یا کوچک نمی‌شود.
+        assertEquals(
+            Long.MAX_VALUE.toPersianText() + " ریال",
+            Long.MAX_VALUE.toMoneyText(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            Long.MAX_VALUE.toString(),
+            Long.MAX_VALUE.toMoneyInputText(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            Long.MIN_VALUE.toPersianText() + " ریال",
+            Long.MIN_VALUE.toMoneyText(CurrencyUnit.RIAL),
+        )
+    }
 }

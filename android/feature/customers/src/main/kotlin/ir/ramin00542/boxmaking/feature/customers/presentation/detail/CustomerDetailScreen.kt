@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
@@ -65,17 +67,25 @@ fun CustomerDetailRoute(
     viewModel: CustomerDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var backHandled by remember { mutableStateOf(false) }
+    val backOnce: () -> Unit = {
+        if (!backHandled) {
+            backHandled = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isDeleted) {
-        if (uiState.isDeleted) onBack()
+        if (uiState.isDeleted) backOnce()
     }
     CustomerDetailScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = backOnce,
         onEdit = { onEditCustomer(viewModel.customerId) },
         onDelete = viewModel::onDelete,
         onOpenTemplate = onOpenTemplate,
         onOpenInvoice = onOpenInvoice,
         onNewInvoice = { onNewInvoice(viewModel.customerId) },
+        onClearActionError = viewModel::clearActionError,
     )
 }
 
@@ -88,8 +98,9 @@ fun CustomerDetailScreen(
     onOpenTemplate: (Long) -> Unit,
     onOpenInvoice: (Long) -> Unit,
     onNewInvoice: () -> Unit,
+    onClearActionError: () -> Unit = {},
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val customer = uiState.customer
     BackHandler(enabled = uiState.isBusy) { }
 
@@ -98,7 +109,11 @@ fun CustomerDetailScreen(
             title = customer?.name ?: "مشتری",
             subtitle = customer?.brand ?: "مشخصات و حساب مشتری",
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            pill = true,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
 
         if (uiState.isLoading) {
@@ -118,7 +133,10 @@ fun CustomerDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان مشتری: نام بزرگ، وضعیت مانده نقطه‌ای و
@@ -258,6 +276,17 @@ fun CustomerDetailScreen(
         }
     }
 
+    uiState.actionError?.let { message ->
+        ConfirmDialog(
+            title = "انجام نشد",
+            message = message,
+            confirmText = "باشه",
+            onConfirm = onClearActionError,
+            onDismiss = onClearActionError,
+            dismissText = "بستن",
+            confirmIsDanger = false,
+        )
+    }
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = "حذف مشتری",

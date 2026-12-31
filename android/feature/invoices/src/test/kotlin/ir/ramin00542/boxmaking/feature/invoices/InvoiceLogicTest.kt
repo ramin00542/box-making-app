@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices
 
+import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_BASE
 import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
 import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
@@ -18,7 +19,11 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.MAX_SURCHARGE_BASIS_POINTS
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceCombinationErrors
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.paymentLedgerAdjustments
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.nextInvoiceNumber
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
@@ -29,6 +34,8 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceQuickFi
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.filterByQuickFilter
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.matchesQuickFilter
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.surchargeBasisPointsToText
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.decodeInvoiceDraft
+import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.encodeInvoiceDraft
 import ir.ramin00542.boxmaking.feature.invoices.presentation.edit.moveInvoiceRow
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
@@ -44,6 +51,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -904,5 +912,220 @@ class InvoiceLogicTest {
             listOf("ثبت", "ارسال", "پرداخت جزئی", "تسویه"),
             invoiceStages(base).map { it.label },
         )
+    }
+
+    @Test
+    fun `پرداخت اولیه و تغییر پرداخت‌شده ردیف دفتر می‌گیرد`() {
+        // سند تازه با پرداخت اولیه: یک ردیف نقدی در تاریخ صدور.
+        val initial = paymentLedgerAdjustments(
+            isNew = true,
+            existingPaidAmount = 0,
+            ledgerSum = 0,
+            newPaidAmount = 400_000,
+            issuedAt = 1_000,
+            now = 9_000,
+        )
+        assertEquals(1, initial.size)
+        assertEquals(400_000L, initial[0].amount)
+        assertEquals(PaymentType.CASH, initial[0].type)
+        assertEquals(1_000L, initial[0].paidAt)
+
+        // سند قدیمی پرداخت ۱۰۰ دارد ولی دفترش ۶۰ است و کاربر پرداخت
+        // را ۱۲۰ می‌کند: شکاف قدیمی ۴۰ در تاریخ صدور و افزایش تازه
+        // ۲۰ امروز؛ جمع دفتر دقیقاً ۱۲۰ می‌شود و دوباره شمرده نمی‌شود.
+        val edited = paymentLedgerAdjustments(
+            isNew = false,
+            existingPaidAmount = 100,
+            ledgerSum = 60,
+            newPaidAmount = 120,
+            issuedAt = 1_000,
+            now = 9_000,
+        )
+        assertEquals(listOf(40L, 20L), edited.map { it.amount })
+        assertEquals(PaymentType.ADJUSTMENT, edited[0].type)
+        assertEquals(1_000L, edited[0].paidAt)
+        assertEquals(9_000L, edited[1].paidAt)
+        assertEquals(120L, 60L + edited.sumOf { it.amount })
+
+        // کم‌کردن پرداخت‌شده تعدیل منفی امروز می‌سازد.
+        val reduced = paymentLedgerAdjustments(
+            isNew = false,
+            existingPaidAmount = 100,
+            ledgerSum = 100,
+            newPaidAmount = 70,
+            issuedAt = 1_000,
+            now = 9_000,
+        )
+        assertEquals(listOf(-30L), reduced.map { it.amount })
+        assertEquals(PaymentType.ADJUSTMENT, reduced[0].type)
+
+        // بدون تغییر و بدون شکاف هیچ ردیفی ساخته نمی‌شود.
+        assertTrue(
+            paymentLedgerAdjustments(
+                isNew = false,
+                existingPaidAmount = 100,
+                ledgerSum = 100,
+                newPaidAmount = 100,
+                issuedAt = 1_000,
+                now = 9_000,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `ترکیب ناسازگار نوع وضعیت ارسال و پرداخت بسته است`() {
+        // پیش‌فاکتور صادرشده پرداخت نمی‌گیرد.
+        assertTrue(
+            "paidAmount" in invoiceCombinationErrors(
+                type = InvoiceType.PROFORMA,
+                statusChoice = InvoiceStatus.ISSUED,
+                deliveryStatus = DeliveryStatus.NOT_SENT,
+                paidAmount = 100,
+                existing = null,
+            ),
+        )
+        // سند پرداخت‌شده به لغوشده یا پیش‌فاکتور برنمی‌گردد.
+        val paidInvoice = invoiceWith(paidAmount = 100).copy(
+            id = 3,
+            status = InvoiceStatus.PARTIAL,
+            total = 1_000,
+        )
+        assertTrue(
+            "paidAmount" in invoiceCombinationErrors(
+                type = InvoiceType.INVOICE,
+                statusChoice = InvoiceStatus.CANCELLED,
+                deliveryStatus = DeliveryStatus.NOT_SENT,
+                paidAmount = 100,
+                existing = paidInvoice,
+            ),
+        )
+        assertTrue(
+            "paidAmount" in invoiceCombinationErrors(
+                type = InvoiceType.PROFORMA,
+                statusChoice = InvoiceStatus.DRAFT,
+                deliveryStatus = DeliveryStatus.NOT_SENT,
+                paidAmount = 100,
+                existing = paidInvoice,
+            ),
+        )
+        // پیش‌نویس ارسال‌شده نمی‌شود.
+        assertTrue(
+            "deliveryStatus" in invoiceCombinationErrors(
+                type = InvoiceType.INVOICE,
+                statusChoice = InvoiceStatus.DRAFT,
+                deliveryStatus = DeliveryStatus.SENT,
+                paidAmount = 0,
+                existing = null,
+            ),
+        )
+        // داده قدیمی ناسازگار بدون بدترشدن ویرایش و کم‌کردن پرداخت
+        // مجاز است تا کاربر خودش اصلاحش کند.
+        val legacyProforma = paidInvoice.copy(
+            type = InvoiceType.PROFORMA,
+            status = InvoiceStatus.ISSUED,
+        )
+        assertTrue(
+            invoiceCombinationErrors(
+                type = InvoiceType.PROFORMA,
+                statusChoice = InvoiceStatus.ISSUED,
+                deliveryStatus = DeliveryStatus.NOT_SENT,
+                paidAmount = 50,
+                existing = legacyProforma,
+            ).isEmpty(),
+        )
+        // ولی بیشترکردن پرداخت همان سند قدیمی بسته است.
+        assertTrue(
+            "paidAmount" in invoiceCombinationErrors(
+                type = InvoiceType.PROFORMA,
+                statusChoice = InvoiceStatus.ISSUED,
+                deliveryStatus = DeliveryStatus.NOT_SENT,
+                paidAmount = 150,
+                existing = legacyProforma,
+            ),
+        )
+        // فقط فاکتور صادرشده پرداخت تازه می‌گیرد.
+        assertTrue(paidInvoice.canAcceptPayment())
+        assertFalse(legacyProforma.canAcceptPayment())
+    }
+
+    @Test
+    fun `درصد پرداخت یک واحد کم و صد دروغین نمی‌شود`() {
+        assertEquals(29, paidPercentInt(29, 100))
+        assertEquals(99, paidPercentInt(9_999, 10_000))
+        assertEquals(100, paidPercentInt(100, 100))
+        assertEquals(0, paidPercentInt(0, 100))
+        assertEquals(50, paidPercentInt(1, 2))
+    }
+
+    @Test
+    fun `جمع زنده ریالی همان جمع ذخیره‌شده تومانی است`() {
+        // فی ۱٬۰۱۰ ریال با تخفیف واحد ۵۰٪: ذخیره تومانی فی ۱۰۱ و
+        // تخفیف ۵۱ و جمع ۵۰ تومان است؛ جمع زنده باید ۵۰۰ ریال باشد،
+        // نه ۵۰۵ ریالِ گردکردن روی مبلغ ریالی.
+        val state = InvoiceEditUiState(
+            currencyUnit = CurrencyUnit.RIAL,
+            rows = listOf(
+                InvoiceItemRowState(
+                    description = "جعبه",
+                    quantity = "1",
+                    unitPrice = "1010",
+                    unitDiscountMode = UnitDiscountMode.PERCENT,
+                    unitDiscountText = "50",
+                ),
+            ),
+        )
+        assertEquals(500L, state.total)
+        assertEquals(500L, state.remaining)
+    }
+
+    @Test
+    fun `پیش‌نویس فرم فاکتور سالم برمی‌گردد`() {
+        val state = InvoiceEditUiState(
+            invoiceId = 7,
+            number = "1001",
+            type = InvoiceType.PROFORMA,
+            statusChoice = InvoiceStatus.DRAFT,
+            customerId = 3,
+            customerName = "مشتری: الف\nخط دوم",
+            issuedAtMillis = 123_456,
+            dueAtMillis = 234_567,
+            rows = listOf(
+                InvoiceItemRowState(
+                    templateId = 9,
+                    description = "جعبه: درب‌دار",
+                    quantity = "10",
+                    unitPrice = "8500",
+                    unit = "کارتن",
+                    unitDiscountMode = UnitDiscountMode.PERCENT,
+                    unitDiscountText = "7.5",
+                ),
+            ),
+            discount = "1000",
+            surchargePercentText = "7.5",
+            deliveryStatus = DeliveryStatus.SENT,
+            paidAmount = "500",
+            notes = "یادداشت",
+            printNotes = "چاپی",
+            extraFee = "200",
+            vatEnabled = true,
+            vatPercentText = "10",
+        )
+        val restored = decodeInvoiceDraft(
+            encodeInvoiceDraft(state),
+            InvoiceEditUiState(invoiceId = 7),
+        )!!
+        assertEquals(state.number, restored.number)
+        assertEquals(state.type, restored.type)
+        assertEquals(state.statusChoice, restored.statusChoice)
+        assertEquals(state.customerId, restored.customerId)
+        assertEquals(state.customerName, restored.customerName)
+        assertEquals(state.issuedAtMillis, restored.issuedAtMillis)
+        assertEquals(state.dueAtMillis, restored.dueAtMillis)
+        assertEquals(state.rows[0].description, restored.rows[0].description)
+        assertEquals(state.rows[0].templateId, restored.rows[0].templateId)
+        assertEquals(state.paidAmount, restored.paidAmount)
+        assertEquals(state.deliveryStatus, restored.deliveryStatus)
+        assertEquals(state.vatEnabled, restored.vatEnabled)
+        assertNull(decodeInvoiceDraft("خراب", InvoiceEditUiState()))
     }
 }

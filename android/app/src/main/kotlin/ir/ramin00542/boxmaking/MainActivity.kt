@@ -17,6 +17,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -263,8 +267,34 @@ private fun BoxMakingApp() {
     val currentRoute = backStackEntry?.destination?.route
     val onMain = currentRoute == Routes.MAIN
     // pager تب‌ها بیرون NavHost نگه داشته می‌شود تا رفتن به فرم و
-    // جزئیات و برگشت، تب و وضعیت هر صفحه را حفظ کند.
-    val pagerState = rememberPagerState(pageCount = { TAB_COUNT })
+    // جزئیات و برگشت، تب و وضعیت هر صفحه را حفظ کند. تب جاری جدا
+    // هم ماندگار است تا مرگ پروسه کاربر را به تب اول برنگرداند.
+    var savedTab by rememberSaveable { mutableStateOf(0) }
+    val pagerState = rememberPagerState(
+        initialPage = savedTab.coerceIn(0, TAB_COUNT - 1),
+        pageCount = { TAB_COUNT },
+    )
+    LaunchedEffect(pagerState.currentPage) {
+        savedTab = pagerState.currentPage
+    }
+    // جای اسکرول فهرست قالب و مشتری و تنظیمات بیرون پیجر نگه داشته
+    // می‌شود؛ صفحه تب دور از ترکیب بیرون می‌رود ولی اسکرولش می‌ماند
+    // و با مرگ پروسه هم از حالت ذخیره‌شده برمی‌گردد.
+    val templateListState = rememberSaveable(saver = LazyListState.Saver) {
+        LazyListState()
+    }
+    val customerListState = rememberSaveable(saver = LazyListState.Saver) {
+        LazyListState()
+    }
+    val invoiceListState = rememberSaveable(saver = LazyListState.Saver) {
+        LazyListState()
+    }
+    val financeListState = rememberSaveable(saver = LazyListState.Saver) {
+        LazyListState()
+    }
+    val settingsScrollState = rememberSaveable(saver = ScrollState.Saver) {
+        ScrollState(0)
+    }
     val scope = rememberCoroutineScope()
 
     // دوبار کلیک سریع روی کارت یا دکمه، مقصد را دوبار روی پشته نمی‌گذارد.
@@ -285,18 +315,29 @@ private fun BoxMakingApp() {
     // برای خروج؛ برگشت اتفاقی حین گذار صفحه برنامه را نمی‌بندد.
     val context = LocalContext.current
     var lastRootBackAt by remember { mutableLongStateOf(0L) }
+    // زمان‌سنج دوبار برگشت با تعویض تب یا رفتن به فرم و جزئیات ریست
+    // می‌شود تا برگشتِ بعد از جابه‌جایی خروج بی‌هشدار ندهد.
+    LaunchedEffect(pagerState.currentPage, currentRoute) {
+        lastRootBackAt = 0L
+    }
     BackHandler(enabled = onMain) {
-        when {
-            pagerState.currentPage != 0 -> scope.launch {
+        val now = System.currentTimeMillis()
+        when (
+            rootBackAction(
+                currentPage = pagerState.currentPage,
+                lastRootBackAt = lastRootBackAt,
+                now = now,
+            )
+        ) {
+            RootBackAction.GO_TO_FIRST_TAB -> scope.launch {
                 pagerState.animateScrollToPage(
                     0,
                     animationSpec = WorkshopMotion.indicatorSpec(),
                 )
             }
-            System.currentTimeMillis() - lastRootBackAt < 2_000 ->
-                (context as? Activity)?.finish()
-            else -> {
-                lastRootBackAt = System.currentTimeMillis()
+            RootBackAction.EXIT -> (context as? Activity)?.finish()
+            RootBackAction.WARN_EXIT -> {
+                lastRootBackAt = now
                 Toast.makeText(
                     context,
                     "برای خروج دوباره برگشت را بزن",
@@ -352,6 +393,7 @@ private fun BoxMakingApp() {
                                 onEditTemplate = { id ->
                                     navigateSingle(Routes.templateEdit(id))
                                 },
+                                listState = templateListState,
                             )
                             1 -> CustomerListRoute(
                                 isActiveTab = pagerState.currentPage == 1,
@@ -359,6 +401,7 @@ private fun BoxMakingApp() {
                                 onOpenCustomer = { id ->
                                     navigateSingle(Routes.customerDetail(id))
                                 },
+                                listState = customerListState,
                             )
                             2 -> InvoiceListRoute(
                                 isActiveTab = pagerState.currentPage == 2,
@@ -366,6 +409,7 @@ private fun BoxMakingApp() {
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
+                                listState = invoiceListState,
                             )
                             3 -> FinanceListRoute(
                                 isActiveTab = pagerState.currentPage == 3,
@@ -378,8 +422,11 @@ private fun BoxMakingApp() {
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
+                                listState = financeListState,
                             )
-                            else -> SettingsRoute()
+                            else -> SettingsRoute(
+                                scrollState = settingsScrollState,
+                            )
                         }
                     }
                 }

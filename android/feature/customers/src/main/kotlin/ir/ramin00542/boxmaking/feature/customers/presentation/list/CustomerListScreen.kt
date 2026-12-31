@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -23,6 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CustomerAvatar
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
@@ -61,6 +67,9 @@ fun CustomerListRoute(
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
     viewModel: CustomerListViewModel = hiltViewModel(),
+    // وضعیت اسکرول از بیرون پیجر نگه داشته می‌شود تا جای فهرست
+    // بعد از جزئیات یا تعویض تب دور گم نشود.
+    listState: LazyListState? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -71,6 +80,7 @@ fun CustomerListRoute(
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onAddCustomer = onAddCustomer,
         onOpenCustomer = onOpenCustomer,
+        listState = listState,
     )
 }
 
@@ -82,6 +92,7 @@ fun CustomerListScreen(
     onSearchQueryChange: (String) -> Unit,
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
+    listState: LazyListState? = null,
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
@@ -100,7 +111,10 @@ fun CustomerListScreen(
         searchPlaceholder = "جستجو با نام، برند یا موبایل",
         searchTestTag = CustomerListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
-        hasData = !uiState.isLoading && uiState.hasAnyData,
+        // در جستجوی بی‌نتیجه فقط دکمه افزودن حالت خالی دیده
+        // می‌شود، نه هم‌زمان دکمه + شناور.
+        hasData = !uiState.isLoading && uiState.hasAnyData &&
+            uiState.customers.isNotEmpty(),
     ) {
         when {
             uiState.isLoading -> Box(
@@ -135,6 +149,7 @@ fun CustomerListScreen(
             }
 
             else -> LazyColumn(
+                state = listState ?: rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(CustomerListTestTags.LIST),
@@ -151,6 +166,21 @@ fun CustomerListScreen(
                 }
             }
         }
+    }
+    var errorDismissed by rememberSaveable(uiState.actionError) {
+        mutableStateOf(false)
+    }
+    uiState.actionError?.takeIf { !errorDismissed }?.let { message ->
+        // خطای خواندن دیتابیس پیام دارد و کرش نمی‌دهد.
+        ConfirmDialog(
+            title = "انجام نشد",
+            message = message,
+            confirmText = "باشه",
+            onConfirm = { errorDismissed = true },
+            onDismiss = { errorDismissed = true },
+            dismissText = "بستن",
+            confirmIsDanger = false,
+        )
     }
 }
 

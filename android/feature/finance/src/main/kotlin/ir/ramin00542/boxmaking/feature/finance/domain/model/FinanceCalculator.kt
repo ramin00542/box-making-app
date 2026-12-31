@@ -255,8 +255,10 @@ data class JalaliMonthOption(
  * - فروش و سود فقط فاکتور صادرشده است (issued/partial/paid)؛ پیش‌فاکتور،
  *   پیش‌نویس و لغوشده نمی‌آیند. تاریخ فروش همان تاریخ صدور سند است.
  * - دریافتی دوره از دفتر پرداخت همان فاکتورها و با تاریخ پرداخت است و
- *   از فروش و سود جدا دیده می‌شود؛ پرداخت قدیمی بدون دفتر در دریافتی
- *   دوره نمی‌آید چون تاریخش معلوم نیست، ولی در مانده طلب حساب است.
+ *   از فروش و سود جدا دیده می‌شود؛ پرداخت اولیه و قدیمیِ بدون ردیف
+ *   دفتر هنگام بازشدن دیتابیس و هنگام ذخیره سند با ردیف تعدیل در
+ *   تاریخ صدور به دفتر می‌آید تا مانده و حلقه تسویه و دریافتی دوره
+ *   و تقویم همه از یک دفتر بخوانند و چیزی دوباره شمرده نشود.
  * - سود خالص دوره = فروش دوره − همه خرج‌های دوره (عمومی و وصل‌شده).
  * - سود فاکتور = جمع کل فاکتور − خرج وصل به همان فاکتور.
  * - سود مشتری خرج وصل به مشتری یا فاکتورهایش را یک بار می‌شمارد.
@@ -301,8 +303,17 @@ object FinanceCalculator {
     fun settlementPercentBasisPoints(paidToman: Long, totalToman: Long): Long? {
         if (totalToman <= 0L) return null
         val paid = paidToman.coerceIn(0L, totalToman)
-        return (BigInteger.valueOf(paid) * BigInteger.valueOf(10_000) /
+        val basisPoints = (BigInteger.valueOf(paid) *
+            BigInteger.valueOf(10_000) /
             BigInteger.valueOf(totalToman)).toLong()
+        // تا وقتی مانده هست، نمایش یک‌رقم‌اعشاری نباید ۱۰۰٫۰٪ شود؛
+        // سقف ۹۹۹۴ یک‌صدم درصد همان ۹۹٫۹٪ دیده می‌شود و ۱۰۰٫۰٪
+        // فقط برای تسویه کامل می‌ماند.
+        return if (paid < totalToman) {
+            basisPoints.coerceAtMost(9_994L)
+        } else {
+            basisPoints
+        }
     }
 
     /** نسبت حلقه تسویه بین صفر و یک؛ مبنای صفر حلقه خالی می‌دهد. */
@@ -796,7 +807,7 @@ object FinanceCalculator {
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<MonthlyFinancePoint> {
         val current = millisToJalali(now, zone)
-        return (months - 1 downTo 0).map { back ->
+        return (months - 1 downTo 0).mapIndexed { index, back ->
             val (year, month) = JalaliCalendar.shiftMonth(
                 current.year,
                 current.month,
@@ -805,7 +816,14 @@ object FinanceCalculator {
             val range = monthRange(year, month, zone)
             val summary = summary(data, range)
             MonthlyFinancePoint(
-                label = JalaliDate(year, month, 1).monthName,
+                // سال روی ماه اول نمودار و هر فروردین می‌آید تا وقتی
+                // نمودار از مرز سال رد می‌شود، ماه‌ها بی‌سال نمانند.
+                label = if (index == 0 || month == 1) {
+                    "${JalaliDate(year, month, 1).monthName} $year"
+                        .toPersianDigits()
+                } else {
+                    JalaliDate(year, month, 1).monthName
+                },
                 sales = summary.sales,
                 expenses = summary.expenses,
                 profit = summary.netProfit,
@@ -1248,6 +1266,32 @@ object FinanceCalculator {
         }
     }
 
+    /**
+     * گزینه‌های چرخ ماه برای ماه انتخاب‌شده: معمولاً دور ماه جاری،
+     * ولی اگر کاربر با دکمه‌های ماه قبل و بعد از بازه [radius] ماهه
+     * دور ماه جاری بیرون رفته باشد، چرخ دور همان ماه انتخاب‌شده
+     * ساخته می‌شود تا ماه انتخابی همیشه در گزینه‌ها باشد و برچسب و
+     * جای انتخاب اشتباه نشود.
+     */
+    fun monthWheelOptionsForSelection(
+        todayYear: Int,
+        todayMonth: Int,
+        selectedYear: Int,
+        selectedMonth: Int,
+        radius: Int = 36,
+    ): List<JalaliMonthOption> {
+        val safeRadius = radius.coerceAtLeast(0)
+        val (normalizedYear, normalizedMonth) =
+            JalaliCalendar.shiftMonth(selectedYear, selectedMonth, 0)
+        val distance = (normalizedYear - todayYear) * 12 +
+            (normalizedMonth - todayMonth)
+        return if (distance in -safeRadius..safeRadius) {
+            monthWheelOptions(todayYear, todayMonth, safeRadius)
+        } else {
+            monthWheelOptions(normalizedYear, normalizedMonth, safeRadius)
+        }
+    }
+
     // ---------- گزارش متنی ----------
 
     /** متن تاریخ شمسی یک روز، مثل «۱ دی ۱۴۰۵». */
@@ -1369,7 +1413,13 @@ object ExpenseValidator {
             errors["expenseAt"] = "تاریخ خرج را از تقویم شمسی انتخاب کن."
         }
         if (expense.paymentType == ExpensePaymentType.CHECK) {
-            if (expense.checkNumber.isNullOrBlank()) {
+            // نمونه ساخته‌شده از خرج تکرارشونده چکی شماره چک تازه‌اش
+            // را هنوز ندارد؛ ویرایشش نباید تا ثبت شماره چک قفل شود.
+            // شماره را هر وقت چک صادر شد در همان فرم وارد می‌کند و
+            // تعریف تکرارشونده و خرج عادی همچنان شماره می‌خواهند.
+            val isRecurringInstance = expense.recurringSourceId != null &&
+                !expense.isRecurring
+            if (expense.checkNumber.isNullOrBlank() && !isRecurringInstance) {
                 errors["checkNumber"] = "شماره چک را وارد کن."
             }
             if (expense.checkDueAt == null) {

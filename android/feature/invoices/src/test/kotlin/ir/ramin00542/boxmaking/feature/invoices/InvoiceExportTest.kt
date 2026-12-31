@@ -261,4 +261,38 @@ class InvoiceExportTest {
             invoiceShareIncludesText(InvoiceShareFormat.CSV, true),
         )
     }
+
+    @Test
+    fun `csv formula-like text is neutralized for excel`() {
+        val invoice = proforma.copy(
+            customerName = "=2+2",
+            items = listOf(
+                InvoiceItem(
+                    description = "@SUM(A1:A2)",
+                    quantity = 1,
+                    unitPrice = 1000,
+                ),
+                InvoiceItem(
+                    description = "-2+3",
+                    quantity = 1,
+                    unitPrice = 1000,
+                ),
+                InvoiceItem(
+                    description = "+cmd",
+                    quantity = 1,
+                    unitPrice = 1000,
+                ),
+            ),
+            printNotes = " =HYPERLINK(\"x\")",
+        )
+        val csv = invoiceCsvText(invoice, settings, CurrencyUnit.TOMAN)
+        assertTrue(csv.contains("مشتری,'=2+2"))
+        assertTrue(csv.contains("'@SUM(A1:A2)"))
+        assertTrue(csv.contains("'-2+3"))
+        assertTrue(csv.contains("'+cmd"))
+        assertFalse(csv.contains(",=2+2"))
+        assertFalse(csv.contains(",@SUM"))
+        // مبلغ عددی خالص دست نمی‌خورد و قابل جمع‌زدن می‌ماند.
+        assertTrue(csv.contains(",1000,"))
+    }
 }

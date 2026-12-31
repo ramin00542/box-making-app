@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,6 +153,7 @@ fun FinanceListRoute(
     onAddExpense: () -> Unit,
     onOpenExpense: (Long) -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    listState: LazyListState? = null,
     viewModel: FinanceListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -171,6 +174,7 @@ fun FinanceListRoute(
         onCreateRecurring = viewModel::onCreateRecurring,
         onMonthlyGoalChange = viewModel::onMonthlyGoalChange,
         onReportMonthChange = viewModel::onReportMonthChange,
+        listState = listState,
     )
 }
 
@@ -191,14 +195,21 @@ fun FinanceListScreen(
     onCreateRecurring: (Long) -> Unit = {},
     onMonthlyGoalChange: (Long) -> Unit = {},
     onReportMonthChange: (Int, Int) -> Unit = { _, _ -> },
+    listState: LazyListState? = null,
 ) {
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
-    var filtersOpen by remember { mutableStateOf(false) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var periodSheetOpen by remember { mutableStateOf(false) }
-    var customFrom by remember { mutableStateOf<Long?>(null) }
-    var customTo by remember { mutableStateOf<Long?>(null) }
+    // بازه دلخواه از وضعیت ماندگار می‌آید تا بعد از مرگ پروسه
+    // فیلدهای تاریخ خالی دیده نشوند درحالی‌که گزارش روی همان بازه است.
+    var customFrom by rememberSaveable(uiState.customFrom) {
+        mutableStateOf(uiState.customFrom)
+    }
+    var customTo by rememberSaveable(uiState.customTo) {
+        mutableStateOf(uiState.customTo)
+    }
     var goalDialogOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val unit = LocalCurrencyUnit.current
@@ -341,6 +352,7 @@ fun FinanceListScreen(
             }
 
             else -> LazyColumn(
+                state = listState ?: rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(FinanceListTestTags.LIST),
@@ -1991,8 +2003,22 @@ private fun JalaliMonthWheel(
     val today = remember {
         FinanceCalculator.millisToJalali(System.currentTimeMillis())
     }
-    val options = remember(today.year, today.month) {
-        FinanceCalculator.monthWheelOptions(today.year, today.month, radius = 36)
+    // اگر ماه انتخابی با دکمه‌های ماه قبل و بعد از بازه ۳۶ ماهه دور
+    // ماه جاری بیرون رفته باشد، چرخ دور همان ماه ساخته می‌شود تا
+    // برچسب و جای انتخاب اشتباه نشود.
+    val options = remember(
+        today.year,
+        today.month,
+        selectedYear,
+        selectedMonth,
+    ) {
+        FinanceCalculator.monthWheelOptionsForSelection(
+            todayYear = today.year,
+            todayMonth = today.month,
+            selectedYear = selectedYear,
+            selectedMonth = selectedMonth,
+            radius = 36,
+        )
     }
     val selectedIndex = FinanceCalculator.monthWheelIndex(
         options,
@@ -2025,7 +2051,12 @@ private fun JalaliMonthWheel(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = options.getOrNull(selectedIndex)?.label ?: "",
+                // برچسب از خود ماه انتخابی است، نه از جای آن در چرخ.
+                text = FinanceCalculator.monthWheelOptions(
+                    selectedYear,
+                    selectedMonth,
+                    radius = 0,
+                ).firstOrNull()?.label ?: "",
                 modifier = Modifier.weight(1f),
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.ExtraBold,
@@ -2184,7 +2215,7 @@ private fun FinanceCalendarSection(
     var month by remember(uiState.reportMonth) {
         mutableStateOf(uiState.reportMonth ?: today.month)
     }
-    var selectedDay by remember(year, month) {
+    var selectedDay by rememberSaveable(year, month) {
         mutableStateOf(
             if (year == today.year && month == today.month) today.day else 1,
         )

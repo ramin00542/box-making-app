@@ -1,7 +1,10 @@
 package ir.ramin00542.boxmaking.feature.invoices.data.repository
 
 import androidx.room.withTransaction
+import ir.ramin00542.boxmaking.core.common.INVOICE_NUMBER_COUNTER_KEY
 import ir.ramin00542.boxmaking.core.common.escapeLikePattern
+import ir.ramin00542.boxmaking.core.common.initialInvoiceCounter
+import ir.ramin00542.boxmaking.core.common.invoiceCounterAfterSave
 import ir.ramin00542.boxmaking.core.common.nextInvoiceNumberFromCounter
 import ir.ramin00542.boxmaking.core.common.searchDigits
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
@@ -9,6 +12,7 @@ import ir.ramin00542.boxmaking.core.database.BoxMakingDatabase
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
+import ir.ramin00542.boxmaking.core.database.entity.DocumentCounterEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 import ir.ramin00542.boxmaking.feature.invoices.data.mapper.toDomain
@@ -24,6 +28,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.paymentLedgerAdjustments
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -122,13 +127,83 @@ class InvoiceRepositoryImpl @Inject constructor(
                 updatedAt = now,
             )
         }
-        val id = invoiceDao.saveWithItems(
-            invoice = toSave.toEntity(),
-            items = toSave.items.mapIndexed { index, item ->
-                item.toEntity(invoiceId = toSave.id, sortOrder = index)
-            },
-        )
-        return if (id < 0) null else toSave.copy(id = id)
+        // ذخیره سند و ردیف‌ها و ردیف‌های دفتر پرداخت یک تراکنش است:
+        // پرداخت اولیه سند تازه و تغییر «پرداخت‌شده تا حالا» و شکاف
+        // قدیمی دفتر همان‌جا ردیف دفتر می‌گیرند تا جمع دفتر همیشه با
+        // پرداخت‌شده سند یکی باشد و مرگ پروسه وسط ذخیره، سند و دفتر
+        // را از هم جدا نکند. پرداخت قبلی و مانده دست نمی‌خورند.
+        val savedId = database.withTransaction {
+            // جمع دفتر داخل همان تراکنش خوانده می‌شود تا پرداخت
+            // هم‌زمان یا تطبیق بازشدن دیتابیس دوباره شمرده نشود.
+            val adjustments = paymentLedgerAdjustments(
+                isNew = invoice.id == 0L,
+                existingPaidAmount = existing?.paidAmount ?: 0L,
+                ledgerSum = if (invoice.id == 0L) {
+                    0L
+                } else {
+                    invoiceDao.paymentSum(invoice.id)
+                },
+                newPaidAmount = toSave.paidAmount,
+                issuedAt = toSave.issuedAt,
+                now = now,
+            )
+            val id = if (toSave.id == 0L) {
+                invoiceDao.insert(toSave.toEntity())
+            } else {
+                // فاکتور حذف‌شده: صفر یعنی رکوردی نیست و چیزی نوشته نمی‌شود.
+                if (invoiceDao.update(toSave.toEntity()) == 0) {
+                    return@withTransaction -1L
+                }
+                invoiceDao.deleteItems(toSave.id)
+                toSave.id
+            }
+            invoiceDao.insertItems(
+                toSave.items.mapIndexed { index, item ->
+                    item.toEntity(invoiceId = id, sortOrder = index)
+                },
+            )
+            adjustments.forEach { adjustment ->
+                invoiceDao.insertPayment(
+                    InvoicePaymentEntity(
+                        invoiceId = id,
+                        amount = adjustment.amount,
+                        type = adjustment.type.value,
+                        checkNumber = null,
+                        checkDueAt = null,
+                        paidAt = adjustment.paidAt,
+                        createdAt = adjustment.createdAt,
+                    ),
+                )
+            }
+            // شمارنده شماره سند در همان تراکنش دست‌کم تا شماره
+            // ذخیره‌شده جلو می‌رود تا حذف سند شماره‌اش را آزاد نکند.
+            val counter = invoiceDao.counterValue(INVOICE_NUMBER_COUNTER_KEY)
+                ?: run {
+                    val initial = initialInvoiceCounter(invoiceDao.allNumbers())
+                    invoiceDao.insertCounterIgnore(
+                        DocumentCounterEntity(INVOICE_NUMBER_COUNTER_KEY, initial),
+                    )
+                    invoiceDao.counterValue(INVOICE_NUMBER_COUNTER_KEY) ?: initial
+                }
+            invoiceDao.raiseCounter(
+                INVOICE_NUMBER_COUNTER_KEY,
+                invoiceCounterAfterSave(counter, toSave.number),
+            )
+            // قالب ردیف‌های فاکتور صادرشده «استفاده‌شده» است؛
+            // پیش‌فاکتور و پیش‌نویس و لغوشده آخرین استفاده را جلو نمی‌برند.
+            if (
+                toSave.type == InvoiceType.INVOICE &&
+                toSave.status != InvoiceStatus.DRAFT &&
+                toSave.status != InvoiceStatus.CANCELLED
+            ) {
+                val templateIds = toSave.items.mapNotNull { it.templateId }.distinct()
+                if (templateIds.isNotEmpty()) {
+                    templateDao.markUsed(templateIds, now)
+                }
+            }
+            id
+        }
+        return if (savedId < 0) null else toSave.copy(id = savedId)
     }
 
     override suspend fun deleteInvoice(invoice: Invoice) {
@@ -144,7 +219,7 @@ class InvoiceRepositoryImpl @Inject constructor(
         checkDueAt: Long?,
         paidAt: Long,
     ): Boolean {
-        if (amount <= 0) return false
+        if (amount <= 0 || type == PaymentType.ADJUSTMENT) return false
         if (InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt) != null) {
             return false
         }
@@ -165,7 +240,9 @@ class InvoiceRepositoryImpl @Inject constructor(
         checkDueAt: Long?,
         paidAt: Long,
     ): Boolean {
-        if (InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt) != null) {
+        if (type == PaymentType.ADJUSTMENT ||
+            InvoiceValidator.validatePaymentDetails(type, checkNumber, checkDueAt) != null
+        ) {
             return false
         }
         return database.withTransaction {
@@ -220,14 +297,33 @@ class InvoiceRepositoryImpl @Inject constructor(
         ) > 0
     }
 
-    /** سند پیش‌نویس یا لغوشده با پرداخت زنده نمی‌شود. */
+    /**
+     * فقط فاکتور صادرشده پرداخت تازه می‌گیرد؛ پیش‌فاکتور صادرشده و
+     * پیش‌نویس و لغوشده پرداخت نمی‌گیرند تا پرداختی ساخته نشود که
+     * در گزارش مالی شمرده نمی‌شود.
+     */
     private fun InvoiceEntity.canAcceptPayment(): Boolean =
-        status != InvoiceStatus.DRAFT.value &&
-            status != InvoiceStatus.CANCELLED.value
+        type == InvoiceType.INVOICE.value &&
+            (status == InvoiceStatus.ISSUED.value ||
+                status == InvoiceStatus.PARTIAL.value ||
+                status == InvoiceStatus.PAID.value)
+
+    /** سند پرداخت یا ردیف دفتر دارد و نباید از گزارش مالی بیرون برود؟ */
+    private suspend fun InvoiceEntity.hasPayments(): Boolean =
+        paidAmount != 0L || invoiceDao.paymentSum(id) != 0L
 
     override suspend fun setStatus(id: Long, choice: InvoiceStatus): Boolean =
         database.withTransaction {
             val entity = invoiceDao.getById(id) ?: return@withTransaction false
+            // لغو یا پیش‌نویس‌کردن سند پرداخت‌شده پرداختش را از
+            // گزارش مالی حذف می‌کند؛ بسته است. سند قدیمیِ از قبل
+            // لغوشده یا پیش‌نویس با پرداخت دست نمی‌خورد.
+            if ((choice == InvoiceStatus.DRAFT ||
+                    choice == InvoiceStatus.CANCELLED) &&
+                entity.status != choice.value && entity.hasPayments()
+            ) {
+                return@withTransaction false
+            }
             val now = System.currentTimeMillis()
             invoiceDao.update(
                 entity.copy(
@@ -279,6 +375,9 @@ class InvoiceRepositoryImpl @Inject constructor(
         database.withTransaction {
             val entity = invoiceDao.getById(id) ?: return@withTransaction false
             if (entity.type != InvoiceType.INVOICE.value) return@withTransaction false
+            // برگشت سند پرداخت‌شده به پیش‌فاکتور پرداختش را از گزارش
+            // مالی حذف می‌کند؛ بسته است.
+            if (entity.hasPayments()) return@withTransaction false
             invoiceDao.update(
                 entity.copy(
                     type = InvoiceType.PROFORMA.value,
@@ -294,6 +393,15 @@ class InvoiceRepositoryImpl @Inject constructor(
         deliveryStatus: DeliveryStatus,
     ): Boolean = database.withTransaction {
         val entity = invoiceDao.getById(id) ?: return@withTransaction false
+        // سند پیش‌نویس یا لغوشده تازه ارسال‌شده نمی‌شود؛ ارسال‌شده
+        // قدیمی همان‌طور می‌ماند و «ارسال نشده» همیشه مجاز است.
+        if (deliveryStatus == DeliveryStatus.SENT &&
+            entity.deliveryStatus != DeliveryStatus.SENT.value &&
+            (entity.status == InvoiceStatus.DRAFT.value ||
+                entity.status == InvoiceStatus.CANCELLED.value)
+        ) {
+            return@withTransaction false
+        }
         invoiceDao.update(
             entity.copy(
                 deliveryStatus = deliveryStatus.value,

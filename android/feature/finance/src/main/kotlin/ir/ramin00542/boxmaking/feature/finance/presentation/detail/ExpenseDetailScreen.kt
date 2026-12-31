@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -61,12 +63,19 @@ fun ExpenseDetailRoute(
     viewModel: ExpenseDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var navigatedBack by remember { mutableStateOf(false) }
+    val navigateBackOnce: () -> Unit = {
+        if (!navigatedBack) {
+            navigatedBack = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isDeleted) {
-        if (uiState.isDeleted) onBack()
+        if (uiState.isDeleted) navigateBackOnce()
     }
     ExpenseDetailScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = navigateBackOnce,
         onEdit = { onEditExpense(viewModel.expenseId) },
         onDelete = viewModel::onDelete,
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
@@ -81,7 +90,7 @@ fun ExpenseDetailScreen(
     onDelete: () -> Unit,
     onReceiptPhotoPathChange: (String?) -> Unit = {},
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = "حذف خرج",
@@ -98,10 +107,14 @@ fun ExpenseDetailScreen(
     val expense = uiState.expense
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
+            pill = true,
             title = expense?.title ?: "خرج",
             subtitle = expense?.categoryLabel,
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

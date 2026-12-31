@@ -5,6 +5,8 @@ import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateResult
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SaveTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplatePhotoPathUseCase
@@ -22,6 +24,7 @@ import org.junit.Test
 private class FakeTemplateRepository : CuttingTemplateRepository {
     private val items = MutableStateFlow<List<CuttingTemplate>>(emptyList())
     private var nextId = 1L
+    var failure: Exception? = null
 
     override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> =
         items.map { list ->
@@ -40,12 +43,14 @@ private class FakeTemplateRepository : CuttingTemplateRepository {
         items.value.firstOrNull { it.code == code }
 
     override suspend fun saveTemplate(template: CuttingTemplate): CuttingTemplate? {
+        failure?.let { throw it }
         val saved = if (template.id == 0L) template.copy(id = nextId++) else template
         items.value = items.value.filterNot { it.id == saved.id } + saved
         return saved
     }
 
     override suspend fun deleteTemplate(template: CuttingTemplate) {
+        failure?.let { throw it }
         items.value = items.value.filterNot { it.id == template.id }
     }
 
@@ -191,4 +196,27 @@ class SaveTemplateUseCaseTest {
         ) as SaveTemplateResult.Success).template
         assertEquals(true, edited.isStarred)
     }
+
+    @Test
+    fun `database failure on save is a result not a crash`() = runTest {
+        val repository = FakeTemplateRepository().apply {
+            failure = IllegalStateException("disk full")
+        }
+        val result = SaveTemplateUseCase(repository)(validTemplate())
+        assertTrue(result is SaveTemplateResult.Failure)
+    }
+
+    @Test
+    fun `database failure on delete keeps template and reports failure`() =
+        runTest {
+            val repository = FakeTemplateRepository()
+            val saved = SaveTemplateUseCase(repository)(validTemplate())
+            val template = (saved as SaveTemplateResult.Success).template
+            repository.failure = IllegalStateException("disk full")
+
+            val result = DeleteTemplateUseCase(repository)(template)
+            assertTrue(result is DeleteTemplateResult.Failure)
+            // قالب سر جایش است؛ عکسش هم نباید پاک شده باشد.
+            assertEquals(template, repository.getTemplate(template.id))
+        }
 }

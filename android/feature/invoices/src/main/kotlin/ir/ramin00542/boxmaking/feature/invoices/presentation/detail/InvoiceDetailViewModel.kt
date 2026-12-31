@@ -305,7 +305,7 @@ class InvoiceDetailViewModel @Inject constructor(
     }
 
     fun onSetStatus(choice: InvoiceStatus) {
-        runAction("تغییر وضعیت سند انجام نشد.") { setStatus(invoiceId, choice) }
+        runAction("تغییر وضعیت انجام نشد؛ سند پرداخت‌شده لغو یا پیش‌نویس نمی‌شود تا پرداختش از گزارش مالی حذف نشود.") { setStatus(invoiceId, choice) }
     }
 
     /** صدور پیش‌فاکتور یا پیش‌نویس و تبدیلش به فاکتور صادرشده. */
@@ -315,13 +315,13 @@ class InvoiceDetailViewModel @Inject constructor(
 
     /** برگرداندن فاکتور صادرشده به پیش‌فاکتور پیش‌نویس. */
     fun onRevertToProforma() {
-        runAction("برگرداندن به پیش‌فاکتور انجام نشد.") {
+        runAction("برگرداندن به پیش‌فاکتور انجام نشد؛ سند پرداخت‌شده برنمی‌گردد تا پرداختش از گزارش مالی حذف نشود.") {
             revertToProforma(invoiceId)
         }
     }
 
     fun onSetDeliveryStatus(status: DeliveryStatus) {
-        runAction("تغییر وضعیت ارسال انجام نشد.") {
+        runAction("تغییر وضعیت ارسال انجام نشد؛ سند پیش‌نویس یا لغوشده ارسال‌شده نمی‌شود.") {
             setDeliveryStatus(invoiceId, status)
         }
     }

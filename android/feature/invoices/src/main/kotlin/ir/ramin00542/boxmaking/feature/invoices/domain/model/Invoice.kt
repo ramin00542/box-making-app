@@ -35,16 +35,27 @@ enum class InvoiceStatus(val value: String, val label: String) {
     }
 }
 
-/** نوع پرداخت ثبت‌شده در دفتر پرداخت سند. */
+/**
+ * نوع پرداخت ثبت‌شده در دفتر پرداخت سند. [ADJUSTMENT] پرداخت تازه‌ای
+ * نیست که کاربر انتخاب کند؛ ردیف تطبیق دفتر است: پرداخت اولیه یا
+ * قدیمیِ بدون ردیف دفتر و اصلاح «پرداخت‌شده تا حالا» در فرم با همین
+ * نوع در دفتر می‌نشیند تا جمع دفتر همیشه با پرداخت‌شده سند یکی باشد
+ * و هیچ پرداختی بیرون دفتر نماند. مبلغ ردیف تعدیل می‌تواند منفی
+ * باشد (کم‌کردن پرداخت‌شده) و در دریافتی دوره همان‌طور کم می‌شود.
+ */
 enum class PaymentType(val value: String, val label: String) {
     CASH("cash", "نقدی"),
     TRANSFER("transfer", "کارت‌به‌کارت یا حواله"),
     CHECK("check", "چک"),
+    ADJUSTMENT("adjustment", "تعدیل پرداخت"),
     ;
 
     companion object {
         fun fromValue(value: String?): PaymentType? =
             entries.firstOrNull { it.value == value }
+
+        /** نوع‌هایی که کاربر هنگام ثبت پرداخت تازه انتخاب می‌کند. */
+        val selectable: List<PaymentType> = listOf(CASH, TRANSFER, CHECK)
     }
 }
 
@@ -426,6 +437,135 @@ fun deriveStatus(choice: InvoiceStatus, total: Long, paidAmount: Long): InvoiceS
         paidAmount > 0 -> InvoiceStatus.PARTIAL
         else -> InvoiceStatus.ISSUED
     }
+
+/**
+ * درصد پرداخت‌شده صحیح برای نمایش کارت و جزئیات، با گردکردن نیم به
+ * بالا روی عددهای صحیح تا خطای شناور درصد را یک واحد کم نشان ندهد
+ * (مثل ۲۹٪ که ۲۸ دیده می‌شد). تا وقتی مانده هست درصد از ۹۹ بیشتر
+ * نمی‌شود و تسویه کامل دقیقاً ۱۰۰ است؛ جمع کل صفر یا پرداخت صفر،
+ * صفر درصد است.
+ */
+fun paidPercentInt(paidAmount: Long, total: Long): Int {
+    if (total <= 0L || paidAmount <= 0L) return 0
+    if (paidAmount >= total) return 100
+    val percent = (BigInteger.valueOf(paidAmount) *
+        BigInteger.valueOf(100) +
+        BigInteger.valueOf(total) / BigInteger.TWO) /
+        BigInteger.valueOf(total)
+    return percent.toInt().coerceIn(0, 99)
+}
+
+/** سند می‌تواند پرداخت تازه بگیرد؟ فقط فاکتور صادرشده، نه پیش‌فاکتور و پیش‌نویس و لغوشده. */
+fun Invoice.canAcceptPayment(): Boolean =
+    type == InvoiceType.INVOICE &&
+        (status == InvoiceStatus.ISSUED ||
+            status == InvoiceStatus.PARTIAL ||
+            status == InvoiceStatus.PAID)
+
+/**
+ * ردیف‌های دفتری لازم هنگام ذخیره فرم تا جمع دفتر پرداخت همیشه با
+ * «پرداخت‌شده تا حالا» یکی شود و هیچ پرداختی بیرون دفتر نماند:
+ * - شکاف قدیمی ([existingPaidAmount] منهای جمع دفتر) با ردیف تعدیل
+ *   در تاریخ صدور سند پر می‌شود؛ این همان پرداخت اولیه یا قدیمیِ
+ *   بدون ردیف است و دوباره شمرده نمی‌شود چون فقط اختلافش می‌آید.
+ * - تغییر تازه کاربر نسبت به پرداخت قبلی، برای سند تازه پرداخت
+ *   اولیه نقدی در تاریخ صدور و برای سند موجود ردیف امروز است؛
+ *   افزایش نقدی و کاهش تعدیل منفی است تا دریافتی دوره اصلاح شود.
+ * داده موجود دست نمی‌خورد: پرداخت قبلی و مانده همان می‌مانند و فقط
+ * ردیف‌های گمشده به دفتر اضافه می‌شوند.
+ */
+fun paymentLedgerAdjustments(
+    isNew: Boolean,
+    existingPaidAmount: Long,
+    ledgerSum: Long,
+    newPaidAmount: Long,
+    issuedAt: Long,
+    now: Long,
+): List<InvoicePayment> {
+    val rows = mutableListOf<InvoicePayment>()
+    if (!isNew) {
+        val legacyGap = existingPaidAmount - ledgerSum
+        if (legacyGap != 0L) {
+            rows += InvoicePayment(
+                amount = legacyGap,
+                type = PaymentType.ADJUSTMENT,
+                paidAt = if (issuedAt > 0L) issuedAt else now,
+                createdAt = now,
+            )
+        }
+    }
+    val userChange = if (isNew) {
+        newPaidAmount
+    } else {
+        newPaidAmount - existingPaidAmount
+    }
+    if (userChange != 0L) {
+        rows += InvoicePayment(
+            amount = userChange,
+            type = if (userChange > 0L) {
+                PaymentType.CASH
+            } else {
+                PaymentType.ADJUSTMENT
+            },
+            paidAt = if (isNew && issuedAt > 0L) issuedAt else now,
+            createdAt = now,
+        )
+    }
+    return rows
+}
+
+/**
+ * خطای ترکیب ناسازگار نوع و وضعیت و ارسال و پرداخت هنگام ذخیره فرم.
+ * پرداخت فقط روی فاکتور صادرشده معنا دارد؛ پیش‌فاکتور و پیش‌نویس و
+ * لغوشده پرداخت تازه نمی‌گیرند و سند پرداخت‌شده با تبدیل یا لغو از
+ * گزارش مالی بیرون نمی‌رود. ارسال‌شده هم روی پیش‌نویس و لغوشده
+ * نمی‌نشیند. داده موجودِ ناسازگار خودکار حذف یا عوض نمی‌شود: اگر
+ * سند از قبل همین ترکیب را داشته و پرداختش بیشتر نشده باشد، ویرایش
+ * بقیه فیلدها و کم‌کردن پرداخت مجاز است تا کاربر خودش اصلاحش کند؛
+ * فقط اقدام تازه‌ای که ناسازگاری را می‌سازد یا بدتر می‌کند بسته است.
+ */
+fun invoiceCombinationErrors(
+    type: InvoiceType,
+    statusChoice: InvoiceStatus,
+    deliveryStatus: DeliveryStatus,
+    paidAmount: Long,
+    existing: Invoice?,
+): Map<String, String> {
+    val errors = mutableMapOf<String, String>()
+    val eligibleForPayment = type == InvoiceType.INVOICE &&
+        statusChoice == InvoiceStatus.ISSUED
+    if (paidAmount > 0L && !eligibleForPayment) {
+        val existingIneligible = existing != null &&
+            (existing.type != InvoiceType.INVOICE ||
+                existing.status == InvoiceStatus.DRAFT ||
+                existing.status == InvoiceStatus.CANCELLED)
+        val legacyUnchangedOrReduced = existingIneligible &&
+            existing != null && paidAmount <= existing.paidAmount
+        if (!legacyUnchangedOrReduced) {
+            errors["paidAmount"] =
+                "برای پیش‌فاکتور، پیش‌نویس یا سند لغوشده پرداخت ثبت " +
+                    "نمی‌شود؛ اول سند را به فاکتور صادرشده تبدیل کن. " +
+                    "سند پرداخت‌شده هم تا پرداختش هست به پیش‌فاکتور، " +
+                    "پیش‌نویس یا لغوشده برنمی‌گردد تا پرداختش از " +
+                    "گزارش مالی حذف نشود."
+        }
+    }
+    if (deliveryStatus == DeliveryStatus.SENT &&
+        (statusChoice == InvoiceStatus.DRAFT ||
+            statusChoice == InvoiceStatus.CANCELLED)
+    ) {
+        val legacySent = existing != null &&
+            existing.deliveryStatus == DeliveryStatus.SENT &&
+            (existing.status == InvoiceStatus.DRAFT ||
+                existing.status == InvoiceStatus.CANCELLED)
+        if (!legacySent) {
+            errors["deliveryStatus"] =
+                "سند پیش‌نویس یا لغوشده ارسال‌شده نمی‌شود؛ اول سند " +
+                    "را صادر کن یا وضعیت ارسال را «ارسال نشده» بگذار."
+        }
+    }
+    return errors
+}
 
 /**
  * شماره پیشنهادی بعدی از شماره‌های موجود؛ فقط برای ساخت شمارنده آغازین.

@@ -14,8 +14,8 @@ android {
         applicationId = "ir.ramin00542.boxmaking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.10.6"
+        versionCode = 32
+        versionName = "0.10.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -114,4 +114,6 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+
+    testImplementation(libs.junit)
 }

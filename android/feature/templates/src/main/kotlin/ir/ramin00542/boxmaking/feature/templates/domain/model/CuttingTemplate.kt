@@ -37,7 +37,7 @@ data class CuttingTemplate(
     val name: String,
     val customerName: String? = null,
     val customerId: Long? = null,
-    /** نام نمایشی مشتری ثبت‌شده (برند یا نام) برای کارت؛ از اتصال خوانده می‌شود. */
+    /** نام نمایشی مشتری ثبت‌شده («نام · برند») برای کارت؛ از اتصال خوانده می‌شود. */
     val customerLabel: String? = null,
     val boxType: String,
     /** نوع تیغه قالب برش؛ null یعنی ثبت نشده. */

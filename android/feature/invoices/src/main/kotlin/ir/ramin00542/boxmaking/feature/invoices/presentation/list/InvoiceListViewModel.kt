@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.list
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,25 +77,48 @@ fun List<InvoiceListItem>.filterByQuickFilter(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class InvoiceListViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     observeInvoices: ObserveInvoicesUseCase,
     observeOpenRemaining: ObserveOpenRemainingUseCase,
 ) : ViewModel() {
 
-    private val filter = MutableStateFlow(InvoiceFilter())
+    // جستجو و فیلترها در SavedStateHandle می‌مانند تا مرگ پروسه در
+    // پس‌زمینه آن‌ها را بی‌صدا پاک نکند.
+    private val restoredQuery: String =
+        savedStateHandle.get<String>(KEY_QUERY).orEmpty()
+    private val restoredStatus: InvoiceStatus? = InvoiceStatus.entries
+        .firstOrNull { it.name == savedStateHandle.get<String>(KEY_STATUS) }
+    private val restoredType: InvoiceType? = InvoiceType.entries
+        .firstOrNull { it.name == savedStateHandle.get<String>(KEY_TYPE) }
+    private val restoredDelivery: DeliveryStatus? = DeliveryStatus.entries
+        .firstOrNull { it.name == savedStateHandle.get<String>(KEY_DELIVERY) }
+    private val restoredQuick: InvoiceQuickFilter = InvoiceQuickFilter.entries
+        .firstOrNull { it.name == savedStateHandle.get<String>(KEY_QUICK) }
+        ?: InvoiceQuickFilter.ALL
 
-    private val _searchQuery = MutableStateFlow("")
+    private val filter = MutableStateFlow(
+        InvoiceFilter(
+            query = restoredQuery,
+            status = restoredStatus,
+            type = restoredType,
+            deliveryStatus = restoredDelivery,
+            quickFilter = restoredQuick,
+        ),
+    )
+
+    private val _searchQuery = MutableStateFlow(restoredQuery)
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _statusFilter = MutableStateFlow<InvoiceStatus?>(null)
+    private val _statusFilter = MutableStateFlow(restoredStatus)
     val statusFilter: StateFlow<InvoiceStatus?> = _statusFilter.asStateFlow()
 
-    private val _typeFilter = MutableStateFlow<InvoiceType?>(null)
+    private val _typeFilter = MutableStateFlow(restoredType)
     val typeFilter: StateFlow<InvoiceType?> = _typeFilter.asStateFlow()
 
-    private val _deliveryFilter = MutableStateFlow<DeliveryStatus?>(null)
+    private val _deliveryFilter = MutableStateFlow(restoredDelivery)
     val deliveryFilter: StateFlow<DeliveryStatus?> = _deliveryFilter.asStateFlow()
 
-    private val _quickFilter = MutableStateFlow(InvoiceQuickFilter.ALL)
+    private val _quickFilter = MutableStateFlow(restoredQuick)
     val quickFilter: StateFlow<InvoiceQuickFilter> = _quickFilter.asStateFlow()
 
     val uiState: StateFlow<InvoiceListUiState> = combine(
@@ -130,27 +154,40 @@ class InvoiceListViewModel @Inject constructor(
     )
 
     fun onSearchQueryChange(query: String) {
+        savedStateHandle[KEY_QUERY] = query
         _searchQuery.value = query
         filter.value = filter.value.copy(query = query)
     }
 
     fun onStatusFilterChange(status: InvoiceStatus?) {
+        savedStateHandle[KEY_STATUS] = status?.name
         _statusFilter.value = status
         filter.value = filter.value.copy(status = status)
     }
 
     fun onTypeFilterChange(type: InvoiceType?) {
+        savedStateHandle[KEY_TYPE] = type?.name
         _typeFilter.value = type
         filter.value = filter.value.copy(type = type)
     }
 
     fun onDeliveryFilterChange(deliveryStatus: DeliveryStatus?) {
+        savedStateHandle[KEY_DELIVERY] = deliveryStatus?.name
         _deliveryFilter.value = deliveryStatus
         filter.value = filter.value.copy(deliveryStatus = deliveryStatus)
     }
 
     fun onQuickFilterChange(quickFilter: InvoiceQuickFilter) {
+        savedStateHandle[KEY_QUICK] = quickFilter.name
         _quickFilter.value = quickFilter
         filter.value = filter.value.copy(quickFilter = quickFilter)
+    }
+
+    private companion object {
+        const val KEY_QUERY = "invoice_list_query"
+        const val KEY_STATUS = "invoice_list_status"
+        const val KEY_TYPE = "invoice_list_type"
+        const val KEY_DELIVERY = "invoice_list_delivery"
+        const val KEY_QUICK = "invoice_list_quick"
     }
 }

@@ -6,6 +6,7 @@ import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateValidator
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /** مشاهده فهرست قالب‌ها با جستجو. */
@@ -31,10 +32,17 @@ class GetTemplateUseCase @Inject constructor(
     suspend operator fun invoke(id: Long): CuttingTemplate? = repository.getTemplate(id)
 }
 
-/** نتیجه ذخیره قالب: یا موفق است یا خطای فیلدها را برمی‌گرداند. */
+/** نتیجه ذخیره قالب: موفق، خطای فیلد، یا خطای دیتابیس با پیام کاربر. */
 sealed interface SaveTemplateResult {
     data class Success(val template: CuttingTemplate) : SaveTemplateResult
     data class Invalid(val fieldErrors: Map<String, String>) : SaveTemplateResult
+    data class Failure(val message: String) : SaveTemplateResult
+}
+
+/** نتیجه حذف قالب؛ عکس فقط بعد از Success پاک می‌شود. */
+sealed interface DeleteTemplateResult {
+    data object Success : DeleteTemplateResult
+    data class Failure(val message: String) : DeleteTemplateResult
 }
 
 /**
@@ -61,7 +69,15 @@ class SaveTemplateUseCase @Inject constructor(
         )
         val errors = TemplateValidator.validate(cleaned).toMutableMap()
         if ("code" !in errors) {
-            val existing = repository.findByCode(cleaned.code)
+            val existing = try {
+                repository.findByCode(cleaned.code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return SaveTemplateResult.Failure(
+                    "خواندن قالب‌ها انجام نشد؛ دوباره تلاش کن.",
+                )
+            }
             if (existing != null && existing.id != cleaned.id) {
                 errors["code"] = "این کد قبلاً برای قالب دیگری ثبت شده است."
             }
@@ -73,6 +89,14 @@ class SaveTemplateUseCase @Inject constructor(
             // نقض یکتایی بین بررسی و ذخیره نباید اپ را بخواباند.
             return SaveTemplateResult.Invalid(
                 mapOf("code" to "این کد قبلاً برای قالب دیگری ثبت شده است."),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // پر بودن حافظه یا خطای دیتابیس کرش نمی‌دهد؛ فرم و پیش‌نویس
+            // سر جایشان می‌مانند تا کاربر دوباره تلاش کند.
+            return SaveTemplateResult.Failure(
+                "ذخیره قالب انجام نشد؛ حافظه گوشی را بررسی کن و دوباره تلاش کن.",
             )
         }
         return if (saved == null) {
@@ -89,7 +113,18 @@ class SaveTemplateUseCase @Inject constructor(
 class DeleteTemplateUseCase @Inject constructor(
     private val repository: CuttingTemplateRepository,
 ) {
-    suspend operator fun invoke(template: CuttingTemplate) = repository.deleteTemplate(template)
+    suspend operator fun invoke(
+        template: CuttingTemplate,
+    ): DeleteTemplateResult = try {
+        repository.deleteTemplate(template)
+        DeleteTemplateResult.Success
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        DeleteTemplateResult.Failure(
+            "حذف قالب انجام نشد؛ قالب و عکسش سر جایشان ماندند.",
+        )
+    }
 }
 
 /** مشاهده مشتری‌های ثبت‌شده برای انتخاب در فرم قالب. */
@@ -104,8 +139,13 @@ class ObserveCustomerOptionsUseCase @Inject constructor(
 class SetTemplatePhotoPathUseCase @Inject constructor(
     private val repository: CuttingTemplateRepository,
 ) {
-    suspend operator fun invoke(id: Long, photoPath: String?): Boolean =
+    suspend operator fun invoke(id: Long, photoPath: String?): Boolean = try {
         repository.setTemplatePhotoPath(id, photoPath)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
 }
 
 /**
@@ -115,6 +155,11 @@ class SetTemplatePhotoPathUseCase @Inject constructor(
 class SetTemplateStarredUseCase @Inject constructor(
     private val repository: CuttingTemplateRepository,
 ) {
-    suspend operator fun invoke(id: Long, isStarred: Boolean): Boolean =
+    suspend operator fun invoke(id: Long, isStarred: Boolean): Boolean = try {
         repository.setTemplateStarred(id, isStarred)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
 }

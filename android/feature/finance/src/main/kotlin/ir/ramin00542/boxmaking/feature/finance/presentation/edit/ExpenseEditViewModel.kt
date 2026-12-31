@@ -57,6 +57,8 @@ data class ExpenseEditUiState(
     val receiptPhotoPath: String? = null,
     val notes: String = "",
     val isRecurring: Boolean = false,
+    /** نمونه ساخته‌شده از خرج تکرارشونده است؛ شماره چک تازه‌اش اختیاری است. */
+    val isRecurringInstance: Boolean = false,
     val recurringDayText: String = "",
     val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val data: FinanceData = FinanceData(),
@@ -69,7 +71,7 @@ data class ExpenseEditUiState(
 
 @HiltViewModel
 class ExpenseEditViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     observeData: ObserveFinanceDataUseCase,
     private val getExpense: GetExpenseUseCase,
     private val saveExpense: SaveExpenseUseCase,
@@ -80,6 +82,10 @@ class ExpenseEditViewModel @Inject constructor(
     private val expenseId: Long =
         savedStateHandle.get<Long>(ARG_EXPENSE_ID) ?: 0L
     private var existing: Expense? = null
+
+    /** پیش‌نویس فرم از SavedStateHandle تا مرگ پروسه فرم را از دست ندهد. */
+    private val restoredDraftText: String? =
+        savedStateHandle.get<String>(KEY_DRAFT)
     private val photoPathsSeen = mutableSetOf<String>()
 
     private val local = MutableStateFlow(
@@ -110,6 +116,9 @@ class ExpenseEditViewModel @Inject constructor(
     )
 
     init {
+        if (expenseId == 0L) {
+            applyRestoredDraft()
+        }
         if (expenseId != 0L) {
             viewModelScope.launch {
                 val expense = getExpense(expenseId)
@@ -147,14 +156,47 @@ class ExpenseEditViewModel @Inject constructor(
                             receiptPhotoPath = expense.receiptPhotoPath,
                             notes = expense.notes.orEmpty(),
                             isRecurring = expense.isRecurring,
+                            isRecurringInstance =
+                                expense.recurringSourceId != null &&
+                                    !expense.isRecurring,
                             recurringDayText =
                                 expense.recurringDay?.toString().orEmpty(),
                         )
                     }
                 }
                 initialState = local.value
+                if (expense != null) applyRestoredDraft()
             }
         }
+    }
+
+    /** پیش‌نویس برگشته از مرگ پروسه روی فرم می‌نشیند و تغییرش هشدار دارد. */
+    private fun applyRestoredDraft() {
+        val text = restoredDraftText ?: return
+        val draft = decodeExpenseDraft(text, local.value) ?: return
+        val initial = initialState
+        local.value = draft.copy(
+            isLoading = false,
+            isSaving = false,
+            isSaved = false,
+            fieldErrors = emptyMap(),
+            isDirty = initial == null ||
+                draft.normalized() != initial.normalized(),
+        )
+        draft.receiptPhotoPath?.let { photoPathsSeen += it }
+    }
+
+    private fun persistDraft() {
+        savedStateHandle[KEY_DRAFT] = encodeExpenseDraft(local.value)
+    }
+
+    private fun clearDraft() {
+        savedStateHandle.remove<String>(KEY_DRAFT)
+    }
+
+    /** انصراف از فرم: پیش‌نویس پاک می‌شود تا برگشت بعدی فرم تازه بیاید. */
+    fun onDiscardForm() {
+        clearDraft()
     }
 
     fun update(transform: (ExpenseEditUiState) -> ExpenseEditUiState) {
@@ -167,6 +209,7 @@ class ExpenseEditViewModel @Inject constructor(
                     next.normalized() != initial.normalized(),
             )
         }
+        persistDraft()
     }
 
     private fun ExpenseEditUiState.normalized(): ExpenseEditUiState = copy(
@@ -266,6 +309,7 @@ class ExpenseEditViewModel @Inject constructor(
                     photoPathsSeen
                         .filter { it != kept }
                         .forEach { deleteWorkshopPhotoFile(application, it) }
+                    clearDraft()
                     local.update { it.copy(isSaving = false, isSaved = true) }
                 }
                 is SaveExpenseResult.Invalid ->
@@ -278,5 +322,85 @@ class ExpenseEditViewModel @Inject constructor(
 
     companion object {
         const val ARG_EXPENSE_ID = "expenseId"
+        private const val KEY_DRAFT = "expense_edit_draft"
     }
+}
+
+/**
+ * کدگذاری پیش‌نویس فرم خرج برای SavedStateHandle؛ فیلدها با طولشان
+ * پشت سر هم می‌آیند تا هر متنی سالم برگردد. داده مالی و واحد پول و
+ * شناسه خرج از وضعیت پایه می‌آید.
+ */
+fun encodeExpenseDraft(state: ExpenseEditUiState): String {
+    val fields = listOf(
+        state.title,
+        state.amountText,
+        state.categoryName,
+        state.newCategoryText,
+        state.bladeSelected.joinToString("\u0001"),
+        state.bladeOtherText,
+        state.expenseAtMillis?.toString().orEmpty(),
+        state.paymentType.name,
+        state.checkNumber,
+        state.checkDueAtMillis?.toString().orEmpty(),
+        state.customerId?.toString().orEmpty(),
+        state.customerName.orEmpty(),
+        state.templateId?.toString().orEmpty(),
+        state.templateName.orEmpty(),
+        state.invoiceId?.toString().orEmpty(),
+        state.invoiceNumber.orEmpty(),
+        state.receiptPhotoPath.orEmpty(),
+        state.notes,
+        state.isRecurring.toString(),
+        state.recurringDayText,
+        state.isRecurringInstance.toString(),
+    )
+    return fields.joinToString("") { "${it.length}:${it}" }
+}
+
+/** خواندن پیش‌نویس فرم خرج؛ متن خراب یا ناقص null است. */
+fun decodeExpenseDraft(
+    text: String,
+    base: ExpenseEditUiState,
+): ExpenseEditUiState? {
+    val fields = mutableListOf<String>()
+    var index = 0
+    while (index < text.length) {
+        val colon = text.indexOf(':', index)
+        if (colon < 0) return null
+        val length = text.substring(index, colon).toIntOrNull() ?: return null
+        val start = colon + 1
+        if (length < 0 || start + length > text.length) return null
+        fields += text.substring(start, start + length)
+        index = start + length
+    }
+    if (fields.size != 21) return null
+    val paymentIndex = ExpensePaymentType.entries
+        .indexOfFirst { it.name == fields[7] }
+    if (paymentIndex < 0) return null
+    return base.copy(
+        title = fields[0],
+        amountText = fields[1],
+        categoryName = fields[2],
+        newCategoryText = fields[3],
+        bladeSelected = fields[4].split("\u0001")
+            .filter { it.isNotBlank() }.toSet(),
+        bladeOtherText = fields[5],
+        expenseAtMillis = fields[6].toLongOrNull(),
+        paymentType = ExpensePaymentType.entries[paymentIndex],
+        checkNumber = fields[8],
+        checkDueAtMillis = fields[9].toLongOrNull(),
+        customerId = fields[10].toLongOrNull(),
+        customerName = fields[11].ifBlank { null },
+        templateId = fields[12].toLongOrNull(),
+        templateName = fields[13].ifBlank { null },
+        invoiceId = fields[14].toLongOrNull(),
+        invoiceNumber = fields[15].ifBlank { null },
+        receiptPhotoPath = fields[16].ifBlank { null },
+        notes = fields[17],
+        isRecurring = fields[18].toBooleanStrictOrNull() ?: base.isRecurring,
+        recurringDayText = fields[19],
+        isRecurringInstance = fields[20].toBooleanStrictOrNull()
+            ?: base.isRecurringInstance,
+    )
 }

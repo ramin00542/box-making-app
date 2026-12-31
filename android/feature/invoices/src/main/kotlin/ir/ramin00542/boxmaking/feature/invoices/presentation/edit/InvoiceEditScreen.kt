@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
@@ -97,11 +99,20 @@ fun InvoiceEditRoute(
         .collectAsStateWithLifecycle()
     val templateOptions by viewModel.templateOptions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    // برگشت فقط یک بار: اگر کاربر در مکث «ذخیره شد» خودش برگردد،
+    // برگشت زمان‌دار دوم صفحه قبلی را هم نمی‌بندد.
+    var navigatedBack by remember { mutableStateOf(false) }
+    val navigateBackOnce: () -> Unit = {
+        if (!navigatedBack) {
+            navigatedBack = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isSaved) {
         // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
         if (uiState.isSaved) {
             kotlinx.coroutines.delay(650)
-            onBack()
+            navigateBackOnce()
         }
     }
     InvoiceEditScreen(
@@ -126,7 +137,7 @@ fun InvoiceEditRoute(
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,
         customerInfo = customerExportInfo,
-        onBack = onBack,
+        onBack = navigateBackOnce,
     )
 }
 
@@ -155,9 +166,9 @@ fun InvoiceEditScreen(
     customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
     onBack: () -> Unit,
 ) {
-    var showDiscardConfirm by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-    var showPreview by remember { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
+    var showPreview by rememberSaveable { mutableStateOf(false) }
     var showCustomerPicker by remember { mutableStateOf(false) }
     var showTemplateMultiPicker by remember { mutableStateOf(false) }
     if (showPreview) {
@@ -168,6 +179,20 @@ fun InvoiceEditScreen(
             onDismiss = { showPreview = false },
             onShareTextWithFileChange = onShareTextWithFileChange,
             customerInfo = customerInfo,
+            // اشتراک فقط از سند ذخیره‌شده و داده تازه است؛ پیش‌نمایش
+            // فرم ذخیره‌نشده ممکن است ناقص باشد و مانده کل مشتری در
+            // آن سند تازه یا تغییرها را ندارد.
+            shareBlockedReason = if (uiState.isNew || uiState.isDirty) {
+                "این پیش‌نمایش از فرم ذخیره‌نشده است و ممکن است ناقص " +
+                    "باشد؛ اشتراک‌گذاری فقط بعد از ذخیره سند و با " +
+                    "مانده کل تازه مشتری انجام می‌شود."
+            } else {
+                null
+            },
+            onSaveBeforeShare = {
+                showPreview = false
+                onSave()
+            },
         )
     }
     if (showCustomerPicker) {
@@ -237,10 +262,14 @@ fun InvoiceEditScreen(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
+            pill = true,
             title = if (uiState.isNew) "فاکتور تازه" else "ویرایش فاکتور",
             subtitle = "سند، ردیف‌ها و مبلغ‌ها",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -485,6 +514,9 @@ fun InvoiceEditScreen(
                         onUpdate { it.copy(deliveryStatus = DeliveryStatus.entries[index]) }
                     },
                 )
+                uiState.fieldErrors["deliveryStatus"]?.let { deliveryError ->
+                    Text(text = deliveryError, color = WorkshopColors.Danger)
+                }
             }
 
             FormSection(title = "ردیف‌های کالا / خدمت") {
@@ -636,6 +668,10 @@ fun InvoiceEditScreen(
                             label = "پرداخت‌شده تا حالا",
                             value = uiState.paidAmount,
                             error = uiState.fieldErrors["paidAmount"],
+                            helper = "با ذخیره، اختلافش با دفتر پرداخت " +
+                                "ردیف دفتر می‌گیرد؛ پرداخت‌های بعدی را " +
+                                "از جزئیات سند ثبت کن. پیش‌فاکتور و " +
+                                "پیش‌نویس و لغوشده پرداخت نمی‌گیرند.",
                             placeholder = "۰",
                             keyboardType = KeyboardType.Number,
                             onValueChange = { value ->

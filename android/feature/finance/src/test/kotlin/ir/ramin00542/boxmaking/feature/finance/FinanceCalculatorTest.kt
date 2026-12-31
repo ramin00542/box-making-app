@@ -21,6 +21,9 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriodRange
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceSummary
 import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
+import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditUiState
+import ir.ramin00542.boxmaking.feature.finance.presentation.edit.decodeExpenseDraft
+import ir.ramin00542.boxmaking.feature.finance.presentation.edit.encodeExpenseDraft
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1242,5 +1245,134 @@ class FinanceCalculatorTest {
                 FinanceCalculator.settlementPercentBasisPoints(0L, 0L),
             ),
         )
+    }
+
+    @Test
+    fun `حلقه تسویه با مانده صد درصد دیده نمی‌شود`() {
+        // ۹۹٫۹۹٪ واقعی با مانده غیرصفر نباید ۱۰۰٫۰٪ دیده شود.
+        val basisPoints = FinanceCalculator
+            .settlementPercentBasisPoints(9_999L, 10_000L)
+        assertEquals("۹۹٫۹٪", FinanceCalculator.formatProfitPercent(basisPoints))
+        assertEquals(
+            "۱۰۰٫۰٪",
+            FinanceCalculator.formatProfitPercent(
+                FinanceCalculator.settlementPercentBasisPoints(10_000L, 10_000L),
+            ),
+        )
+    }
+
+    @Test
+    fun `چرخ ماه بیرون بازه ماه انتخابی را دارد و برچسب درست است`() {
+        val options = FinanceCalculator.monthWheelOptionsForSelection(
+            todayYear = 1405,
+            todayMonth = 10,
+            selectedYear = 1402,
+            selectedMonth = 3,
+            radius = 36,
+        )
+        val index = FinanceCalculator.monthWheelIndex(options, 1402, 3)
+        assertTrue(index >= 0)
+        assertEquals("خرداد ۱۴۰۲", options[index].label)
+        // داخل بازه همان چرخ دور ماه جاری می‌ماند.
+        val inside = FinanceCalculator.monthWheelOptionsForSelection(
+            todayYear = 1405,
+            todayMonth = 10,
+            selectedYear = 1405,
+            selectedMonth = 9,
+            radius = 36,
+        )
+        assertEquals(
+            FinanceCalculator.monthWheelOptions(1405, 10, radius = 36),
+            inside,
+        )
+    }
+
+    @Test
+    fun `برچسب نمودار ماهانه سال دارد`() {
+        // شش ماه تا فروردین ۱۴۰۶ از مرز سال رد می‌شود.
+        val points = FinanceCalculator.monthlyPoints(
+            FinanceData(),
+            jalali(1406, 1, 15),
+            months = 6,
+            zone = zone,
+        )
+        assertEquals("آبان ۱۴۰۵", points.first().label)
+        assertEquals("فروردین ۱۴۰۶", points.last().label)
+        assertEquals("آذر", points[1].label)
+    }
+
+    @Test
+    fun `نمونه تکرارشونده چکی بدون شماره چک ویرایش‌پذیر است`() {
+        val definition = expense(
+            id = 5,
+            amount = 2_000_000,
+            at = jalali(1405, 9, 1),
+            category = "اجاره",
+            isRecurring = true,
+            recurringDay = 1,
+        ).copy(
+            paymentType = ExpensePaymentType.CHECK,
+            checkNumber = "123",
+            checkDueAt = jalali(1405, 9, 1),
+        )
+        val now = jalali(1405, 10, 10)
+        val instance = FinanceCalculator.recurringInstanceForCurrentMonth(
+            FinanceData(expenses = listOf(definition)),
+            definition,
+            now,
+            zone,
+        )!!
+        assertEquals(ExpensePaymentType.CHECK, instance.paymentType)
+        assertNull(instance.checkNumber)
+        // ویرایش نمونه بدون شماره چک خطا نمی‌دهد.
+        assertFalse(
+            ExpenseValidator.validate(instance.copy(title = "اجاره تازه"))
+                .containsKey("checkNumber"),
+        )
+        // خرج عادی و تعریف تکرارشونده همچنان شماره چک می‌خواهند.
+        assertTrue(
+            ExpenseValidator.validate(
+                instance.copy(recurringSourceId = null),
+            ).containsKey("checkNumber"),
+        )
+        assertTrue(
+            ExpenseValidator.validate(
+                definition.copy(checkNumber = null),
+            ).containsKey("checkNumber"),
+        )
+    }
+
+    @Test
+    fun `پیش‌نویس فرم خرج سالم برمی‌گردد`() {
+        val state = ExpenseEditUiState(
+            expenseId = 4,
+            title = "اجاره: کارگاه",
+            amountText = "2000000",
+            categoryName = "اجاره",
+            bladeSelected = setOf("تیغ", "زینک"),
+            bladeOtherText = "برش",
+            expenseAtMillis = 123_456,
+            paymentType = ExpensePaymentType.CHECK,
+            checkNumber = "999",
+            checkDueAtMillis = 234_567,
+            customerId = 3,
+            customerName = "مشتری الف",
+            notes = "یادداشت\nخط دوم",
+            isRecurring = true,
+            recurringDayText = "1",
+        )
+        val restored = decodeExpenseDraft(
+            encodeExpenseDraft(state),
+            ExpenseEditUiState(expenseId = 4),
+        )!!
+        assertEquals(state.title, restored.title)
+        assertEquals(state.amountText, restored.amountText)
+        assertEquals(state.bladeSelected, restored.bladeSelected)
+        assertEquals(state.paymentType, restored.paymentType)
+        assertEquals(state.checkNumber, restored.checkNumber)
+        assertEquals(state.customerId, restored.customerId)
+        assertEquals(state.notes, restored.notes)
+        assertEquals(state.isRecurring, restored.isRecurring)
+        assertNull(decodeExpenseDraft("خراب", ExpenseEditUiState()))
     }
 }

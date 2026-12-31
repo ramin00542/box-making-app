@@ -10,6 +10,7 @@ import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.toDisplayMoneyValue
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
@@ -28,6 +29,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.AddQuickCustomerUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.GetInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerExportInfoUseCase
@@ -109,11 +111,23 @@ data class InvoiceEditUiState(
 ) {
     val isNew: Boolean get() = invoiceId == 0L
 
-    /** ردیف‌های فرم به مدل دامنه با واحد نمایشی، برای جمع زنده. */
-    val displayItems: List<InvoiceItem>
+    /**
+     * مبلغ متن فرم (واحد نمایشی) به تومان ذخیره‌شده برای جمع زنده.
+     * مبلغ ریالی غیرمضرب ۱۰ هنگام تایپ بریده می‌شود و خطای دقیقش
+     * هنگام ذخیره می‌آید؛ جمع زنده همیشه روی تومان حساب می‌شود تا
+     * گردکردن درصدها با مبلغ ذخیره‌شده یکی باشد و اختلاف چند ریالی
+     * بین جمع زنده و ذخیره پیش نیاید.
+     */
+    private fun displayToToman(raw: String): Long {
+        val value = safeLong(raw)
+        return if (currencyUnit == CurrencyUnit.RIAL) value / 10 else value
+    }
+
+    /** ردیف‌های فرم به مدل دامنه با تومان ذخیره‌شده، برای جمع زنده. */
+    private val tomanItems: List<InvoiceItem>
         get() = rows.mapNotNull { row ->
             val quantity = safeLong(row.quantity)
-            val price = safeLong(row.unitPrice)
+            val price = displayToToman(row.unitPrice)
             if (quantity <= 0 || quantity > Int.MAX_VALUE || price < 0) {
                 null
             } else {
@@ -126,7 +140,8 @@ data class InvoiceEditUiState(
                     unitDiscountMode = row.unitDiscountMode,
                     unitDiscountValue = when (row.unitDiscountMode) {
                         UnitDiscountMode.AMOUNT ->
-                            safeLong(row.unitDiscountText).coerceAtLeast(0)
+                            displayToToman(row.unitDiscountText)
+                                .coerceAtLeast(0)
                         UnitDiscountMode.PERCENT ->
                             (parseSurchargePercentText(row.unitDiscountText) ?: 0)
                                 .coerceAtLeast(0).toLong()
@@ -153,34 +168,38 @@ data class InvoiceEditUiState(
 
     // ترتیب محاسبه همان دامنه است: جمع ردیف‌ها، درصد اضافه، تخفیف کل،
     // هزینه اضافی، مالیات روی مبنای پس از تخفیف و هزینه اضافی، جمع کل.
-    // ورودی‌های فرم با واحد نمایشی‌اند و درصدها روی همان واحد هم همان
-    // مبلغ نمایشی را می‌دهند.
+    // محاسبه روی تومان ذخیره‌شده انجام و نتیجه با واحد نمایشی نشان
+    // داده می‌شود؛ در حالت ریال درصدها روی مبلغ ریالی گرد نمی‌شوند
+    // تا جمع زنده دقیقاً همان جمع ذخیره‌شده باشد.
     private val liveTotals
         get() = computeTotals(
-            items = displayItems,
-            discount = safeLong(discount).coerceAtLeast(0),
-            paidAmount = safeLong(paidAmount).coerceAtLeast(0),
+            items = tomanItems,
+            discount = displayToToman(discount).coerceAtLeast(0),
+            paidAmount = displayToToman(paidAmount).coerceAtLeast(0),
             surchargeBasisPoints = surchargeBasisPoints ?: 0,
-            extraFee = safeLong(extraFee).coerceAtLeast(0),
+            extraFee = displayToToman(extraFee).coerceAtLeast(0),
             vatEnabled = vatEnabled,
             vatBasisPoints = vatBasisPoints ?: DEFAULT_VAT_BASIS_POINTS,
         )
 
-    /** جمع زنده ردیف‌ها پس از تخفیف واحد هر ردیف. */
-    val subtotal: Long get() = liveTotals.subtotal
+    private fun Long.toDisplay(): Long = toDisplayMoneyValue(currencyUnit)
+
+    /** جمع زنده ردیف‌ها پس از تخفیف واحد هر ردیف، با واحد نمایشی. */
+    val subtotal: Long get() = liveTotals.subtotal.toDisplay()
     /** مبلغ درصد اضافه با واحد نمایشی فرم، برای نمایش زنده کنار درصد. */
-    val surchargeAmount: Long get() = liveTotals.surchargeAmount
+    val surchargeAmount: Long get() = liveTotals.surchargeAmount.toDisplay()
     /** تخفیف با واحد نمایشی فرم، برای نمایش در ترتیب محاسبه. */
-    val discountAmount: Long get() = safeLong(discount).coerceAtLeast(0)
-    val extraFeeAmount: Long get() = liveTotals.extraFee
-    val vatAmount: Long get() = liveTotals.vatAmount
-    val total: Long get() = liveTotals.total
-    val remaining: Long get() = liveTotals.remaining
+    val discountAmount: Long
+        get() = displayToToman(discount).coerceAtLeast(0).toDisplay()
+    val extraFeeAmount: Long get() = liveTotals.extraFee.toDisplay()
+    val vatAmount: Long get() = liveTotals.vatAmount.toDisplay()
+    val total: Long get() = liveTotals.total.toDisplay()
+    val remaining: Long get() = liveTotals.remaining.toDisplay()
 }
 
 @HiltViewModel
 class InvoiceEditViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val application: Application,
     private val getInvoice: GetInvoiceUseCase,
     private val saveInvoice: SaveInvoiceUseCase,
@@ -197,6 +216,14 @@ class InvoiceEditViewModel @Inject constructor(
     private val presetCustomerId: Long =
         savedStateHandle.get<Long>(ARG_CUSTOMER_ID) ?: 0L
     private var existing: Invoice? = null
+
+    /**
+     * پیش‌نویس فرم از SavedStateHandle؛ مرگ پروسه در پس‌زمینه فرم
+     * نیمه‌کاره را بی‌صدا از دست نمی‌دهد و با برگشت، همان فرم با
+     * هشدار تغییرات ذخیره‌نشده برمی‌گردد.
+     */
+    private val restoredDraftText: String? =
+        savedStateHandle.get<String>(KEY_DRAFT)
 
     /** مسیر عکس‌هایی که در همین نشست فرم کپی شده‌اند؛ برای پاک‌سازی. */
     private val sessionPhotoPaths = mutableSetOf<String>()
@@ -276,6 +303,7 @@ class InvoiceEditViewModel @Inject constructor(
                 }
                 // شماره پیشنهادی تغییر کاربر نیست؛ مبنای تشخیص تغییر است.
                 if (!_uiState.value.isDirty) initialState = _uiState.value
+                applyRestoredDraft()
             } else {
                 val invoice = getInvoice(invoiceId)
                 existing = invoice
@@ -345,8 +373,35 @@ class InvoiceEditViewModel @Inject constructor(
                     }
                 }
                 initialState = _uiState.value
+                if (invoice != null) applyRestoredDraft()
             }
         }
+    }
+
+    /** پیش‌نویس برگشته از مرگ پروسه روی فرم تازه یا سند خوانده‌شده می‌نشیند. */
+    private fun applyRestoredDraft() {
+        val text = restoredDraftText ?: return
+        val draft = decodeInvoiceDraft(text, _uiState.value) ?: return
+        val initial = initialState
+        draft.receiptPhotoPath
+            ?.takeIf { it != existing?.receiptPhotoPath }
+            ?.let { sessionPhotoPaths += it }
+        _uiState.value = draft.copy(
+            isLoading = false,
+            isSaving = false,
+            isSaved = false,
+            fieldErrors = emptyMap(),
+            isDirty = initial == null ||
+                draft.normalized() != initial.normalized(),
+        )
+    }
+
+    private fun persistDraft() {
+        savedStateHandle[KEY_DRAFT] = encodeInvoiceDraft(_uiState.value)
+    }
+
+    private fun clearDraft() {
+        savedStateHandle.remove<String>(KEY_DRAFT)
     }
 
     fun update(transform: (InvoiceEditUiState) -> InvoiceEditUiState) {
@@ -358,6 +413,7 @@ class InvoiceEditViewModel @Inject constructor(
                     next.normalized() != initial.normalized(),
             )
         }
+        persistDraft()
     }
 
     private fun InvoiceEditUiState.normalized(): InvoiceEditUiState = copy(
@@ -529,7 +585,7 @@ class InvoiceEditViewModel @Inject constructor(
             id = state.invoiceId,
             number = state.number.ifBlank { "—" },
             type = state.type,
-            status = state.statusChoice,
+            status = deriveStatus(state.statusChoice, totals.total, paid),
             issuedAt = state.issuedAtMillis,
             dueAt = state.dueAtMillis,
             customerId = state.customerId,
@@ -701,6 +757,7 @@ class InvoiceEditViewModel @Inject constructor(
                         .filter { it != state.receiptPhotoPath }
                         .forEach { deleteWorkshopPhotoFile(application, it) }
                     sessionPhotoPaths.clear()
+                    clearDraft()
                     _uiState.update { it.copy(isSaving = false, isSaved = true) }
                 }
                 is SaveInvoiceResult.Invalid ->
@@ -716,6 +773,7 @@ class InvoiceEditViewModel @Inject constructor(
      * قبلی سند سر جایش می‌ماند.
      */
     fun onDiscardForm() {
+        clearDraft()
         sessionPhotoPaths
             .filter { it != existing?.receiptPhotoPath }
             .forEach { deleteWorkshopPhotoFile(application, it) }
@@ -731,6 +789,7 @@ class InvoiceEditViewModel @Inject constructor(
     companion object {
         const val ARG_INVOICE_ID = "invoiceId"
         const val ARG_CUSTOMER_ID = "customerId"
+        private const val KEY_DRAFT = "invoice_edit_draft"
     }
 }
 
@@ -768,4 +827,111 @@ fun surchargeBasisPointsToText(basisPoints: Int): String {
         "$sign$whole.$fractionText"
     }
     return latin.toPersianDigits().replace('.', '٫')
+}
+
+/**
+ * کدگذاری پیش‌نویس فرم فاکتور برای SavedStateHandle: فیلدها با
+ * طولشان پشت سر هم می‌آیند تا هر متنی (خط تازه و جداکننده هم) سالم
+ * برگردد. واحد پول و شناسه سند از وضعیت پایه می‌آید و در پیش‌نویس
+ * نیست.
+ */
+fun encodeInvoiceDraft(state: InvoiceEditUiState): String {
+    val fields = mutableListOf(
+        state.number,
+        state.type.name,
+        state.statusChoice.name,
+        state.customerId?.toString().orEmpty(),
+        state.customerName,
+        state.issuedAtMillis.toString(),
+        state.dueAtMillis?.toString().orEmpty(),
+        state.discount,
+        state.surchargePercentText,
+        state.deliveryStatus.name,
+        state.receiptPhotoPath.orEmpty(),
+        state.paidAmount,
+        state.notes,
+        state.printNotes,
+        state.extraFee,
+        state.extraFeeLabel,
+        state.vatEnabled.toString(),
+        state.vatPercentText,
+        state.rows.size.toString(),
+    )
+    state.rows.forEach { row ->
+        fields += row.templateId?.toString().orEmpty()
+        fields += row.description
+        fields += row.quantity
+        fields += row.unitPrice
+        fields += row.unit
+        fields += row.unitDiscountMode.name
+        fields += row.unitDiscountText
+    }
+    return fields.joinToString("") { "${it.length}:${it}" }
+}
+
+/** خواندن پیش‌نویس فرم؛ متن خراب یا ناقص null است و فرم عادی باز می‌شود. */
+fun decodeInvoiceDraft(
+    text: String,
+    base: InvoiceEditUiState,
+): InvoiceEditUiState? {
+    val fields = mutableListOf<String>()
+    var index = 0
+    while (index < text.length) {
+        val colon = text.indexOf(':', index)
+        if (colon < 0) return null
+        val length = text.substring(index, colon).toIntOrNull() ?: return null
+        val start = colon + 1
+        if (length < 0 || start + length > text.length) return null
+        fields += text.substring(start, start + length)
+        index = start + length
+    }
+    if (fields.size < 19) return null
+    val rowCount = fields[18].toIntOrNull() ?: return null
+    if (rowCount < 0 || fields.size != 19 + rowCount * 7) return null
+    fun indexOfName(names: List<String>, value: String): Int =
+        names.indexOf(value)
+    val typeIndex = indexOfName(InvoiceType.entries.map { it.name }, fields[1])
+    val statusIndex =
+        indexOfName(InvoiceStatus.entries.map { it.name }, fields[2])
+    val deliveryIndex =
+        indexOfName(DeliveryStatus.entries.map { it.name }, fields[9])
+    if (typeIndex < 0 || statusIndex < 0 || deliveryIndex < 0) return null
+    val rows = (0 until rowCount).map { rowIndex ->
+        val offset = 19 + rowIndex * 7
+        val modeIndex = indexOfName(
+            UnitDiscountMode.entries.map { it.name },
+            fields[offset + 5],
+        )
+        if (modeIndex < 0) return null
+        InvoiceItemRowState(
+            templateId = fields[offset].toLongOrNull(),
+            description = fields[offset + 1],
+            quantity = fields[offset + 2],
+            unitPrice = fields[offset + 3],
+            unit = fields[offset + 4].ifBlank { "عدد" },
+            unitDiscountMode = UnitDiscountMode.entries[modeIndex],
+            unitDiscountText = fields[offset + 6],
+        )
+    }
+    return base.copy(
+        number = fields[0],
+        type = InvoiceType.entries[typeIndex],
+        statusChoice = InvoiceStatus.entries[statusIndex],
+        customerId = fields[3].toLongOrNull(),
+        customerName = fields[4],
+        issuedAtMillis = fields[5].toLongOrNull() ?: base.issuedAtMillis,
+        dueAtMillis = fields[6].toLongOrNull(),
+        discount = fields[7],
+        surchargePercentText = fields[8],
+        deliveryStatus = DeliveryStatus.entries[deliveryIndex],
+        receiptPhotoPath = fields[10].ifBlank { null },
+        paidAmount = fields[11],
+        notes = fields[12],
+        printNotes = fields[13],
+        extraFee = fields[14],
+        extraFeeLabel = fields[15],
+        vatEnabled = fields[16].toBooleanStrictOrNull() ?: base.vatEnabled,
+        vatPercentText = fields[17],
+        rows = rows.ifEmpty { listOf(InvoiceItemRowState()) },
+    )
 }

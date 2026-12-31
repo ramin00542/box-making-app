@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
@@ -52,18 +54,29 @@ fun CustomerEditRoute(
     viewModel: CustomerEditViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // برگشت فقط یک بار تا برگشت دستی در مکث «ذخیره شد» با برگشت
+    // خودکار دوتا نشود و صفحه زیرین را بیرون نیندازد.
+    var backHandled by remember { mutableStateOf(false) }
+    val backOnce: () -> Unit = {
+        if (!backHandled) {
+            backHandled = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isSaved) {
         // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
         if (uiState.isSaved) {
             kotlinx.coroutines.delay(650)
-            onBack()
+            backOnce()
         }
     }
     CustomerEditScreen(
         uiState = uiState,
         onUpdate = viewModel::update,
         onSave = viewModel::save,
-        onBack = onBack,
+        onBack = backOnce,
+        onDismissDuplicateWarning = viewModel::dismissDuplicateWarning,
+        onDiscardForm = viewModel::onDiscardForm,
     )
 }
 
@@ -71,10 +84,12 @@ fun CustomerEditRoute(
 fun CustomerEditScreen(
     uiState: CustomerEditUiState,
     onUpdate: ((CustomerEditUiState) -> CustomerEditUiState) -> Unit,
-    onSave: () -> Unit,
+    onSave: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onDismissDuplicateWarning: () -> Unit = {},
+    onDiscardForm: () -> Unit = {},
 ) {
-    var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
     val requestBack: () -> Unit = {
         when {
@@ -93,9 +108,32 @@ fun CustomerEditScreen(
             confirmText = "خارج شو",
             onConfirm = {
                 showDiscardConfirm = false
+                onDiscardForm()
                 onBack()
             },
             onDismiss = { showDiscardConfirm = false },
+        )
+    }
+    if (uiState.duplicateCustomers.isNotEmpty()) {
+        val duplicatesText = uiState.duplicateCustomers.joinToString("\n") {
+            customer ->
+            val mobile = customer.mobile?.toPersianDigits()
+            if (mobile.isNullOrBlank()) {
+                "«${customer.displayName}»"
+            } else {
+                "«${customer.displayName}» با موبایل $mobile"
+            }
+        }
+        ConfirmDialog(
+            title = "مشتری مشابهی هست",
+            message = "این مشتری از قبل ثبت شده است:\n$duplicatesText\n" +
+                "اگر همان مشتری است برگرد و اصلاح کن؛ اگر مشتری جدا است، " +
+                "با همین مشخصات ذخیره کن. داده موجود عوض نمی‌شود.",
+            confirmText = "با همین ذخیره کن",
+            onConfirm = { onSave(true) },
+            onDismiss = onDismissDuplicateWarning,
+            dismissText = "برگرد و اصلاح کن",
+            confirmIsDanger = false,
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -103,7 +141,11 @@ fun CustomerEditScreen(
             title = if (uiState.isNew) "مشتری تازه" else "ویرایش مشتری",
             subtitle = "نام، برند و راه‌های تماس",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            pill = true,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -132,11 +174,22 @@ fun CustomerEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
+            }
+            if (uiState.restoredDraft) {
+                Text(
+                    text = "پیش‌نویس ذخیره‌نشده قبلی برگردانده شد؛ " +
+                        "هنوز ذخیره نشده است.",
+                    color = WorkshopColors.Warn,
+                    fontWeight = FontWeight.Bold,
+                )
             }
             // خلاصه زنده فرم مثل کارت مشتری نمونه.
             WorkshopCard {
@@ -248,7 +301,7 @@ fun CustomerEditScreen(
                 uiState.isSaving -> SaveButtonState.SAVING
                 else -> SaveButtonState.IDLE
             },
-            onClick = onSave,
+            onClick = { onSave(false) },
             enabled = !uiState.notFound,
             modifier = Modifier
                 .fillMaxWidth()

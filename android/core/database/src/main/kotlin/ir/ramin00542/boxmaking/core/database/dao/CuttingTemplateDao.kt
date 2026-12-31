@@ -99,6 +99,13 @@ interface CuttingTemplateDao {
     )
     suspend fun setStarred(id: Long, isStarred: Boolean, updatedAt: Long): Int
 
+    /** آخرین استفاده قالب در فاکتور صادرشده؛ updatedAt دست نمی‌خورد تا ترتیب فهرست نپرد. */
+    @Query(
+        "UPDATE cutting_templates SET lastUsedAt = :usedAt " +
+            "WHERE id IN (:ids)",
+    )
+    suspend fun markUsed(ids: List<Long>, usedAt: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CuttingTemplateEntity): Long
 

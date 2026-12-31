@@ -7,12 +7,15 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplatePhotoPathUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,7 +34,7 @@ data class TemplateDetailUiState(
 
 @HiltViewModel
 class TemplateDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     observeTemplate: ObserveTemplateUseCase,
     private val setTemplatePhotoPath: SetTemplatePhotoPathUseCase,
     private val setTemplateStarred: SetTemplateStarredUseCase,
@@ -41,13 +44,26 @@ class TemplateDetailViewModel @Inject constructor(
 
     val templateId: Long = savedStateHandle.get<Long>(ARG_TEMPLATE_ID) ?: 0L
 
-    private val local = MutableStateFlow(TemplateDetailUiState(isLoading = false))
+    private val local = MutableStateFlow(
+        TemplateDetailUiState(
+            isLoading = false,
+            // حذف پیش از مرگ پروسه تمام شده بود؛ صفحه خودش برمی‌گردد.
+            isDeleted = savedStateHandle.get<Boolean>(KEY_DELETED) ?: false,
+        ),
+    )
 
     val uiState: StateFlow<TemplateDetailUiState> = combine(
         observeTemplate(templateId),
         local,
     ) { template, localState ->
         localState.copy(isLoading = false, template = template)
+    }.catch {
+        emit(
+            local.value.copy(
+                isLoading = false,
+                actionError = "خواندن قالب انجام نشد؛ دوباره تلاش کن.",
+            ),
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -76,6 +92,15 @@ class TemplateDetailViewModel @Inject constructor(
                         it.copy(actionError = "ذخیره عکس قالب انجام نشد.")
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (path != null && path != previousPath) {
+                    deleteWorkshopPhotoFile(application, path)
+                }
+                local.update {
+                    it.copy(actionError = "ذخیره عکس قالب انجام نشد.")
+                }
             } finally {
                 local.update { it.copy(isBusy = false) }
             }
@@ -88,7 +113,15 @@ class TemplateDetailViewModel @Inject constructor(
         val template = uiState.value.template ?: return
         local.update { it.copy(actionError = null) }
         viewModelScope.launch {
-            if (!setTemplateStarred(template.id, !template.isStarred)) {
+            try {
+                if (!setTemplateStarred(template.id, !template.isStarred)) {
+                    local.update {
+                        it.copy(actionError = "تغییر ستاره قالب انجام نشد.")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 local.update {
                     it.copy(actionError = "تغییر ستاره قالب انجام نشد.")
                 }
@@ -99,20 +132,41 @@ class TemplateDetailViewModel @Inject constructor(
     fun onDelete() {
         if (local.value.isBusy) return
         val template = uiState.value.template ?: return
-        local.update { it.copy(isBusy = true) }
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
-                deleteTemplate(template)
-                // عکس قالب حذف‌شده هم از فضای خصوصی پاک می‌شود.
-                deleteWorkshopPhotoFile(application, template.photoPath)
-                local.update { it.copy(isDeleted = true) }
+                when (val result = deleteTemplate(template)) {
+                    is DeleteTemplateResult.Success -> {
+                        // عکس فقط بعد از موفقیت حذف دیتابیس پاک می‌شود.
+                        deleteWorkshopPhotoFile(application, template.photoPath)
+                        savedStateHandle[KEY_DELETED] = true
+                        local.update { it.copy(isDeleted = true) }
+                    }
+                    is DeleteTemplateResult.Failure -> local.update {
+                        it.copy(actionError = result.message)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update {
+                    it.copy(
+                        actionError =
+                            "حذف قالب انجام نشد؛ قالب و عکسش سر جایشان ماندند.",
+                    )
+                }
             } finally {
                 local.update { it.copy(isBusy = false) }
             }
         }
     }
 
+    fun clearActionError() {
+        local.update { it.copy(actionError = null) }
+    }
+
     companion object {
         const val ARG_TEMPLATE_ID = "templateId"
+        private const val KEY_DELETED = "templateDetail.deleted"
     }
 }

@@ -69,6 +69,53 @@ object DatabaseModule {
                             )
                         }
                     }
+
+                    /**
+                     * تطبیق امن دفتر پرداخت در هر بازشدن دیتابیس، بدون
+                     * تغییر اسکیما و بدون دست‌کاری مبلغ و مانده سندها:
+                     * هر سندی که «پرداخت‌شده»اش با جمع دفترش یکی نیست
+                     * (پرداخت اولیه یا قدیمیِ بدون ردیف دفتر) فقط به
+                     * اندازه اختلاف، یک ردیف «تعدیل پرداخت» در تاریخ
+                     * صدور می‌گیرد. اجرای دوباره‌اش هیچ ردیفی نمی‌سازد
+                     * چون اختلاف صفر شده است، پس پرداخت دوباره شمرده
+                     * نمی‌شود و مانده و حلقه تسویه و دریافتی دوره و
+                     * تقویم از این پس همه از همان دفتر می‌خوانند.
+                     */
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        val tablesReady = db.query(
+                            "SELECT COUNT(*) FROM sqlite_master " +
+                                "WHERE type = 'table' AND name IN " +
+                                "('invoices', 'invoice_payments')",
+                        ).use { cursor ->
+                            cursor.moveToFirst() && cursor.getInt(0) == 2
+                        }
+                        if (!tablesReady) return
+                        db.execSQL(
+                            """
+                            INSERT INTO `invoice_payments`
+                                (`invoiceId`, `amount`, `type`,
+                                 `checkNumber`, `checkDueAt`,
+                                 `paidAt`, `createdAt`)
+                            SELECT i.`id`,
+                                i.`paidAmount` - IFNULL((
+                                    SELECT SUM(p.`amount`)
+                                    FROM `invoice_payments` p
+                                    WHERE p.`invoiceId` = i.`id`
+                                ), 0),
+                                'adjustment', NULL, NULL,
+                                CASE WHEN i.`issuedAt` > 0
+                                    THEN i.`issuedAt`
+                                    ELSE i.`createdAt` END,
+                                CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                            FROM `invoices` i
+                            WHERE i.`paidAmount` != IFNULL((
+                                SELECT SUM(p.`amount`)
+                                FROM `invoice_payments` p
+                                WHERE p.`invoiceId` = i.`id`
+                            ), 0)
+                            """.trimIndent(),
+                        )
+                    }
                 },
             )
             .build()

@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,17 +102,27 @@ fun ExpenseEditRoute(
     viewModel: ExpenseEditViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // برگشت فقط یک بار: اگر کاربر در مکث «ذخیره شد» خودش برگردد،
+    // برگشت زمان‌دار دوم صفحه قبلی را هم نمی‌بندد.
+    var navigatedBack by remember { mutableStateOf(false) }
+    val navigateBackOnce: () -> Unit = {
+        if (!navigatedBack) {
+            navigatedBack = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
             kotlinx.coroutines.delay(650)
-            onBack()
+            navigateBackOnce()
         }
     }
     ExpenseEditScreen(
         uiState = uiState,
         onUpdate = viewModel::update,
         onSave = viewModel::save,
-        onBack = onBack,
+        onDiscardForm = viewModel::onDiscardForm,
+        onBack = navigateBackOnce,
     )
 }
 
@@ -121,6 +132,7 @@ fun ExpenseEditScreen(
     onUpdate: ((ExpenseEditUiState) -> ExpenseEditUiState) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    onDiscardForm: () -> Unit = {},
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var showBladeSheet by remember { mutableStateOf(false) }
@@ -141,6 +153,7 @@ fun ExpenseEditScreen(
             confirmText = "خارج شو",
             onConfirm = {
                 showDiscardConfirm = false
+                onDiscardForm()
                 onBack()
             },
             onDismiss = { showDiscardConfirm = false },
@@ -148,10 +161,14 @@ fun ExpenseEditScreen(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
+            pill = true,
             title = if (uiState.isNew) "خرج تازه" else "ویرایش خرج",
             subtitle = "خرج کارگاه و اتصال مستقیمش به فاکتور، مشتری یا قالب برش",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -512,9 +529,20 @@ fun ExpenseEditScreen(
                 )
                 if (uiState.paymentType == ExpensePaymentType.CHECK) {
                     WorkshopTextField(
-                        label = "شماره چک *",
+                        label = if (uiState.isRecurringInstance) {
+                            "شماره چک"
+                        } else {
+                            "شماره چک *"
+                        },
                         value = uiState.checkNumber,
                         error = uiState.fieldErrors["checkNumber"],
+                        helper = if (uiState.isRecurringInstance) {
+                            "این خرج نمونه تکرارشونده است؛ شماره چک تازه " +
+                                "را هر وقت گرفتی وارد کن، بدون آن هم " +
+                                "ویرایش ذخیره می‌شود."
+                        } else {
+                            null
+                        },
                         placeholder = "شماره چک…",
                         keyboardType = KeyboardType.Number,
                         onValueChange = { value ->

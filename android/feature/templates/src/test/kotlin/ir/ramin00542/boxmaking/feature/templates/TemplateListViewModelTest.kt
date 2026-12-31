@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.templates
 
+import androidx.lifecycle.SavedStateHandle
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
@@ -95,6 +96,7 @@ class TemplateListViewModelTest {
                 flowOf(emptyList())
         }
         val viewModel = TemplateListViewModel(
+            savedStateHandle = SavedStateHandle(),
             observeTemplates = ObserveTemplatesUseCase(repository),
             deleteTemplate = DeleteTemplateUseCase(repository),
             setTemplateStarred = SetTemplateStarredUseCase(repository),
@@ -151,6 +153,7 @@ class TemplateListViewModelTest {
                 flowOf(emptyList())
         }
         val viewModel = TemplateListViewModel(
+            savedStateHandle = SavedStateHandle(),
             observeTemplates = ObserveTemplatesUseCase(repository),
             deleteTemplate = DeleteTemplateUseCase(repository),
             setTemplateStarred = SetTemplateStarredUseCase(repository),
@@ -186,5 +189,57 @@ class TemplateListViewModelTest {
         assertEquals(2, viewModel.uiState.value.templates.size)
 
         collectJob.cancel()
+    }
+
+    @Test
+    fun `search and starred filter survive process death`() = runTest(dispatcher) {
+        val repository = object : CuttingTemplateRepository {
+            override fun observeTemplates(query: String):
+                Flow<List<CuttingTemplate>> = flowOf(emptyList())
+            override suspend fun getTemplate(id: Long): CuttingTemplate? = null
+            override fun observeTemplate(id: Long): Flow<CuttingTemplate?> =
+                flowOf(null)
+            override suspend fun findByCode(code: String): CuttingTemplate? = null
+            override suspend fun saveTemplate(
+                template: CuttingTemplate,
+            ): CuttingTemplate? = template
+            override suspend fun deleteTemplate(template: CuttingTemplate) = Unit
+            override suspend fun setTemplatePhotoPath(
+                id: Long,
+                photoPath: String?,
+            ) = true
+            override suspend fun setTemplateStarred(
+                id: Long,
+                isStarred: Boolean,
+            ) = true
+            override fun observeCustomerOptions(): Flow<List<CustomerOption>> =
+                flowOf(emptyList())
+        }
+        // حالت ذخیره‌شده‌ای که بعد از مرگ پروسه به ViewModel برمی‌گردد.
+        val handle = SavedStateHandle(
+            mapOf<String, Any>(
+                TemplateListViewModel.KEY_SEARCH_QUERY to "D-۱۰۲۴",
+                TemplateListViewModel.KEY_STARRED_ONLY to true,
+            ),
+        )
+        val viewModel = TemplateListViewModel(
+            savedStateHandle = handle,
+            observeTemplates = ObserveTemplatesUseCase(repository),
+            deleteTemplate = DeleteTemplateUseCase(repository),
+            setTemplateStarred = SetTemplateStarredUseCase(repository),
+        )
+        assertEquals("D-۱۰۲۴", viewModel.searchQuery.value)
+        assertEquals(true, viewModel.starredOnly.value)
+
+        viewModel.onSearchQueryChange("جعبه")
+        viewModel.onStarredOnlyChange(false)
+        assertEquals(
+            "جعبه",
+            handle.get<String>(TemplateListViewModel.KEY_SEARCH_QUERY),
+        )
+        assertEquals(
+            false,
+            handle.get<Boolean>(TemplateListViewModel.KEY_STARRED_ONLY),
+        )
     }
 }

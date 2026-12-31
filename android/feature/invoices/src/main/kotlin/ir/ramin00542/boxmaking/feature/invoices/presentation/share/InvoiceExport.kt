@@ -319,10 +319,24 @@ fun invoiceCsvText(
     }
 }
 
-/** یک خانه CSV؛ ویرگول و گیومه و خط تازه داخل گیومه می‌روند. */
-private fun csvCell(value: String): String =
-    if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
-        "\"" + value.replace("\"", "\"\"") + "\""
-    } else {
-        value
+/**
+ * یک خانه CSV؛ ویرگول و گیومه و خط تازه داخل گیومه می‌روند و متنی
+ * که اکسل می‌تواند فرمول بخواند (آغاز با = یا + یا @ یا - غیرعددی،
+ * حتی بعد از فاصله و تب) با آپاستروف خنثی می‌شود تا شرح یا نام
+ * مشتریِ فرمول‌مانند در اکسل اجرا نشود. عدد خالص دست نمی‌خورد تا
+ * مبلغ‌ها قابل جمع‌زدن بمانند.
+ */
+private fun csvCell(value: String): String {
+    val trimmed = value.trimStart(' ', '\t', '\r', '\n')
+    val formulaLike = trimmed.isNotEmpty() && when (trimmed.first()) {
+        '=', '+', '@' -> true
+        '-' -> trimmed.length > 1 && !trimmed[1].isDigit()
+        else -> false
     }
+    val safe = if (formulaLike) "'$value" else value
+    return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+        "\"" + safe.replace("\"", "\"\"") + "\""
+    } else {
+        safe
+    }
+}

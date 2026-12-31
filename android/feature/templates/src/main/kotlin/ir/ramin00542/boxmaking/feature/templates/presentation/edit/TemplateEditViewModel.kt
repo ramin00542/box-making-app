@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -57,8 +58,12 @@ data class TemplateEditUiState(
     val printCoating: String = "",
     val storageLocation: String = "",
     val maker: String = "",
+    /** تاریخ ساخت قالب (میلی‌ثانیه epoch)؛ در فرم قابل تنظیم است. */
+    val madeAt: Long? = null,
     val madeCost: String = "",
     val usageCount: String = "0",
+    /** آخرین استفاده از قالب؛ در فرم قابل تنظیم است. */
+    val lastUsedAt: Long? = null,
     val notes: String = "",
     val tags: String = "",
     /** مسیر عکس یا نقشه قالب؛ null یعنی عکس ندارد. */
@@ -66,13 +71,15 @@ data class TemplateEditUiState(
     val fieldErrors: Map<String, String> = emptyMap(),
     val notFound: Boolean = false,
     val isDirty: Boolean = false,
+    /** پیش‌نویس ذخیره‌نشده بعد از مرگ پروسه برگردانده شده است. */
+    val restoredDraft: Boolean = false,
 ) {
     val isNew: Boolean get() = templateId == 0L
 }
 
 @HiltViewModel
 class TemplateEditViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val getTemplate: GetTemplateUseCase,
     private val saveTemplate: SaveTemplateUseCase,
     observeCustomerOptions: ObserveCustomerOptionsUseCase,
@@ -88,10 +95,14 @@ class TemplateEditViewModel @Inject constructor(
     /** مسیر عکس‌هایی که در همین نشست فرم کپی شده‌اند؛ برای پاک‌سازی. */
     private val sessionPhotoPaths = mutableSetOf<String>()
 
+    private val restoredSaved: Boolean =
+        savedStateHandle.get<Boolean>(KEY_SAVED) ?: false
+
     private val _uiState = MutableStateFlow(
         TemplateEditUiState(
             templateId = templateId,
-            isLoading = templateId != 0L,
+            isLoading = templateId != 0L && !restoredSaved,
+            isSaved = restoredSaved,
             // قالب تازه با تیغه پیش‌فرض تنظیمات شروع می‌شود.
             bladeType = if (templateId == 0L) {
                 settingsRepository.settings.value.defaultBladeType
@@ -116,52 +127,102 @@ class TemplateEditViewModel @Inject constructor(
         )
 
     init {
-        if (templateId != 0L) {
+        if (restoredSaved) {
+            // ذخیره پیش از مرگ پروسه تمام شده بود؛ فرم دوباره ذخیره
+            // نمی‌شود و صفحه خودش برمی‌گردد.
+            clearDraft()
+        } else if (templateId == 0L) {
+            val draft = readDraft()
+            if (draft != null) {
+                draft.photoPath?.let { sessionPhotoPaths += it }
+                _uiState.value = draft.copy(
+                    isLoading = false,
+                    restoredDraft = true,
+                    isDirty = draft.normalized() !=
+                        initialState?.normalized(),
+                )
+            }
+        } else {
             viewModelScope.launch {
-                val template = getTemplate(templateId)
-                existing = template
-                _uiState.update { state ->
-                    if (template == null) {
-                        state.copy(isLoading = false, notFound = true)
-                    } else {
-                        state.copy(
+                val template = try {
+                    getTemplate(templateId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(
                             isLoading = false,
-                            code = template.code,
-                            name = template.name,
-                            customerName = template.customerName.orEmpty(),
-                            customerId = template.customerId,
-                            boxType = if (template.boxType in BOX_TYPES) {
-                                template.boxType
-                            } else {
-                                "سایر"
-                            },
-                            customBoxType = if (template.boxType in BOX_TYPES) {
-                                ""
-                            } else {
-                                template.boxType
-                            },
-                            bladeType = template.bladeType,
-                            status = template.status,
-                            lengthMm = template.lengthMm.asFieldText(),
-                            widthMm = template.widthMm.asFieldText(),
-                            heightMm = template.heightMm.asFieldText(),
-                            sheetWidthMm = template.sheetWidthMm.asFieldText(),
-                            sheetHeightMm = template.sheetHeightMm.asFieldText(),
-                            perSheet = template.perSheet?.toString().orEmpty(),
-                            material = template.material.orEmpty(),
-                            thicknessMm = template.thicknessMm.asFieldText(),
-                            printCoating = template.printCoating.orEmpty(),
-                            storageLocation = template.storageLocation.orEmpty(),
-                            maker = template.maker.orEmpty(),
-                            madeCost = template.madeCost?.toMoneyInputText(state.currencyUnit).orEmpty(),
-                            usageCount = template.usageCount.toString(),
-                            notes = template.notes.orEmpty(),
-                            tags = template.tags.orEmpty(),
-                            photoPath = template.photoPath,
+                            fieldErrors = mapOf(
+                                "form" to
+                                    "خواندن قالب انجام نشد؛ دوباره تلاش کن.",
+                            ),
                         )
                     }
+                    return@launch
                 }
-                initialState = _uiState.value
+                existing = template
+                val loaded = if (template == null) {
+                    _uiState.value.copy(isLoading = false, notFound = true)
+                } else {
+                    _uiState.value.copy(
+                        isLoading = false,
+                        code = template.code,
+                        name = template.name,
+                        customerName = template.customerName.orEmpty(),
+                        customerId = template.customerId,
+                        boxType = if (template.boxType in BOX_TYPES) {
+                            template.boxType
+                        } else {
+                            "سایر"
+                        },
+                        customBoxType = if (template.boxType in BOX_TYPES) {
+                            ""
+                        } else {
+                            template.boxType
+                        },
+                        bladeType = template.bladeType,
+                        status = template.status,
+                        lengthMm = template.lengthMm.asFieldText(),
+                        widthMm = template.widthMm.asFieldText(),
+                        heightMm = template.heightMm.asFieldText(),
+                        sheetWidthMm = template.sheetWidthMm.asFieldText(),
+                        sheetHeightMm = template.sheetHeightMm.asFieldText(),
+                        perSheet = template.perSheet?.toString().orEmpty(),
+                        material = template.material.orEmpty(),
+                        thicknessMm = template.thicknessMm.asFieldText(),
+                        printCoating = template.printCoating.orEmpty(),
+                        storageLocation = template.storageLocation.orEmpty(),
+                        maker = template.maker.orEmpty(),
+                        madeAt = template.madeAt,
+                        madeCost = template.madeCost
+                            ?.toMoneyInputText(_uiState.value.currencyUnit)
+                            .orEmpty(),
+                        usageCount = template.usageCount.toString(),
+                        lastUsedAt = template.lastUsedAt,
+                        notes = template.notes.orEmpty(),
+                        tags = template.tags.orEmpty(),
+                        photoPath = template.photoPath,
+                    )
+                }
+                initialState = loaded
+                // پیش‌نویس برگردانده‌شده روی داده ذخیره‌شده می‌نشیند و
+                // کثیف‌بودنش نسبت به همان داده سنجیده می‌شود تا هشدار
+                // تغییرات ذخیره‌نشده کار کند.
+                val draft = if (template == null) null else readDraft()
+                _uiState.value = if (draft == null) {
+                    loaded
+                } else {
+                    if (draft.photoPath != null &&
+                        draft.photoPath != template?.photoPath
+                    ) {
+                        sessionPhotoPaths += draft.photoPath
+                    }
+                    draft.copy(
+                        isLoading = false,
+                        restoredDraft = true,
+                        isDirty = draft.normalized() != loaded.normalized(),
+                    )
+                }
             }
         }
     }
@@ -175,6 +236,9 @@ class TemplateEditViewModel @Inject constructor(
                     next.normalized() != initial.normalized(),
             )
         }
+        // هر تغییر فرم همان لحظه در SavedStateHandle می‌نشیند تا مرگ
+        // پروسه در پس‌زمینه فرم نیمه‌کاره را بی‌صدا از بین نبرد.
+        if (!_uiState.value.isSaved) persistDraft(_uiState.value)
     }
 
     private fun TemplateEditUiState.normalized(): TemplateEditUiState = copy(
@@ -184,6 +248,7 @@ class TemplateEditViewModel @Inject constructor(
         fieldErrors = emptyMap(),
         notFound = false,
         isDirty = false,
+        restoredDraft = false,
     )
 
     fun save() {
@@ -233,7 +298,7 @@ class TemplateEditViewModel @Inject constructor(
             thicknessMm = doubleField("thicknessMm", "ضخامت", state.thicknessMm),
             printCoating = state.printCoating.ifBlank { null },
             storageLocation = state.storageLocation.ifBlank { null },
-            madeAt = existing?.madeAt,
+            madeAt = state.madeAt,
             maker = state.maker.ifBlank { null },
             madeCost = try {
                 parseMoneyInput(state.madeCost, state.currencyUnit)
@@ -243,7 +308,7 @@ class TemplateEditViewModel @Inject constructor(
                 null
             },
             usageCount = intField("usageCount", "تعداد استفاده", state.usageCount) ?: 0,
-            lastUsedAt = existing?.lastUsedAt,
+            lastUsedAt = state.lastUsedAt,
             notes = state.notes.ifBlank { null },
             tags = state.tags.ifBlank { null },
             // عکس قالب با ویرایش پاک نمی‌شود؛ مسیر فعلی فرم ذخیره می‌شود.
@@ -261,7 +326,16 @@ class TemplateEditViewModel @Inject constructor(
 
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
-            when (val result = saveTemplate(template)) {
+            val result = try {
+                saveTemplate(template)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SaveTemplateResult.Failure(
+                    "ذخیره قالب انجام نشد؛ دوباره تلاش کن.",
+                )
+            }
+            when (result) {
                 is SaveTemplateResult.Success -> {
                     // عکس قبلی فقط بعد از ذخیره موفق پاک می‌شود تا انصراف
                     // از فرم عکس ذخیره‌شده قالب را از بین نبرد.
@@ -276,11 +350,27 @@ class TemplateEditViewModel @Inject constructor(
                         .filter { it != state.photoPath }
                         .forEach { deleteWorkshopPhotoFile(application, it) }
                     sessionPhotoPaths.clear()
-                    _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                    clearDraft()
+                    savedStateHandle[KEY_SAVED] = true
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            isSaved = true,
+                            isDirty = false,
+                            restoredDraft = false,
+                        )
+                    }
                 }
                 is SaveTemplateResult.Invalid ->
                     _uiState.update {
                         it.copy(isSaving = false, fieldErrors = result.fieldErrors)
+                    }
+                is SaveTemplateResult.Failure ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            fieldErrors = mapOf("form" to result.message),
+                        )
                     }
             }
         }
@@ -291,6 +381,7 @@ class TemplateEditViewModel @Inject constructor(
      * قبلی قالب سر جایش می‌ماند.
      */
     fun onDiscardForm() {
+        clearDraft()
         sessionPhotoPaths
             .filter { it != existing?.photoPath }
             .forEach { deleteWorkshopPhotoFile(application, it) }
@@ -303,8 +394,184 @@ class TemplateEditViewModel @Inject constructor(
         update { it.copy(photoPath = path) }
     }
 
+    /** نوشتن پیش‌نویس فرم در SavedStateHandle برای مرگ پروسه. */
+    private fun persistDraft(state: TemplateEditUiState) {
+        savedStateHandle[KEY_DRAFT_PRESENT] = true
+        savedStateHandle[KEY_DRAFT_TEMPLATE_ID] = state.templateId
+        savedStateHandle[KEY_DRAFT_CODE] = state.code
+        savedStateHandle[KEY_DRAFT_NAME] = state.name
+        savedStateHandle[KEY_DRAFT_CUSTOMER_NAME] = state.customerName
+        if (state.customerId == null) {
+            savedStateHandle.remove<Long>(KEY_DRAFT_CUSTOMER_ID)
+        } else {
+            savedStateHandle[KEY_DRAFT_CUSTOMER_ID] = state.customerId
+        }
+        savedStateHandle[KEY_DRAFT_BOX_TYPE] = state.boxType
+        savedStateHandle[KEY_DRAFT_CUSTOM_BOX_TYPE] = state.customBoxType
+        if (state.bladeType == null) {
+            savedStateHandle.remove<String>(KEY_DRAFT_BLADE_TYPE)
+        } else {
+            savedStateHandle[KEY_DRAFT_BLADE_TYPE] = state.bladeType.name
+        }
+        savedStateHandle[KEY_DRAFT_CURRENCY] = state.currencyUnit.name
+        savedStateHandle[KEY_DRAFT_STATUS] = state.status.name
+        savedStateHandle[KEY_DRAFT_LENGTH] = state.lengthMm
+        savedStateHandle[KEY_DRAFT_WIDTH] = state.widthMm
+        savedStateHandle[KEY_DRAFT_HEIGHT] = state.heightMm
+        savedStateHandle[KEY_DRAFT_SHEET_WIDTH] = state.sheetWidthMm
+        savedStateHandle[KEY_DRAFT_SHEET_HEIGHT] = state.sheetHeightMm
+        savedStateHandle[KEY_DRAFT_PER_SHEET] = state.perSheet
+        savedStateHandle[KEY_DRAFT_MATERIAL] = state.material
+        savedStateHandle[KEY_DRAFT_THICKNESS] = state.thicknessMm
+        savedStateHandle[KEY_DRAFT_PRINT_COATING] = state.printCoating
+        savedStateHandle[KEY_DRAFT_STORAGE] = state.storageLocation
+        savedStateHandle[KEY_DRAFT_MAKER] = state.maker
+        if (state.madeAt == null) {
+            savedStateHandle.remove<Long>(KEY_DRAFT_MADE_AT)
+        } else {
+            savedStateHandle[KEY_DRAFT_MADE_AT] = state.madeAt
+        }
+        savedStateHandle[KEY_DRAFT_MADE_COST] = state.madeCost
+        savedStateHandle[KEY_DRAFT_USAGE_COUNT] = state.usageCount
+        if (state.lastUsedAt == null) {
+            savedStateHandle.remove<Long>(KEY_DRAFT_LAST_USED_AT)
+        } else {
+            savedStateHandle[KEY_DRAFT_LAST_USED_AT] = state.lastUsedAt
+        }
+        savedStateHandle[KEY_DRAFT_NOTES] = state.notes
+        savedStateHandle[KEY_DRAFT_TAGS] = state.tags
+        if (state.photoPath == null) {
+            savedStateHandle.remove<String>(KEY_DRAFT_PHOTO_PATH)
+        } else {
+            savedStateHandle[KEY_DRAFT_PHOTO_PATH] = state.photoPath
+        }
+    }
+
+    /** خواندن پیش‌نویس همین قالب؛ پیش‌نویس قالب دیگر خوانده نمی‌شود. */
+    private fun readDraft(): TemplateEditUiState? {
+        val present = savedStateHandle.get<Boolean>(KEY_DRAFT_PRESENT) ?: false
+        val draftTemplateId =
+            savedStateHandle.get<Long>(KEY_DRAFT_TEMPLATE_ID) ?: return null
+        if (!present || draftTemplateId != templateId) return null
+        fun text(key: String): String =
+            savedStateHandle.get<String>(key).orEmpty()
+        return TemplateEditUiState(
+            templateId = templateId,
+            code = text(KEY_DRAFT_CODE),
+            name = text(KEY_DRAFT_NAME),
+            customerName = text(KEY_DRAFT_CUSTOMER_NAME),
+            customerId = savedStateHandle.get<Long>(KEY_DRAFT_CUSTOMER_ID),
+            boxType = text(KEY_DRAFT_BOX_TYPE).ifBlank { BOX_TYPES.first() },
+            customBoxType = text(KEY_DRAFT_CUSTOM_BOX_TYPE),
+            bladeType = savedStateHandle.get<String>(KEY_DRAFT_BLADE_TYPE)
+                ?.let { name ->
+                    BladeType.entries.firstOrNull { it.name == name }
+                },
+            currencyUnit = savedStateHandle.get<String>(KEY_DRAFT_CURRENCY)
+                ?.let { name ->
+                    CurrencyUnit.entries.firstOrNull { it.name == name }
+                } ?: settingsRepository.settings.value.currencyUnit,
+            status = savedStateHandle.get<String>(KEY_DRAFT_STATUS)
+                ?.let { name ->
+                    TemplateStatus.entries.firstOrNull { it.name == name }
+                } ?: TemplateStatus.ACTIVE,
+            lengthMm = text(KEY_DRAFT_LENGTH),
+            widthMm = text(KEY_DRAFT_WIDTH),
+            heightMm = text(KEY_DRAFT_HEIGHT),
+            sheetWidthMm = text(KEY_DRAFT_SHEET_WIDTH),
+            sheetHeightMm = text(KEY_DRAFT_SHEET_HEIGHT),
+            perSheet = text(KEY_DRAFT_PER_SHEET),
+            material = text(KEY_DRAFT_MATERIAL),
+            thicknessMm = text(KEY_DRAFT_THICKNESS),
+            printCoating = text(KEY_DRAFT_PRINT_COATING),
+            storageLocation = text(KEY_DRAFT_STORAGE),
+            maker = text(KEY_DRAFT_MAKER),
+            madeAt = savedStateHandle.get<Long>(KEY_DRAFT_MADE_AT),
+            madeCost = text(KEY_DRAFT_MADE_COST),
+            usageCount = text(KEY_DRAFT_USAGE_COUNT).ifBlank { "0" },
+            lastUsedAt = savedStateHandle.get<Long>(KEY_DRAFT_LAST_USED_AT),
+            notes = text(KEY_DRAFT_NOTES),
+            tags = text(KEY_DRAFT_TAGS),
+            photoPath = savedStateHandle.get<String>(KEY_DRAFT_PHOTO_PATH),
+        )
+    }
+
+    private fun clearDraft() {
+        DRAFT_KEYS.forEach { key -> savedStateHandle.remove<Any>(key) }
+    }
+
     companion object {
         const val ARG_TEMPLATE_ID = "templateId"
+        private const val KEY_SAVED = "templateEdit.saved"
+        private const val KEY_DRAFT_PRESENT = "templateEdit.draft.present"
+        private const val KEY_DRAFT_TEMPLATE_ID = "templateEdit.draft.templateId"
+        private const val KEY_DRAFT_CODE = "templateEdit.draft.code"
+        private const val KEY_DRAFT_NAME = "templateEdit.draft.name"
+        private const val KEY_DRAFT_CUSTOMER_NAME =
+            "templateEdit.draft.customerName"
+        private const val KEY_DRAFT_CUSTOMER_ID =
+            "templateEdit.draft.customerId"
+        private const val KEY_DRAFT_BOX_TYPE = "templateEdit.draft.boxType"
+        private const val KEY_DRAFT_CUSTOM_BOX_TYPE =
+            "templateEdit.draft.customBoxType"
+        private const val KEY_DRAFT_BLADE_TYPE = "templateEdit.draft.bladeType"
+        private const val KEY_DRAFT_CURRENCY = "templateEdit.draft.currency"
+        private const val KEY_DRAFT_STATUS = "templateEdit.draft.status"
+        private const val KEY_DRAFT_LENGTH = "templateEdit.draft.lengthMm"
+        private const val KEY_DRAFT_WIDTH = "templateEdit.draft.widthMm"
+        private const val KEY_DRAFT_HEIGHT = "templateEdit.draft.heightMm"
+        private const val KEY_DRAFT_SHEET_WIDTH =
+            "templateEdit.draft.sheetWidthMm"
+        private const val KEY_DRAFT_SHEET_HEIGHT =
+            "templateEdit.draft.sheetHeightMm"
+        private const val KEY_DRAFT_PER_SHEET = "templateEdit.draft.perSheet"
+        private const val KEY_DRAFT_MATERIAL = "templateEdit.draft.material"
+        private const val KEY_DRAFT_THICKNESS = "templateEdit.draft.thicknessMm"
+        private const val KEY_DRAFT_PRINT_COATING =
+            "templateEdit.draft.printCoating"
+        private const val KEY_DRAFT_STORAGE =
+            "templateEdit.draft.storageLocation"
+        private const val KEY_DRAFT_MAKER = "templateEdit.draft.maker"
+        private const val KEY_DRAFT_MADE_AT = "templateEdit.draft.madeAt"
+        private const val KEY_DRAFT_MADE_COST = "templateEdit.draft.madeCost"
+        private const val KEY_DRAFT_USAGE_COUNT =
+            "templateEdit.draft.usageCount"
+        private const val KEY_DRAFT_LAST_USED_AT =
+            "templateEdit.draft.lastUsedAt"
+        private const val KEY_DRAFT_NOTES = "templateEdit.draft.notes"
+        private const val KEY_DRAFT_TAGS = "templateEdit.draft.tags"
+        private const val KEY_DRAFT_PHOTO_PATH = "templateEdit.draft.photoPath"
+        private val DRAFT_KEYS = listOf(
+            KEY_DRAFT_PRESENT,
+            KEY_DRAFT_TEMPLATE_ID,
+            KEY_DRAFT_CODE,
+            KEY_DRAFT_NAME,
+            KEY_DRAFT_CUSTOMER_NAME,
+            KEY_DRAFT_CUSTOMER_ID,
+            KEY_DRAFT_BOX_TYPE,
+            KEY_DRAFT_CUSTOM_BOX_TYPE,
+            KEY_DRAFT_BLADE_TYPE,
+            KEY_DRAFT_CURRENCY,
+            KEY_DRAFT_STATUS,
+            KEY_DRAFT_LENGTH,
+            KEY_DRAFT_WIDTH,
+            KEY_DRAFT_HEIGHT,
+            KEY_DRAFT_SHEET_WIDTH,
+            KEY_DRAFT_SHEET_HEIGHT,
+            KEY_DRAFT_PER_SHEET,
+            KEY_DRAFT_MATERIAL,
+            KEY_DRAFT_THICKNESS,
+            KEY_DRAFT_PRINT_COATING,
+            KEY_DRAFT_STORAGE,
+            KEY_DRAFT_MAKER,
+            KEY_DRAFT_MADE_AT,
+            KEY_DRAFT_MADE_COST,
+            KEY_DRAFT_USAGE_COUNT,
+            KEY_DRAFT_LAST_USED_AT,
+            KEY_DRAFT_NOTES,
+            KEY_DRAFT_TAGS,
+            KEY_DRAFT_PHOTO_PATH,
+        )
     }
 }
 

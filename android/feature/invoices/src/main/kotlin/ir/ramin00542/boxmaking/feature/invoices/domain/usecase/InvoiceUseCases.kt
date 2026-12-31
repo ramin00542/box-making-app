@@ -12,7 +12,9 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOpti
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceValidator
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceCombinationErrors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import javax.inject.Inject
@@ -97,9 +99,26 @@ class SaveInvoiceUseCase @Inject constructor(
             },
         )
         val errors = InvoiceValidator.validate(cleaned).toMutableMap()
+        // ترکیب ناسازگار نوع و وضعیت و ارسال و پرداخت در مرز ذخیره
+        // بسته می‌شود؛ سند موجود برای تشخیص ترکیب قدیمی خوانده می‌شود
+        // تا ویرایش سند ناسازگار قدیمی بدون بدترکردنش قفل نشود.
+        val existing = if (cleaned.id == 0L) {
+            null
+        } else {
+            repository.getInvoice(cleaned.id)
+        }
+        invoiceCombinationErrors(
+            type = cleaned.type,
+            statusChoice = statusChoice,
+            deliveryStatus = cleaned.deliveryStatus,
+            paidAmount = cleaned.paidAmount,
+            existing = existing,
+        ).forEach { (field, message) ->
+            if (field !in errors) errors[field] = message
+        }
         if ("number" !in errors) {
-            val existing = repository.findByNumber(cleaned.number)
-            if (existing != null && existing.id != cleaned.id) {
+            val sameNumber = repository.findByNumber(cleaned.number)
+            if (sameNumber != null && sameNumber.id != cleaned.id) {
                 errors["number"] = "این شماره قبلاً برای سند دیگری ثبت شده است."
             }
         }
@@ -175,11 +194,11 @@ class RecordPaymentUseCase @Inject constructor(
         if (error != null || amount == null) {
             return RecordPaymentResult.Invalid(error ?: "مبلغ پرداخت معتبر نیست.")
         }
-        if (invoice.status == InvoiceStatus.DRAFT ||
-            invoice.status == InvoiceStatus.CANCELLED
-        ) {
+        if (!invoice.canAcceptPayment()) {
             return RecordPaymentResult.Invalid(
-                "برای سند پیش‌نویس یا لغوشده پرداخت ثبت نمی‌شود.",
+                "فقط برای فاکتور صادرشده پرداخت ثبت می‌شود؛ " +
+                    "پیش‌فاکتور را اول صادر کن و برای پیش‌نویس یا " +
+                    "سند لغوشده پرداخت ثبت نمی‌شود.",
             )
         }
         return if (
@@ -224,7 +243,8 @@ class MarkInvoicePaidUseCase @Inject constructor(
             RecordPaymentResult.Success
         } else {
             RecordPaymentResult.Invalid(
-                "سند پیدا نشد یا وضعیتش اجازه تسویه نمی‌دهد.",
+                "سند پیدا نشد یا پیش‌فاکتور، پیش‌نویس یا لغوشده " +
+                    "است و تسویه نمی‌شود؛ اول آن را صادر کن.",
             )
         }
     }

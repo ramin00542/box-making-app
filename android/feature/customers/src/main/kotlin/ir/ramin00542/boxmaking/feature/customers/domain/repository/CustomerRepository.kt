@@ -15,6 +15,9 @@ interface CustomerRepository {
 
     suspend fun getCustomer(id: Long): Customer?
 
+    /** همه مشتری‌ها برای بررسی تکراری پیش از ذخیره. */
+    suspend fun getAllCustomers(): List<Customer>
+
     /** قالب‌های این مشتری برای صفحه جزئیات. */
     fun observeTemplates(customerId: Long): Flow<List<CustomerTemplateSummary>>
 

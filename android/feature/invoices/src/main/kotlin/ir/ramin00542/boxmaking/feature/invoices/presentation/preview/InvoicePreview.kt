@@ -20,7 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +37,7 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
@@ -84,9 +85,31 @@ fun InvoicePreviewDialog(
     onDismiss: () -> Unit,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
     customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
+    /**
+     * دلیل بسته‌بودن اشتراک، مثل ذخیره‌نشده‌بودن فرم؛ null یعنی سند
+     * ذخیره‌شده است و اشتراک با داده تازه انجام می‌شود.
+     */
+    shareBlockedReason: String? = null,
+    /** ذخیره سند پیش از اشتراک، با تأیید روشن کاربر. */
+    onSaveBeforeShare: (() -> Unit)? = null,
 ) {
-    var showShareSheet by remember { mutableStateOf(false) }
-    if (showShareSheet) {
+    var showShareSheet by rememberSaveable { mutableStateOf(false) }
+    var showSaveConfirm by rememberSaveable { mutableStateOf(false) }
+    if (showSaveConfirm && shareBlockedReason != null) {
+        ConfirmDialog(
+            title = "اول سند ذخیره شود؟",
+            message = shareBlockedReason +
+                " با ذخیره، سند ثبت می‌شود و اشتراک را از جزئیات " +
+                "همان سند با داده تازه انجام می‌دهی.",
+            confirmText = "ذخیره کن",
+            onConfirm = {
+                showSaveConfirm = false
+                onSaveBeforeShare?.invoke()
+            },
+            onDismiss = { showSaveConfirm = false },
+        )
+    }
+    if (showShareSheet && shareBlockedReason == null) {
         InvoiceShareSheet(
             invoice = invoice,
             settings = settings,
@@ -107,6 +130,7 @@ fun InvoicePreviewDialog(
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             CurvedHeader(
+                pill = true,
                 title = "پیش‌نمایش ${invoice.type.label}",
                 subtitle = "همان چیزی که مشتری می‌بیند",
                 onBack = onDismiss,
@@ -194,9 +218,27 @@ fun InvoicePreviewDialog(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (shareBlockedReason != null) {
+                    Text(
+                        text = shareBlockedReason,
+                        color = WorkshopColors.Warn,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                    )
+                }
                 PrimaryPillButton(
-                    text = "اشتراک‌گذاری",
-                    onClick = { showShareSheet = true },
+                    text = if (shareBlockedReason == null) {
+                        "اشتراک‌گذاری"
+                    } else {
+                        "اول ذخیره کن"
+                    },
+                    onClick = {
+                        if (shareBlockedReason == null) {
+                            showShareSheet = true
+                        } else {
+                            showSaveConfirm = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 GhostPillButton(

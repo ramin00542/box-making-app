@@ -28,8 +28,10 @@ import kotlin.math.min
  * (اقلام، فی، مقدار، تخفیف، قیمت کل)، توضیحات چاپی جدا، جدول جمع‌ها
  * با مبلغ کل برجسته، مانده کل حساب مشتری و پانویس خود برنامه.
  * PDF سند A4 است؛ اگر ردیف‌ها زیاد باشند چندصفحه‌ای می‌شود، سربرگ
- * جدول در صفحه ادامه تکرار می‌شود و هیچ ردیفی نصف نمی‌شود. عکس همان
- * چیدمان با وضوح بالا در یک تصویر بلند است. یادداشت داخلی نمی‌آید.
+ * جدول در صفحه ادامه تکرار می‌شود و شرح یا توضیح بلندتر از صفحه
+ * قطعه‌قطعه در صفحه‌های بعد ادامه پیدا می‌کند و بریده نمی‌شود.
+ * عکس همان چیدمان با وضوح کامل عرض در یک تصویر بلند و خواناست و
+ * عدد بسیار بزرگ در ستون خودش جا می‌شود. یادداشت داخلی نمی‌آید.
  */
 object InvoiceDocumentRenderer {
 
@@ -40,7 +42,9 @@ object InvoiceDocumentRenderer {
     private const val MARGIN = 36f
     private const val CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
     private const val IMAGE_WIDTH_PX = 1240
-    private const val IMAGE_MAX_HEIGHT_PX = 10_000
+    // سقف بلندی عکس؛ سند بلند با مقیاس کامل عرض رسم می‌شود تا خوانا
+    // بماند و فقط سند افراطی برای جا شدن در حافظه کوچک می‌شود.
+    private const val IMAGE_MAX_HEIGHT_PX = 24_000
 
     // پالت چاپی سند؛ همیشه روشن است تا در هر دو تم برنامه خوانا بماند.
     private object Print {
@@ -112,6 +116,18 @@ object InvoiceDocumentRenderer {
             strokeWidth = width
             style = Paint.Style.STROKE
         }
+
+    /**
+     * قلم متن با اندازه‌ای که در عرض داده‌شده جا شود؛ عدد بسیار بزرگ
+     * ستون کناری را نمی‌پوشاند و به‌جای بریده‌شدن کوچک‌تر رسم می‌شود.
+     */
+    private fun fitPaint(paint: Paint, text: String, maxWidth: Float): Paint {
+        val width = paint.measureText(text)
+        if (width <= maxWidth || width <= 0f || maxWidth <= 0f) return paint
+        return Paint(paint).apply {
+            textSize = paint.textSize * (maxWidth / width)
+        }
+    }
 
     /** شکستن متن به خط‌های جاگیر در عرض داده‌شده، با حفظ خط‌های خود متن. */
     private fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
@@ -201,160 +217,204 @@ object InvoiceDocumentRenderer {
             wrapText(line, linePaint, 215f).map { it to bold }
         }
         val headerLineCount =
-            maxOf(wrappedWorkshopLines.size, metaLines.size, 2)
-        val headerHeight = 40f + headerLineCount * 18f
+            maxOf(wrappedWorkshopLines.size, metaLines.size, 1)
         val hasLogoPlace = settings.workshopName.isNotBlank()
-        groups += DocGroup(
-            listOf(
-                DocRow(headerHeight) { canvas, top ->
-                    canvas.drawRect(
-                        RectF(
-                            MARGIN,
-                            top,
-                            PAGE_WIDTH - MARGIN,
-                            top + headerHeight,
-                        ),
-                        fillPaint(Print.headerBand),
-                    )
-                    // نوار زیتونی بالای سربرگ.
-                    canvas.drawRect(
-                        RectF(MARGIN, top, PAGE_WIDTH - MARGIN, top + 7f),
-                        fillPaint(Print.oliveStrip),
-                    )
-                    // عنوان سند وسط سربرگ.
+        // سربرگ ردیف‌ردیف ساخته می‌شود تا نشانی بسیار بلند کارگاه در
+        // PDF وسط صفحه بریده نشود و ادامه‌اش صفحه بعد بیاید.
+        val headerRows = mutableListOf<DocRow>()
+        headerRows += DocRow(40f) { canvas, top ->
+            canvas.drawRect(
+                RectF(MARGIN, top, PAGE_WIDTH - MARGIN, top + 40f),
+                fillPaint(Print.headerBand),
+            )
+            // نوار زیتونی بالای سربرگ.
+            canvas.drawRect(
+                RectF(MARGIN, top, PAGE_WIDTH - MARGIN, top + 7f),
+                fillPaint(Print.oliveStrip),
+            )
+            // عنوان سند وسط سربرگ؛ بلند باشد کوچک می‌شود تا روی
+            // لوگو و لبه‌ها نیفتد.
+            val title = invoiceDocumentTitle(invoice)
+            canvas.drawText(
+                title,
+                PAGE_WIDTH / 2,
+                top + 32f,
+                fitPaint(
+                    paint(
+                        fonts.extraBold,
+                        19f,
+                        Print.ink,
+                        Paint.Align.CENTER,
+                    ),
+                    title,
+                    CONTENT_WIDTH - 110f,
+                ),
+            )
+            // جای لوگوی کارگاه: دایره زیتونی با حرف اول نام کارگاه.
+            if (hasLogoPlace) {
+                val centerX = PAGE_WIDTH - MARGIN - 28f
+                val centerY = top + 23f
+                canvas.drawCircle(
+                    centerX,
+                    centerY,
+                    15f,
+                    fillPaint(Print.olive),
+                )
+                canvas.drawText(
+                    settings.workshopName.trim().take(1),
+                    centerX,
+                    centerY + 6f,
+                    paint(
+                        fonts.extraBold,
+                        15f,
+                        Print.onOlive,
+                        Paint.Align.CENTER,
+                    ),
+                )
+            }
+        }
+        for (lineIndex in 0 until headerLineCount) {
+            val workshopLine = wrappedWorkshopLines.getOrNull(lineIndex)
+            val metaLine = metaLines.getOrNull(lineIndex)
+            headerRows += DocRow(18f) { canvas, top ->
+                canvas.drawRect(
+                    RectF(MARGIN, top, PAGE_WIDTH - MARGIN, top + 18f),
+                    fillPaint(Print.headerBand),
+                )
+                if (workshopLine != null) {
+                    val (line, bold) = workshopLine
+                    val linePaint = if (bold) {
+                        paint(fonts.extraBold, 14f, Print.ink)
+                    } else {
+                        paint(fonts.regular, 11.5f, Print.muted)
+                    }
                     canvas.drawText(
-                        invoiceDocumentTitle(invoice),
-                        PAGE_WIDTH / 2,
-                        top + 32f,
-                        paint(
-                            fonts.extraBold,
-                            19f,
-                            Print.ink,
-                            Paint.Align.CENTER,
-                        ),
+                        line,
+                        PAGE_WIDTH - MARGIN - 14f,
+                        top + 14f,
+                        linePaint,
                     )
-                    // جای لوگوی کارگاه: دایره زیتونی با حرف اول نام کارگاه.
-                    var workshopAnchor = PAGE_WIDTH - MARGIN - 14f
-                    if (hasLogoPlace) {
-                        val centerX = PAGE_WIDTH - MARGIN - 30f
-                        val centerY = top + headerHeight / 2 + 4f
-                        canvas.drawCircle(
-                            centerX,
-                            centerY,
-                            21f,
-                            fillPaint(Print.olive),
-                        )
-                        canvas.drawText(
-                            settings.workshopName.trim().take(1),
-                            centerX,
-                            centerY + 7f,
-                            paint(
-                                fonts.extraBold,
-                                18f,
-                                Print.onOlive,
-                                Paint.Align.CENTER,
-                            ),
-                        )
-                        workshopAnchor = centerX - 30f
-                    }
-                    var baseline = top + 56f
-                    wrappedWorkshopLines.forEach { (line, bold) ->
-                        val linePaint = if (bold) {
-                            paint(fonts.extraBold, 14f, Print.ink)
-                        } else {
-                            paint(fonts.regular, 11.5f, Print.muted)
-                        }
-                        canvas.drawText(
-                            line,
-                            workshopAnchor,
-                            baseline,
-                            linePaint,
-                        )
-                        baseline += 18f
-                    }
-                    var metaBaseline = top + 56f
-                    val metaPaint = paint(fonts.regular, 11.5f, Print.ink)
-                    metaLines.forEach { line ->
-                        canvas.drawText(
-                            line,
-                            MARGIN + 14f,
-                            metaBaseline,
-                            Paint(metaPaint).apply {
-                                textAlign = Paint.Align.LEFT
-                            },
-                        )
-                        metaBaseline += 18f
-                    }
-                },
-                spacerRow(10f),
-            ),
-        )
+                }
+                if (metaLine != null) {
+                    val metaPaint = paint(
+                        fonts.regular,
+                        11.5f,
+                        Print.ink,
+                        Paint.Align.LEFT,
+                    )
+                    canvas.drawText(
+                        metaLine,
+                        MARGIN + 14f,
+                        top + 14f,
+                        fitPaint(metaPaint, metaLine, 215f),
+                    )
+                }
+            }
+        }
+        headerRows += spacerRow(10f)
+        groups += DocGroup(headerRows)
 
-        // ---- نوار مشتری با نام و نشانی
+        // ---- نوار مشتری با نام و نشانی؛ نام و نشانی بلند شکسته و
+        // ردیف‌ردیف رسم می‌شوند تا در PDF بریده نشوند و روی هم نیفتند.
         val customerNamePaint = paint(fonts.extraBold, 13.5f, Print.ink)
+        val customerNameLines = wrapText(
+            invoice.displayCustomer,
+            customerNamePaint,
+            CONTENT_WIDTH - 90f,
+        )
         val customerAddress = customerInfo.address
             ?.takeIf { it.isNotBlank() }
         val addressPaint = paint(fonts.regular, 11.5f, Print.muted)
         val addressLines = customerAddress?.let {
             wrapText("نشانی: $it", addressPaint, CONTENT_WIDTH - 28f)
         }.orEmpty()
-        val customerBarHeight = 34f + addressLines.size * 17f
-        groups += DocGroup(
-            listOf(
-                DocRow(customerBarHeight) { canvas, top ->
-                    canvas.drawRect(
-                        RectF(
-                            MARGIN,
-                            top,
-                            PAGE_WIDTH - MARGIN,
-                            top + customerBarHeight,
-                        ),
-                        fillPaint(Print.customerBar),
-                    )
-                    canvas.drawRect(
-                        RectF(
-                            MARGIN,
-                            top,
-                            PAGE_WIDTH - MARGIN,
-                            top + customerBarHeight,
-                        ),
-                        linePaint(),
-                    )
-                    canvas.drawText(
-                        "مشتری",
-                        PAGE_WIDTH - MARGIN - 14f,
-                        top + 23f,
-                        paint(fonts.extraBold, 12.5f, Print.olive),
-                    )
-                    canvas.drawText(
-                        invoice.displayCustomer,
-                        PAGE_WIDTH - MARGIN - 62f,
-                        top + 23f,
-                        customerNamePaint,
-                    )
-                    var baseline = top + 42f
-                    addressLines.forEach { line ->
-                        canvas.drawText(
-                            line,
-                            PAGE_WIDTH - MARGIN - 14f,
-                            baseline,
-                            addressPaint,
-                        )
-                        baseline += 17f
-                    }
-                },
-                DocRow(22f) { canvas, top ->
-                    canvas.drawText(
-                        "وضعیت سند: ${invoice.status.label} · " +
-                            "وضعیت ارسال: ${invoice.deliveryStatus.label}",
+        val customerRows = mutableListOf<DocRow>()
+        val customerFirstHeight = 16f + customerNameLines.size * 18f
+        customerRows += DocRow(customerFirstHeight) { canvas, top ->
+            canvas.drawRect(
+                RectF(
+                    MARGIN,
+                    top,
+                    PAGE_WIDTH - MARGIN,
+                    top + customerFirstHeight,
+                ),
+                fillPaint(Print.customerBar),
+            )
+            canvas.drawRect(
+                RectF(
+                    MARGIN,
+                    top,
+                    PAGE_WIDTH - MARGIN,
+                    top + customerFirstHeight,
+                ),
+                linePaint(),
+            )
+            canvas.drawText(
+                "مشتری",
+                PAGE_WIDTH - MARGIN - 14f,
+                top + 23f,
+                paint(fonts.extraBold, 12.5f, Print.olive),
+            )
+            var baseline = top + 23f
+            customerNameLines.forEach { line ->
+                canvas.drawText(
+                    line,
+                    PAGE_WIDTH - MARGIN - 62f,
+                    baseline,
+                    customerNamePaint,
+                )
+                baseline += 18f
+            }
+        }
+        addressLines.chunked(30).forEach { chunk ->
+            val chunkHeight = chunk.size * 17f + 8f
+            customerRows += DocRow(chunkHeight) { canvas, top ->
+                canvas.drawRect(
+                    RectF(
+                        MARGIN,
+                        top,
                         PAGE_WIDTH - MARGIN,
-                        top + 16f,
-                        paint(fonts.regular, 11f, Print.muted),
+                        top + chunkHeight,
+                    ),
+                    fillPaint(Print.customerBar),
+                )
+                canvas.drawRect(
+                    RectF(
+                        MARGIN,
+                        top,
+                        PAGE_WIDTH - MARGIN,
+                        top + chunkHeight,
+                    ),
+                    linePaint(),
+                )
+                var baseline = top + 17f
+                chunk.forEach { line ->
+                    canvas.drawText(
+                        line,
+                        PAGE_WIDTH - MARGIN - 14f,
+                        baseline,
+                        addressPaint,
                     )
-                },
-                spacerRow(4f),
-            ),
-        )
+                    baseline += 17f
+                }
+            }
+        }
+        customerRows += DocRow(22f) { canvas, top ->
+            val statusText = "وضعیت سند: ${invoice.status.label} · " +
+                "وضعیت ارسال: ${invoice.deliveryStatus.label}"
+            canvas.drawText(
+                statusText,
+                PAGE_WIDTH - MARGIN,
+                top + 16f,
+                fitPaint(
+                    paint(fonts.regular, 11f, Print.muted),
+                    statusText,
+                    CONTENT_WIDTH,
+                ),
+            )
+        }
+        customerRows += spacerRow(4f)
+        groups += DocGroup(customerRows)
 
         // ---- جدول اقلام ستونی
         val headerLabels = listOf(
@@ -408,7 +468,11 @@ object InvoiceDocumentRenderer {
                             label,
                             (right + left) / 2,
                             top + 20f,
-                            labelPaint,
+                            fitPaint(
+                                labelPaint,
+                                label,
+                                columnWidths[index] - 8f,
+                            ),
                         )
                     }
                 },
@@ -429,125 +493,146 @@ object InvoiceDocumentRenderer {
                 descPaint,
                 columnWidths[0] - 18f,
             )
-            val rowHeight = maxOf(34f, descLines.size * 18f + 14f)
-            groups += DocGroup(
-                listOf(
-                    DocRow(rowHeight) { canvas, top ->
-                        canvas.drawRect(
-                            RectF(
-                                MARGIN,
-                                top,
-                                PAGE_WIDTH - MARGIN,
-                                top + rowHeight,
-                            ),
-                            linePaint(),
-                        )
-                        for (index in 1 until columnWidths.size) {
-                            val x = columnRight(index)
-                            canvas.drawLine(
-                                x,
-                                top,
-                                x,
-                                top + rowHeight,
+            // شرح بلندتر از یک صفحه قطعه‌قطعه می‌شود؛ عددها در قطعه
+            // اول می‌آیند و ادامه شرح در صفحه‌های بعد بریده نمی‌شود.
+            descLines.chunked(30).forEachIndexed { chunkIndex, chunk ->
+                val rowHeight = maxOf(34f, chunk.size * 18f + 14f)
+                groups += DocGroup(
+                    listOf(
+                        DocRow(rowHeight) { canvas, top ->
+                            canvas.drawRect(
+                                RectF(
+                                    MARGIN,
+                                    top,
+                                    PAGE_WIDTH - MARGIN,
+                                    top + rowHeight,
+                                ),
                                 linePaint(),
                             )
-                        }
-                        var baseline = top + 22f
-                        descLines.forEach { line ->
-                            canvas.drawText(
-                                line,
-                                columnRight(0) - 9f,
-                                baseline,
-                                descPaint,
-                            )
-                            baseline += 18f
-                        }
-                        val centerBaseline = top + rowHeight / 2 + 4.5f
-                        fun centerText(column: Int, text: String) {
-                            val right = columnRight(column)
-                            val left = right - columnWidths[column]
-                            canvas.drawText(
-                                text,
-                                (right + left) / 2,
-                                centerBaseline,
-                                numberPaint,
-                            )
-                        }
-                        centerText(
-                            1,
-                            invoiceMoneyNumberText(
-                                row.unitPriceToman,
-                                currencyUnit,
-                            ),
-                        )
-                        centerText(
-                            2,
-                            "${row.quantity.toPersianText()} ${row.unit}",
-                        )
-                        centerText(
-                            3,
-                            if (row.discountToman > 0) {
-                                invoiceMoneyNumberText(
-                                    row.discountToman,
-                                    currencyUnit,
+                            for (index in 1 until columnWidths.size) {
+                                val x = columnRight(index)
+                                canvas.drawLine(
+                                    x,
+                                    top,
+                                    x,
+                                    top + rowHeight,
+                                    linePaint(),
                                 )
-                            } else {
-                                "–"
-                            },
-                        )
-                        centerText(
-                            4,
-                            invoiceMoneyNumberText(
-                                row.lineTotalToman,
-                                currencyUnit,
-                            ),
-                        )
-                    },
-                ),
-                kind = GroupKind.TABLE_ROW,
-            )
+                            }
+                            var baseline = top + 22f
+                            chunk.forEach { line ->
+                                canvas.drawText(
+                                    line,
+                                    columnRight(0) - 9f,
+                                    baseline,
+                                    descPaint,
+                                )
+                                baseline += 18f
+                            }
+                            if (chunkIndex == 0) {
+                                val centerBaseline =
+                                    top + rowHeight / 2 + 4.5f
+                                fun centerText(column: Int, text: String) {
+                                    val right = columnRight(column)
+                                    val left = right - columnWidths[column]
+                                    canvas.drawText(
+                                        text,
+                                        (right + left) / 2,
+                                        centerBaseline,
+                                        // عدد بزرگ در ستون خودش جا
+                                        // می‌شود و روی ستون کناری نمی‌افتد.
+                                        fitPaint(
+                                            numberPaint,
+                                            text,
+                                            columnWidths[column] - 8f,
+                                        ),
+                                    )
+                                }
+                                centerText(
+                                    1,
+                                    invoiceMoneyNumberText(
+                                        row.unitPriceToman,
+                                        currencyUnit,
+                                    ),
+                                )
+                                centerText(
+                                    2,
+                                    "${row.quantity.toPersianText()} " +
+                                        row.unit,
+                                )
+                                centerText(
+                                    3,
+                                    if (row.discountToman > 0) {
+                                        invoiceMoneyNumberText(
+                                            row.discountToman,
+                                            currencyUnit,
+                                        )
+                                    } else {
+                                        "–"
+                                    },
+                                )
+                                centerText(
+                                    4,
+                                    invoiceMoneyNumberText(
+                                        row.lineTotalToman,
+                                        currencyUnit,
+                                    ),
+                                )
+                            }
+                        },
+                    ),
+                    kind = GroupKind.TABLE_ROW,
+                )
+            }
         }
 
         // ---- توضیحات چاپی جدا زیر جدول؛ یادداشت داخلی نمی‌آید.
+        // توضیح بلند قطعه‌قطعه رسم می‌شود تا در PDF بریده نشود.
         invoicePrintNotes(invoice, settings)?.let { notes ->
             val notesPaint = paint(fonts.regular, 12f, Print.ink)
             val notesLines = wrapText(notes, notesPaint, CONTENT_WIDTH - 28f)
-            val notesHeight = 34f + notesLines.size * 18f + 8f
-            groups += DocGroup(
-                listOf(
-                    spacerRow(10f),
-                    DocRow(notesHeight) { canvas, top ->
-                        canvas.drawRect(
-                            RectF(
-                                MARGIN,
-                                top,
-                                PAGE_WIDTH - MARGIN,
-                                top + notesHeight,
-                            ),
-                            linePaint(),
-                        )
+            val notesRows = mutableListOf<DocRow>()
+            notesRows += spacerRow(10f)
+            notesLines.chunked(30).forEachIndexed { chunkIndex, chunk ->
+                val chunkHeight = if (chunkIndex == 0) {
+                    34f + chunk.size * 18f + 8f
+                } else {
+                    chunk.size * 18f + 16f
+                }
+                notesRows += DocRow(chunkHeight) { canvas, top ->
+                    canvas.drawRect(
+                        RectF(
+                            MARGIN,
+                            top,
+                            PAGE_WIDTH - MARGIN,
+                            top + chunkHeight,
+                        ),
+                        linePaint(),
+                    )
+                    var baseline = top + 24f
+                    if (chunkIndex == 0) {
                         canvas.drawText(
                             "توضیحات",
                             PAGE_WIDTH - MARGIN - 14f,
-                            top + 24f,
+                            baseline,
                             paint(fonts.extraBold, 12.5f, Print.olive),
                         )
-                        var baseline = top + 46f
-                        notesLines.forEach { line ->
-                            if (line.isNotEmpty()) {
-                                canvas.drawText(
-                                    line,
-                                    PAGE_WIDTH - MARGIN - 14f,
-                                    baseline,
-                                    notesPaint,
-                                )
-                            }
-                            baseline += 18f
+                        baseline += 22f
+                    }
+                    chunk.forEach { line ->
+                        if (line.isNotEmpty()) {
+                            canvas.drawText(
+                                line,
+                                PAGE_WIDTH - MARGIN - 14f,
+                                baseline,
+                                notesPaint,
+                            )
                         }
-                    },
-                ),
-                keepTogether = false,
-            )
+                        baseline += 18f
+                    }
+                }
+            }
+            groups += DocGroup(notesRows, keepTogether = false)
         }
 
         // ---- جدول جمع‌ها با مبلغ کل برجسته
@@ -578,35 +663,58 @@ object InvoiceDocumentRenderer {
                     linePaint(),
                 )
                 val baseline = top + rowHeight / 2 + 4.5f
+                // برچسب و مبلغ بزرگ روی هم نمی‌افتند؛ هر کدام در
+                // سهم خودش از عرض ردیف جا می‌شود.
+                val labelPaint = if (row.emphasized) {
+                    paint(fonts.extraBold, 13.5f, Print.ink)
+                } else {
+                    paint(fonts.regular, 12.5f, Print.ink)
+                }
+                val amountText = row.amountToman.toMoneyText(currencyUnit)
+                val amountPaint = if (row.emphasized) {
+                    paint(
+                        fonts.extraBold,
+                        14f,
+                        Print.olive,
+                        Paint.Align.LEFT,
+                    )
+                } else {
+                    paint(
+                        fonts.bold,
+                        12.5f,
+                        Print.ink,
+                        Paint.Align.LEFT,
+                    )
+                }
+                val available = CONTENT_WIDTH - 40f
+                val labelWidth = labelPaint.measureText(row.label)
+                val amountWidth = amountPaint.measureText(amountText)
+                val fittedAmount = if (labelWidth + amountWidth > available) {
+                    fitPaint(
+                        amountPaint,
+                        amountText,
+                        (available - labelWidth).coerceAtLeast(60f),
+                    )
+                } else {
+                    amountPaint
+                }
+                val fittedLabel = fitPaint(
+                    labelPaint,
+                    row.label,
+                    (available - fittedAmount.measureText(amountText))
+                        .coerceAtLeast(60f),
+                )
                 canvas.drawText(
                     row.label,
                     PAGE_WIDTH - MARGIN - 14f,
                     baseline,
-                    if (row.emphasized) {
-                        paint(fonts.extraBold, 13.5f, Print.ink)
-                    } else {
-                        paint(fonts.regular, 12.5f, Print.ink)
-                    },
+                    fittedLabel,
                 )
                 canvas.drawText(
-                    row.amountToman.toMoneyText(currencyUnit),
+                    amountText,
                     MARGIN + 14f,
                     baseline,
-                    if (row.emphasized) {
-                        paint(
-                            fonts.extraBold,
-                            14f,
-                            Print.olive,
-                            Paint.Align.LEFT,
-                        )
-                    } else {
-                        paint(
-                            fonts.bold,
-                            12.5f,
-                            Print.ink,
-                            Paint.Align.LEFT,
-                        )
-                    },
+                    fittedAmount,
                 )
             }
         }
@@ -625,22 +733,43 @@ object InvoiceDocumentRenderer {
                             top,
                             linePaint(1.1f),
                         )
+                        val remainingLabelPaint =
+                            paint(fonts.extraBold, 12.5f, Print.ink)
+                        val remainingText =
+                            totalRemaining.toMoneyText(currencyUnit)
+                        val remainingPaint = paint(
+                            fonts.extraBold,
+                            13.5f,
+                            Print.olive,
+                            Paint.Align.LEFT,
+                        )
+                        val remainingAvailable = CONTENT_WIDTH - 12f
+                        val fittedRemaining = fitPaint(
+                            remainingPaint,
+                            remainingText,
+                            (remainingAvailable -
+                                remainingLabelPaint.measureText(
+                                    CUSTOMER_TOTAL_REMAINING_LABEL,
+                                )).coerceAtLeast(60f),
+                        )
                         canvas.drawText(
                             CUSTOMER_TOTAL_REMAINING_LABEL,
                             PAGE_WIDTH - MARGIN,
                             top + 22f,
-                            paint(fonts.extraBold, 12.5f, Print.ink),
+                            fitPaint(
+                                remainingLabelPaint,
+                                CUSTOMER_TOTAL_REMAINING_LABEL,
+                                (remainingAvailable -
+                                    fittedRemaining.measureText(
+                                        remainingText,
+                                    )).coerceAtLeast(60f),
+                            ),
                         )
                         canvas.drawText(
-                            totalRemaining.toMoneyText(currencyUnit),
+                            remainingText,
                             MARGIN,
                             top + 22f,
-                            paint(
-                                fonts.extraBold,
-                                13.5f,
-                                Print.olive,
-                                Paint.Align.LEFT,
-                            ),
+                            fittedRemaining,
                         )
                     },
                 ),
@@ -703,7 +832,7 @@ object InvoiceDocumentRenderer {
         val bitmap = Bitmap.createBitmap(
             ceil(PAGE_WIDTH * scale).toInt(),
             ceil(totalHeight * scale).toInt(),
-            Bitmap.Config.ARGB_8888,
+            Bitmap.Config.RGB_565,
         )
         try {
             val canvas = Canvas(bitmap)

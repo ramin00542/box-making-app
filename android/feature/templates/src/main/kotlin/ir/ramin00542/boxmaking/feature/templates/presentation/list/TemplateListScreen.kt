@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -36,7 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,6 +98,9 @@ fun TemplateListRoute(
     onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
     viewModel: TemplateListViewModel = hiltViewModel(),
+    // وضعیت اسکرول از بیرون پیجر نگه داشته می‌شود تا رفتن به تب دور
+    // یا جزئیات و برگشت، جای فهرست را گم نکند.
+    listState: LazyListState? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -114,12 +120,16 @@ fun TemplateListRoute(
         onStarredOnlyChange = viewModel::onStarredOnlyChange,
         onToggleStarred = viewModel::onToggleStarred,
         onDeleteTemplate = { template ->
-            viewModel.onDeleteTemplate(template)
-            // عکس قالب حذف‌شده هم از فضای خصوصی پاک می‌شود.
-            scope.launch(Dispatchers.IO) {
-                deleteWorkshopPhotoFile(context, template.photoPath)
+            // عکس فقط بعد از موفقیت حذف دیتابیس پاک می‌شود؛ شکست حذف
+            // قالب را با عکسش سر جایش نگه می‌دارد و خطا نشان داده می‌شود.
+            viewModel.onDeleteTemplate(template) { deleted ->
+                scope.launch(Dispatchers.IO) {
+                    deleteWorkshopPhotoFile(context, deleted.photoPath)
+                }
             }
         },
+        onClearActionError = viewModel::clearActionError,
+        listState = listState,
     )
 }
 
@@ -136,13 +146,20 @@ fun TemplateListScreen(
     starredOnly: Boolean = false,
     onStarredOnlyChange: (Boolean) -> Unit = {},
     onToggleStarred: (CuttingTemplate) -> Unit = {},
+    onClearActionError: () -> Unit = {},
+    listState: LazyListState? = null,
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
     // فقط از تب اصلی بدون جستجو است.
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
-    var templateToDelete by remember { mutableStateOf<CuttingTemplate?>(null) }
+    // شناسه قالبِ در انتظار حذف ماندگار است تا مرگ پروسه گفت‌وگوی
+    // تأیید را بی‌صدا نبندد؛ خود قالب از فهرست زنده خوانده می‌شود.
+    var templateIdToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
+    val templateToDelete = uiState.templates.firstOrNull {
+        it.id == templateIdToDelete
+    }
 
     WorkshopListScaffold(
         title = "قالب‌های برش",
@@ -156,7 +173,10 @@ fun TemplateListScreen(
         searchPlaceholder = "جستجو با کد، نام یا ابعاد",
         searchTestTag = TemplateListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
-        hasData = !uiState.isLoading && uiState.hasAnyData,
+        // در جستجو یا فیلتر بی‌نتیجه فقط دکمه افزودن حالت خالی
+        // دیده می‌شود، نه هم‌زمان دکمه + شناور.
+        hasData = !uiState.isLoading && uiState.hasAnyData &&
+            uiState.templates.isNotEmpty(),
         extra = {
             // فیلتر ستاره‌دارها کنار جستجو؛ روی نتیجه جستجو اعمال می‌شود.
             StarredFilterChip(
@@ -202,6 +222,7 @@ fun TemplateListScreen(
             }
 
             else -> LazyColumn(
+                state = listState ?: rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(TemplateListTestTags.LIST),
@@ -218,7 +239,7 @@ fun TemplateListScreen(
                         template = template,
                         onOpen = { onOpenTemplate(template.id) },
                         onEdit = { onEditTemplate(template.id) },
-                        onDelete = { templateToDelete = template },
+                        onDelete = { templateIdToDelete = template.id },
                         onToggleStarred = { onToggleStarred(template) },
                     )
                 }
@@ -234,9 +255,20 @@ fun TemplateListScreen(
             confirmText = "حذف کن",
             onConfirm = {
                 onDeleteTemplate(template)
-                templateToDelete = null
+                templateIdToDelete = null
             },
-            onDismiss = { templateToDelete = null },
+            onDismiss = { templateIdToDelete = null },
+        )
+    }
+    uiState.actionError?.let { message ->
+        ConfirmDialog(
+            title = "انجام نشد",
+            message = message,
+            confirmText = "باشه",
+            onConfirm = onClearActionError,
+            onDismiss = onClearActionError,
+            dismissText = "بستن",
+            confirmIsDanger = false,
         )
     }
 }
@@ -451,6 +483,8 @@ private fun StarredFilterChip(
                 color = if (selected) WorkshopColors.Kraft else WorkshopColors.Line,
                 shape = RoundedCornerShape(50),
             )
+            // هدف لمسی چیپ حداقل ۴۸dp است.
+            .heightIn(min = 48.dp)
             .toggleable(
                 value = selected,
                 role = Role.Checkbox,

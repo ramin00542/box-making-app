@@ -1,13 +1,12 @@
 package ir.ramin00542.boxmaking.feature.templates.data.repository
 
-import ir.ramin00542.boxmaking.core.common.escapeLikePattern
-import ir.ramin00542.boxmaking.core.common.searchDigits
 import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.feature.templates.data.mapper.toDomain
 import ir.ramin00542.boxmaking.feature.templates.data.mapper.toEntity
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.model.templateMatchesSearch
 import ir.ramin00542.boxmaking.feature.templates.domain.repository.CuttingTemplateRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -22,11 +21,18 @@ class CuttingTemplateRepositoryImpl @Inject constructor(
     private val customerDao: CustomerDao,
 ) : CuttingTemplateRepository {
 
-    override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> {
-        val digits = searchDigits(query)
-        return dao.observeAll(escapeLikePattern(query), escapeLikePattern(digits))
-            .map { rows -> rows.map { it.toDomain() } }
-    }
+    override fun observeTemplates(query: String): Flow<List<CuttingTemplate>> =
+        // جستجو در حافظه و با نرمال‌سازی فارسی انجام می‌شود: LIKE
+        // دیتابیس «ي/ك» و رقم فارسی کد و بعد اعشاری را نمی‌شناسد.
+        // مقیاس داده کارگاه محلی است و فهرست کامل از قبل برای شمارش
+        // «داده هست یا نه» هم خوانده می‌شود.
+        dao.observeAll("", "").map { rows ->
+            rows.map { row -> row.toDomain() to row.customer?.mobile }
+                .filter { (template, mobile) ->
+                    templateMatchesSearch(template, query, mobile)
+                }
+                .map { (template, _) -> template }
+        }
 
     override suspend fun getTemplate(id: Long): CuttingTemplate? =
         dao.getById(id)?.toDomain()

@@ -142,12 +142,12 @@ fun InvoicePayment.toEntity(): InvoicePaymentEntity = InvoicePaymentEntity(
 )
 
 fun InvoiceListRow.toDomain(): InvoiceListItem = InvoiceListItem(
-    invoice = invoice.toDomain(customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name),
+    invoice = invoice.toDomain(customerLabel = customer?.let { listOfNotNull(it.name, it.brand?.takeIf { b -> b.isNotBlank() }).joinToString(" · ") }),
     itemCount = itemCount,
 )
 
 fun InvoiceWithItems.toDomain(): Invoice = invoice.toDomain(
-    customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name,
+    customerLabel = customer?.let { listOfNotNull(it.name, it.brand?.takeIf { b -> b.isNotBlank() }).joinToString(" · ") },
     items = items.sortedBy { it.sortOrder }.map { it.toDomain() },
     payments = payments
         .sortedWith(compareBy<InvoicePaymentEntity> { it.paidAt }.thenBy { it.id })

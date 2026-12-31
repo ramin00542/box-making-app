@@ -149,6 +149,13 @@ interface InvoiceDao {
     @Insert
     suspend fun insertPayment(entity: InvoicePaymentEntity): Long
 
+    /** جمع دفتر پرداخت یک سند؛ مبنای تطبیق با پرداخت‌شده روی خود سند. */
+    @Query(
+        "SELECT IFNULL(SUM(amount), 0) FROM invoice_payments " +
+            "WHERE invoiceId = :invoiceId",
+    )
+    suspend fun paymentSum(invoiceId: Long): Long
+
     @Query("SELECT `value` FROM document_counters WHERE `key` = :key")
     suspend fun counterValue(key: String): Long?
 

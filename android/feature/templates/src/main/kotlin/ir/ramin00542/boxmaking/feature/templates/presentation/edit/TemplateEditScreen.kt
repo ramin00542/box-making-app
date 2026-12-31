@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,10 +45,12 @@ import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.common.BladeType
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CustomerOption
@@ -64,11 +67,20 @@ fun TemplateEditRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customerOptions by viewModel.customerOptions.collectAsStateWithLifecycle()
 
+    // برگشت فقط یک بار: اگر کاربر در مکث «ذخیره شد» خودش برگردد،
+    // برگشت خودکار صفحه زیرین را هم بیرون نمی‌اندازد.
+    var backHandled by remember { mutableStateOf(false) }
+    val backOnce: () -> Unit = {
+        if (!backHandled) {
+            backHandled = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isSaved) {
         // مکث کوتاه تا حالت «ذخیره شد» دکمه دیده شود، بعد برگشت.
         if (uiState.isSaved) {
             kotlinx.coroutines.delay(650)
-            onBack()
+            backOnce()
         }
     }
 
@@ -77,7 +89,7 @@ fun TemplateEditRoute(
         customerOptions = customerOptions,
         onUpdate = viewModel::update,
         onSave = viewModel::save,
-        onBack = onBack,
+        onBack = backOnce,
         onPhotoPathChange = viewModel::onPhotoPathChange,
         onDiscardForm = viewModel::onDiscardForm,
     )
@@ -93,7 +105,7 @@ fun TemplateEditScreen(
     onPhotoPathChange: (String?) -> Unit = {},
     onDiscardForm: () -> Unit = {},
 ) {
-    var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
     // حین ذخیره برگشت عملیات را لغو نمی‌کند و تغییر ذخیره‌نشده بی‌هشدار گم نمی‌شود.
     val requestBack: () -> Unit = {
         when {
@@ -123,7 +135,11 @@ fun TemplateEditScreen(
             title = if (uiState.isNew) "قالب برش تازه" else "ویرایش قالب",
             subtitle = "مشخصات، ابعاد و محل نگهداری قالب",
             onBack = requestBack,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            pill = true,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
 
         if (uiState.isLoading) {
@@ -157,11 +173,22 @@ fun TemplateEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
                 Text(text = formError, color = WorkshopColors.Danger)
+            }
+            if (uiState.restoredDraft) {
+                Text(
+                    text = "پیش‌نویس ذخیره‌نشده قبلی برگردانده شد؛ " +
+                        "هنوز ذخیره نشده است.",
+                    color = WorkshopColors.Warn,
+                    fontWeight = FontWeight.Bold,
+                )
             }
             // خلاصه زنده فرم مثل کارت نمونه؛ با تایپ همان لحظه تازه می‌شود.
             WorkshopCard {
@@ -478,6 +505,30 @@ fun TemplateEditScreen(
                     keyboardType = KeyboardType.Number,
                     onValueChange = { value -> onUpdate { it.copy(usageCount = value) } },
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        WorkshopDateField(
+                            label = "تاریخ ساخت قالب",
+                            millis = uiState.madeAt,
+                            allowClear = true,
+                            helper = "روزی که قالب ساخته شده",
+                            onSelect = { millis ->
+                                onUpdate { it.copy(madeAt = millis) }
+                            },
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        WorkshopDateField(
+                            label = "آخرین استفاده",
+                            millis = uiState.lastUsedAt,
+                            allowClear = true,
+                            helper = "آخرین باری که با قالب برش زده شد",
+                            onSelect = { millis ->
+                                onUpdate { it.copy(lastUsedAt = millis) }
+                            },
+                        )
+                    }
+                }
             }
 
             FormSection(title = "عکس یا نقشه قالب") {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.domain.model.TemplateStatus
 import ir.ramin00542.boxmaking.feature.templates.presentation.KpiGrid
@@ -69,16 +72,25 @@ fun TemplateDetailRoute(
     viewModel: TemplateDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // برگشت خودکار بعد از حذف با برگشت دستی کاربر دوتا نمی‌شود.
+    var backHandled by remember { mutableStateOf(false) }
+    val backOnce: () -> Unit = {
+        if (!backHandled) {
+            backHandled = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isDeleted) {
-        if (uiState.isDeleted) onBack()
+        if (uiState.isDeleted) backOnce()
     }
     TemplateDetailScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = backOnce,
         onEdit = { onEditTemplate(viewModel.templateId) },
         onDelete = viewModel::onDelete,
         onPhotoPathChange = viewModel::onPhotoPathChange,
         onToggleStarred = viewModel::onToggleStarred,
+        onClearActionError = viewModel::clearActionError,
     )
 }
 
@@ -95,8 +107,9 @@ fun TemplateDetailScreen(
     onDelete: () -> Unit,
     onPhotoPathChange: (String?) -> Unit,
     onToggleStarred: () -> Unit = {},
+    onClearActionError: () -> Unit = {},
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val template = uiState.template
     BackHandler(enabled = uiState.isBusy) { }
 
@@ -106,7 +119,11 @@ fun TemplateDetailScreen(
             subtitle = template?.let { "کد ${it.code} · ${it.boxType}" }
                 ?: "مشخصات قالب برش",
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            pill = true,
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
         )
 
         if (uiState.isLoading) {
@@ -126,7 +143,10 @@ fun TemplateDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    horizontal = WorkshopSpacing.ScreenHorizontal,
+                    vertical = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان جزئیات: کد و نام بزرگ، وضعیت نقطه‌ای و
@@ -180,15 +200,6 @@ fun TemplateDetailScreen(
                         ),
                     )
                 }
-            }
-
-            uiState.actionError?.let { message ->
-                Text(
-                    text = message,
-                    color = WorkshopColors.Danger,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
             }
 
             FormSection(title = "مشخصات قالب") {
@@ -346,6 +357,17 @@ fun TemplateDetailScreen(
         }
     }
 
+    uiState.actionError?.let { message ->
+        ConfirmDialog(
+            title = "انجام نشد",
+            message = message,
+            confirmText = "باشه",
+            onConfirm = onClearActionError,
+            onDismiss = onClearActionError,
+            dismissText = "بستن",
+            confirmIsDanger = false,
+        )
+    }
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = "حذف قالب",
@@ -406,6 +428,8 @@ private fun StarredTogglePill(
                 color = if (isStarred) WorkshopColors.Kraft else WorkshopColors.Line,
                 shape = RoundedCornerShape(50),
             )
+            // هدف لمسی چیپ ستاره حداقل ۴۸dp است.
+            .heightIn(min = 48.dp)
             .toggleable(
                 value = isStarred,
                 enabled = enabled,

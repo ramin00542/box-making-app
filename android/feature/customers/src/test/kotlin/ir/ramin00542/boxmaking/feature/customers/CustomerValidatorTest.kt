@@ -23,6 +23,7 @@ private class FakeCustomerRepository : CustomerRepository {
         flowOf(emptyList())
     override fun observeCustomer(id: Long): Flow<Customer?> = flowOf(null)
     override suspend fun getCustomer(id: Long): Customer? = null
+    override suspend fun getAllCustomers(): List<Customer> = emptyList()
     override fun observeTemplates(customerId: Long):
         Flow<List<CustomerTemplateSummary>> = flowOf(emptyList())
     override fun observeInvoices(customerId: Long): Flow<CustomerInvoices> =

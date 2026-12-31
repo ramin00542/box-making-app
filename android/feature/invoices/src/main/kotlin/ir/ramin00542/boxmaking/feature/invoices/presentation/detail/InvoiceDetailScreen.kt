@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
@@ -75,6 +77,8 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoicePayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.InvoiceDeliveryChip
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.UnitDiscountMode
@@ -97,12 +101,19 @@ fun InvoiceDetailRoute(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val customerExportInfo by viewModel.customerExportInfo
         .collectAsStateWithLifecycle()
+    var navigatedBack by remember { mutableStateOf(false) }
+    val navigateBackOnce: () -> Unit = {
+        if (!navigatedBack) {
+            navigatedBack = true
+            onBack()
+        }
+    }
     LaunchedEffect(uiState.isDeleted) {
-        if (uiState.isDeleted) onBack()
+        if (uiState.isDeleted) navigateBackOnce()
     }
     InvoiceDetailScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = navigateBackOnce,
         onEdit = { onEditInvoice(viewModel.invoiceId) },
         onPaymentTextChange = viewModel::onPaymentTextChange,
         onPaymentTypeChange = viewModel::onPaymentTypeChange,
@@ -145,13 +156,13 @@ fun InvoiceDetailScreen(
     onShareTextWithFileChange: (Boolean) -> Unit = {},
     customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showCancelConfirm by remember { mutableStateOf(false) }
-    var showIssueConfirm by remember { mutableStateOf(false) }
-    var showRevertConfirm by remember { mutableStateOf(false) }
-    var showMarkPaidConfirm by remember { mutableStateOf(false) }
-    var showPreview by remember { mutableStateOf(false) }
-    var showShareSheet by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showCancelConfirm by rememberSaveable { mutableStateOf(false) }
+    var showIssueConfirm by rememberSaveable { mutableStateOf(false) }
+    var showRevertConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMarkPaidConfirm by rememberSaveable { mutableStateOf(false) }
+    var showPreview by rememberSaveable { mutableStateOf(false) }
+    var showShareSheet by rememberSaveable { mutableStateOf(false) }
     if (showPreview && uiState.invoice != null) {
         InvoicePreviewDialog(
             invoice = uiState.invoice,
@@ -178,11 +189,15 @@ fun InvoiceDetailScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
+            pill = true,
             title = invoice?.let { "${it.type.label} ${it.number.toPersianDigits()}" }
                 ?: "فاکتور",
             subtitle = invoice?.displayCustomer,
             onBack = { if (!uiState.isBusy) onBack() },
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(
+                horizontal = WorkshopSizes.ScreenPadding,
+                vertical = WorkshopSizes.HeaderVerticalPadding,
+            ),
             action = invoice?.let { { InvoiceStatusChip(status = it.status) } },
         )
 
@@ -321,6 +336,11 @@ fun InvoiceDetailScreen(
                     } else {
                         "ثبت ارسال شده"
                     },
+                    // پیش‌نویس و لغوشده تازه ارسال‌شده نمی‌شوند.
+                    enabled = !uiState.isBusy &&
+                        (invoice.deliveryStatus == DeliveryStatus.SENT ||
+                            (invoice.status != InvoiceStatus.DRAFT &&
+                                invoice.status != InvoiceStatus.CANCELLED)),
                     onClick = {
                         onSetDeliveryStatus(
                             if (invoice.deliveryStatus == DeliveryStatus.SENT) {
@@ -330,9 +350,19 @@ fun InvoiceDetailScreen(
                             },
                         )
                     },
-                    enabled = !uiState.isBusy,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if ((invoice.status == InvoiceStatus.DRAFT ||
+                        invoice.status == InvoiceStatus.CANCELLED) &&
+                    invoice.deliveryStatus != DeliveryStatus.SENT
+                ) {
+                    Text(
+                        text = "سند پیش‌نویس یا لغوشده ارسال‌شده نمی‌شود؛ " +
+                            "اول سند را صادر کن.",
+                        color = WorkshopColors.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 if (!invoice.printNotes.isNullOrBlank()) {
                     KpiRow(label = "توضیحات چاپی", value = invoice.printNotes)
                 }
@@ -510,9 +540,10 @@ fun InvoiceDetailScreen(
                     invoice.status != InvoiceStatus.CANCELLED &&
                     invoice.status != InvoiceStatus.DRAFT
                 ) {
-                    val paidPercent = (
-                        paidFraction(invoice.paidAmount, invoice.total) * 100
-                        ).toInt()
+                    val paidPercent = paidPercentInt(
+                        invoice.paidAmount,
+                        invoice.total,
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -605,6 +636,19 @@ fun InvoiceDetailScreen(
                 }
             }
 
+            if (invoice.paidAmount > 0 && !invoice.canAcceptPayment()) {
+                Text(
+                    text = "این سند پرداخت ثبت‌شده دارد ولی چون " +
+                        "${invoice.type.label} با وضعیت " +
+                        "${invoice.status.label} است، پرداختش در گزارش " +
+                        "مالی شمرده نمی‌شود و پرداخت تازه هم نمی‌گیرد؛ " +
+                        "برای شمرده‌شدن آن را صادر کن یا پرداخت را از " +
+                        "فرم ویرایش اصلاح کن. داده‌اش خودکار عوض نشده است.",
+                    color = WorkshopColors.Warn,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             PaymentLedgerSection(invoice = invoice)
 
             FormSection(title = "عکس رسید") {
@@ -628,18 +672,35 @@ fun InvoiceDetailScreen(
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
-            if (invoice.status != InvoiceStatus.CANCELLED &&
-                invoice.status != InvoiceStatus.DRAFT &&
-                invoice.remaining > 0
+            if (!invoice.canAcceptPayment() && invoice.remaining > 0 &&
+                invoice.status != InvoiceStatus.CANCELLED
             ) {
+                FormSection(title = "ثبت پرداخت") {
+                    Text(
+                        text = if (invoice.type == InvoiceType.PROFORMA) {
+                            "برای پیش‌فاکتور پرداخت ثبت نمی‌شود چون در " +
+                                "گزارش مالی شمرده نمی‌شود؛ اول آن را با " +
+                                "دکمه «صدور فاکتور» صادر کن، بعد پرداخت " +
+                                "را همین‌جا ثبت کن."
+                        } else {
+                            "برای سند پیش‌نویس پرداخت ثبت نمی‌شود؛ اول " +
+                                "آن را صادر کن."
+                        },
+                        color = WorkshopColors.Muted,
+                    )
+                }
+            }
+            if (invoice.canAcceptPayment() && invoice.remaining > 0) {
                 FormSection(title = "ثبت پرداخت") {
                     WorkshopDropdown(
                         label = "نوع پرداخت",
                         selectedText = uiState.paymentType.label,
-                        selectedIndex = PaymentType.entries.indexOf(uiState.paymentType),
-                        options = PaymentType.entries.map { it.label },
+                        selectedIndex = PaymentType.selectable
+                            .indexOf(uiState.paymentType)
+                            .takeIf { it >= 0 },
+                        options = PaymentType.selectable.map { it.label },
                         onSelectIndex = { index ->
-                            onPaymentTypeChange(PaymentType.entries[index])
+                            onPaymentTypeChange(PaymentType.selectable[index])
                         },
                     )
                     if (uiState.paymentType == PaymentType.CHECK) {
@@ -841,8 +902,11 @@ fun InvoiceDetailScreen(
                 val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
                     (invoice.type == InvoiceType.PROFORMA ||
                         invoice.status == InvoiceStatus.DRAFT)
+                val hasPayments = invoice.paidAmount != 0L ||
+                    invoice.payments.any { it.amount != 0L }
                 val canRevert = invoice.type == InvoiceType.INVOICE &&
                     invoice.status != InvoiceStatus.CANCELLED &&
+                    !hasPayments &&
                     (invoice.issuedConfirmedAt != null ||
                         invoice.status != InvoiceStatus.DRAFT)
                 if (canIssue) {
@@ -870,9 +934,24 @@ fun InvoiceDetailScreen(
                     else -> GhostPillButton(
                         text = "لغو سند",
                         onClick = { showCancelConfirm = true },
-                        enabled = !uiState.isBusy,
+                        // سند پرداخت‌شده لغو نمی‌شود تا پرداختش از
+                        // گزارش مالی حذف نشود.
+                        enabled = !uiState.isBusy && !hasPayments,
                     )
                 }
+            }
+            if (invoice.paidAmount > 0 &&
+                invoice.status != InvoiceStatus.CANCELLED &&
+                invoice.type == InvoiceType.INVOICE
+            ) {
+                Text(
+                    text = "چون برای این سند پرداخت ثبت شده است، لغو و " +
+                        "برگرداندن به پیش‌فاکتور بسته است تا پرداختش از " +
+                        "گزارش مالی حذف نشود.",
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
@@ -936,6 +1015,12 @@ fun InvoiceDetailScreen(
         ConfirmDialog(
             title = "حذف فاکتور",
             message = "سند شماره ${invoice?.number?.toPersianDigits()} حذف شود؟ " +
+                (if ((invoice?.paidAmount ?: 0L) > 0L) {
+                    "پرداخت‌های ثبت‌شده‌اش هم از دفتر و گزارش مالی " +
+                        "حذف می‌شود. "
+                } else {
+                    ""
+                }) +
                 "این کار برگشت ندارد.",
             confirmText = "حذف کن",
             onConfirm = {

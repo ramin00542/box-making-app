@@ -1,21 +1,25 @@
 package ir.ramin00542.boxmaking.feature.templates.presentation.list
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
+import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.ObserveTemplatesUseCase
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.SetTemplateStarredUseCase
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class TemplateListUiState(
@@ -23,6 +27,8 @@ data class TemplateListUiState(
     val templates: List<CuttingTemplate> = emptyList(),
     /** کل داده بدون جستجو و فیلتر ستاره؛ مبنای دکمه + شناور است. */
     val hasAnyData: Boolean = false,
+    /** خطای حذف یا ستاره برای نمایش به کاربر؛ null یعنی خطایی نیست. */
+    val actionError: String? = null,
 )
 
 /** فیلتر «فقط ستاره‌دارها» روی نتیجه جستجو؛ جدا از ViewModel تا تست‌پذیر باشد. */
@@ -35,26 +41,41 @@ internal fun filterStarredTemplates(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TemplateListViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     observeTemplates: ObserveTemplatesUseCase,
     private val deleteTemplate: DeleteTemplateUseCase,
     private val setTemplateStarred: SetTemplateStarredUseCase,
 ) : ViewModel() {
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    // جستجو و فیلتر در SavedStateHandle می‌مانند تا مرگ پروسه در
+    // پس‌زمینه آن‌ها را بی‌صدا پاک نکند.
+    val searchQuery: StateFlow<String> =
+        savedStateHandle.getStateFlow(KEY_SEARCH_QUERY, "")
 
-    private val _starredOnly = MutableStateFlow(false)
-    val starredOnly: StateFlow<Boolean> = _starredOnly.asStateFlow()
+    val starredOnly: StateFlow<Boolean> =
+        savedStateHandle.getStateFlow(KEY_STARRED_ONLY, false)
+
+    private val actionError = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<TemplateListUiState> = combine(
-        _searchQuery.flatMapLatest { query -> observeTemplates(query) },
-        _starredOnly,
+        searchQuery.flatMapLatest { query -> observeTemplates(query) },
+        starredOnly,
         observeTemplates(""),
-    ) { templates, starredOnly, all ->
+        actionError,
+    ) { templates, starredOnly, all, error ->
         TemplateListUiState(
             isLoading = false,
             templates = filterStarredTemplates(templates, starredOnly),
             hasAnyData = all.isNotEmpty(),
+            actionError = error,
+        )
+    }.catch {
+        // خطای خواندن دیتابیس کرش نمی‌دهد و پیامش به کاربر می‌رسد.
+        emit(
+            TemplateListUiState(
+                isLoading = false,
+                actionError = "خواندن قالب‌ها انجام نشد؛ برنامه را دوباره باز کن.",
+            ),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -63,21 +84,52 @@ class TemplateListViewModel @Inject constructor(
     )
 
     fun onSearchQueryChange(query: String) {
-        _searchQuery.value = query
+        savedStateHandle[KEY_SEARCH_QUERY] = query
     }
 
     fun onStarredOnlyChange(starredOnly: Boolean) {
-        _starredOnly.value = starredOnly
+        savedStateHandle[KEY_STARRED_ONLY] = starredOnly
+    }
+
+    fun clearActionError() {
+        actionError.value = null
     }
 
     /** ستاره کارت را برعکس می‌کند؛ فهرست زنده خودش به‌روز می‌شود. */
     fun onToggleStarred(template: CuttingTemplate) {
         viewModelScope.launch {
-            setTemplateStarred(template.id, !template.isStarred)
+            try {
+                if (!setTemplateStarred(template.id, !template.isStarred)) {
+                    actionError.value = "تغییر ستاره قالب انجام نشد."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actionError.value = "تغییر ستاره قالب انجام نشد."
+            }
         }
     }
 
-    fun onDeleteTemplate(template: CuttingTemplate) {
-        viewModelScope.launch { deleteTemplate(template) }
+    /**
+     * حذف قالب از فهرست. [onDeleted] فقط بعد از موفقیت حذف دیتابیس
+     * صدا زده می‌شود تا عکس قالب پیش از قطعی‌شدن حذف پاک نشود و شکست
+     * حذف، قالبِ بدون عکس به جا نگذارد.
+     */
+    fun onDeleteTemplate(
+        template: CuttingTemplate,
+        onDeleted: (CuttingTemplate) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            when (val result = deleteTemplate(template)) {
+                is DeleteTemplateResult.Success -> onDeleted(template)
+                is DeleteTemplateResult.Failure ->
+                    actionError.update { result.message }
+            }
+        }
+    }
+
+    companion object {
+        const val KEY_SEARCH_QUERY = "templateList.searchQuery"
+        const val KEY_STARRED_ONLY = "templateList.starredOnly"
     }
 }

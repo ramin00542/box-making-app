@@ -108,3 +108,85 @@ object CustomerValidator {
         return errors
     }
 }
+
+private val CUSTOMER_WHITESPACE_REGEX = Regex("\\s+")
+
+/**
+ * نرمال‌سازی متن مشتری برای جستجو و تشخیص تکراری: «ي/ك» عربی با
+ * «ی/ک» فارسی یکی می‌شود، رقم فارسی و عربی لاتین می‌شود و فاصله و
+ * نیم‌فاصله تفاوتی ندارند. داده ذخیره‌شده دست نمی‌خورد.
+ */
+fun normalizeCustomerText(raw: String): String {
+    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
+    val arabicDigits = "٠١٢٣٤٥٦٧٨٩"
+    val builder = StringBuilder(raw.length)
+    for (ch in raw.trim().lowercase(java.util.Locale.ROOT)) {
+        when {
+            ch in persianDigits -> builder.append(persianDigits.indexOf(ch))
+            ch in arabicDigits -> builder.append(arabicDigits.indexOf(ch))
+            ch == 'ي' || ch == 'ى' || ch == 'ئ' -> builder.append('ی')
+            ch == 'ك' -> builder.append('ک')
+            ch == 'ة' -> builder.append('ه')
+            ch == 'ؤ' -> builder.append('و')
+            ch == 'إ' || ch == 'أ' || ch == 'آ' || ch == 'ٱ' ->
+                builder.append('ا')
+            ch == '\u200C' || ch.isWhitespace() -> builder.append(' ')
+            ch == 'ـ' || ch in '\u064B'..'\u0652' || ch == '\u0670' -> Unit
+            else -> builder.append(ch)
+        }
+    }
+    return builder.toString().replace(CUSTOMER_WHITESPACE_REGEX, " ").trim()
+}
+
+/** تطبیق جستجوی مشتری روی نام، برند، نشانی و شماره‌ها با نرمال‌سازی فارسی. */
+fun customerMatchesSearch(customer: Customer, query: String): Boolean {
+    val normalizedQuery = normalizeCustomerText(query)
+    if (normalizedQuery.isBlank()) return true
+    val fields = listOfNotNull(
+        customer.name,
+        customer.brand,
+        customer.address,
+        customer.mobile?.let { normalizePhone(it) },
+        customer.phone?.let { normalizePhone(it) },
+        customer.notes,
+    ).map { normalizeCustomerText(it) }
+    // شماره با +98 یا رقم فارسی هم همان موبایل ذخیره‌شده را پیدا می‌کند.
+    val queryDigits = normalizePhone(query).filter { it.isDigit() }
+    val isPhoneQuery = query.any { it.isDigit() } && query.none { it.isLetter() }
+    if (isPhoneQuery) {
+        return queryDigits.length >= 3 && fields.any { queryDigits in it }
+    }
+    return normalizedQuery.split(' ').all { token ->
+        fields.any { field -> token in field }
+    }
+}
+
+/**
+ * مشتری‌های مشابه موجود برای هشدار پیش از ذخیره: موبایل نرمال‌شده
+ * یکسان، یا نام و برند نرمال‌شده هر دو یکسان. هم‌نام با برند دیگر
+ * شعبه جدا حساب می‌شود و هشدار نمی‌گیرد. مشتری نمونه و خود رکورد
+ * در حال ویرایش تکراری حساب نمی‌شوند.
+ */
+fun findDuplicateCustomers(
+    candidate: Customer,
+    existing: List<Customer>,
+): List<Customer> {
+    val cleaned = CustomerValidator.cleaned(candidate)
+    val candidateName = normalizeCustomerText(cleaned.name)
+    val candidateBrand = normalizeCustomerText(cleaned.brand.orEmpty())
+    val candidateMobile = cleaned.mobile?.let { normalizePhone(it) }
+        ?.takeIf { it.isNotBlank() }
+    return existing.filter { other ->
+        if (other.id == cleaned.id || other.isSample) {
+            false
+        } else {
+            val sameMobile = candidateMobile != null &&
+                other.mobile?.let { normalizePhone(it) } == candidateMobile
+            val sameNameAndBrand =
+                normalizeCustomerText(other.name) == candidateName &&
+                    normalizeCustomerText(other.brand.orEmpty()) ==
+                    candidateBrand
+            sameMobile || sameNameAndBrand
+        }
+    }
+}

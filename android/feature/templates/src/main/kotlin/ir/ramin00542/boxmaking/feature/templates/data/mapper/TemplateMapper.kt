@@ -71,6 +71,16 @@ fun CuttingTemplate.toEntity(): CuttingTemplateEntity = CuttingTemplateEntity(
     isStarred = isStarred,
 )
 
-/** قالب با برچسب مشتری ثبت‌شده برای کارت فهرست. */
+/**
+ * قالب با برچسب مشتری ثبت‌شده برای کارت فهرست و جزئیات: نام و برند
+ * با هم می‌آیند تا مشتری دارای برند فقط با برندش شناخته نشود.
+ */
 fun TemplateWithCustomer.toDomain(): CuttingTemplate =
-    template.toDomain().copy(customerLabel = customer?.brand?.takeIf { it.isNotBlank() } ?: customer?.name)
+    template.toDomain().copy(
+        customerLabel = customer?.let {
+            listOfNotNull(
+                it.name.takeIf { name -> name.isNotBlank() },
+                it.brand?.takeIf { brand -> brand.isNotBlank() },
+            ).joinToString(" · ").ifBlank { null }
+        },
+    )

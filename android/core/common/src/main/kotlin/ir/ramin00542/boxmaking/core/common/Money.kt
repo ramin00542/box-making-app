@@ -1,14 +1,16 @@
 package ir.ramin00542.boxmaking.core.common
 
-/** نمایش مبلغ ذخیره‌شده (تومان) با واحد انتخابی کاربر، مثل «۸۵٬۰۰۰ تومان». */
-fun Long.toMoneyText(unit: CurrencyUnit): String {
-    val display = if (unit == CurrencyUnit.RIAL) this * 10 else this
-    return "${display.toPersianText()} ${unit.label}"
-}
+/**
+ * نمایش مبلغ ذخیره‌شده (تومان) با واحد انتخابی کاربر، مثل «۸۵٬۰۰۰
+ * تومان». تبدیل ریال اشباع می‌شود تا مبلغ افراطی با سرریز منفی یا
+ * کوچک دیده نشود.
+ */
+fun Long.toMoneyText(unit: CurrencyUnit): String =
+    "${toDisplayMoneyValue(unit).toPersianText()} ${unit.label}"
 
-/** متن اولیه فیلد مبلغ از مبلغ ذخیره‌شده (تومان) با واحد انتخابی؛ رقم خام لاتین. */
+/** متن اولیه فیلد مبلغ از مبلغ ذخیره‌شده (تومان) با واحد انتخابی؛ رقم خام لاتین و اشباع‌شده. */
 fun Long.toMoneyInputText(unit: CurrencyUnit): String =
-    if (unit == CurrencyUnit.RIAL) (this * 10).toString() else toString()
+    toDisplayMoneyValue(unit).toString()
 
 /**
  * مبلغ ورودی کاربر با واحد انتخابی به تومان ذخیره‌شده.
