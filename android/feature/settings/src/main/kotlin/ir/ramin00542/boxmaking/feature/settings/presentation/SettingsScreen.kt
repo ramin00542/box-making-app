@@ -42,6 +42,11 @@ import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.ThemeMode
+import ir.ramin00542.boxmaking.core.common.checkMoneyInput
+import ir.ramin00542.boxmaking.core.common.normalizeNumberText
+import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
@@ -71,6 +76,36 @@ fun SettingsRoute(
         onWorkshopAddressChange = viewModel::setWorkshopAddress,
         onShowWorkshopContactOnInvoiceChange =
             viewModel::setShowWorkshopContactOnInvoice,
+        onMonthlyGoalChange = viewModel::setMonthlyGoal,
+        scrollState = scrollState,
+    )
+}
+
+/**
+ * پروفایل طرح تازه: همان تنظیمات کامل زیر بخش حساب کاربری می‌آید و از
+ * آیکون پروفایل سربرگ تب‌ها باز می‌شود؛ تب تنظیمات جدا دیگر نیست.
+ */
+@Composable
+fun ProfileRoute(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    scrollState: ScrollState? = null,
+) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    SettingsScreen(
+        settings = settings,
+        onWorkshopNameChange = viewModel::setWorkshopName,
+        onThemeModeChange = viewModel::setThemeMode,
+        onCurrencyUnitChange = viewModel::setCurrencyUnit,
+        onDefaultBladeTypeChange = viewModel::setDefaultBladeType,
+        onDefaultInvoiceNotesChange = viewModel::setDefaultInvoiceNotes,
+        onWorkshopPhoneChange = viewModel::setWorkshopPhone,
+        onWorkshopAddressChange = viewModel::setWorkshopAddress,
+        onShowWorkshopContactOnInvoiceChange =
+            viewModel::setShowWorkshopContactOnInvoice,
+        onMonthlyGoalChange = viewModel::setMonthlyGoal,
+        profileMode = true,
+        onBack = onBack,
         scrollState = scrollState,
     )
 }
@@ -86,6 +121,9 @@ fun SettingsScreen(
     onWorkshopPhoneChange: (String) -> Unit = {},
     onWorkshopAddressChange: (String) -> Unit = {},
     onShowWorkshopContactOnInvoiceChange: (Boolean) -> Unit = {},
+    onMonthlyGoalChange: (Long) -> Unit = {},
+    profileMode: Boolean = false,
+    onBack: (() -> Unit)? = null,
     scrollState: ScrollState? = null,
 ) {
     // بدون کلید: اگر با هر حرف از تنظیمات بازسازی شود نشانگر می‌پرد.
@@ -103,10 +141,25 @@ fun SettingsScreen(
     var workshopAddress by rememberSaveable {
         mutableStateOf(settings.workshopAddress)
     }
+    var monthlyGoalText by rememberSaveable {
+        mutableStateOf(
+            if (settings.monthlyGoalToman > 0) {
+                settings.monthlyGoalToman.toMoneyInputText(settings.currencyUnit)
+            } else {
+                ""
+            },
+        )
+    }
+    var monthlyGoalError by rememberSaveable { mutableStateOf<String?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
         CurvedHeader(
-            title = "تنظیمات",
-            subtitle = "ظاهر، پول و پیش‌فرض‌های کارگاه",
+            title = if (profileMode) "پروفایل" else "تنظیمات",
+            subtitle = if (profileMode) {
+                "حساب کاربری و تنظیمات کارگاه"
+            } else {
+                "ظاهر، پول و پیش‌فرض‌های کارگاه"
+            },
+            onBack = onBack,
             pill = true,
             modifier = Modifier.padding(
                 horizontal = WorkshopSizes.ScreenPadding,
@@ -162,6 +215,9 @@ fun SettingsScreen(
                         },
                     )
                 }
+            }
+            if (profileMode) {
+                AccountCard()
             }
             FormSection(title = "کارگاه") {
                 WorkshopTextField(
@@ -289,8 +345,34 @@ fun SettingsScreen(
                     },
                 )
             }
+            FormSection(title = "هدف ماهانه") {
+                WorkshopTextField(
+                    label = "هدف سود خالص ماه جاری (${settings.currencyUnit.label})",
+                    value = monthlyGoalText,
+                    placeholder = "خالی یعنی هدف تنظیم نشده است",
+                    helper = "در حساب کارگاه و خانه برای پیشرفت هدف همین ماه دیده می‌شود",
+                    error = monthlyGoalError,
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { value ->
+                        monthlyGoalText = value
+                        if (normalizeNumberText(value).isEmpty()) {
+                            monthlyGoalError = null
+                            onMonthlyGoalChange(0L)
+                        } else {
+                            val check = checkMoneyInput(
+                                raw = value,
+                                unit = settings.currencyUnit,
+                            )
+                            monthlyGoalError = check.error
+                            if (check.isValid) {
+                                onMonthlyGoalChange(check.amountToman ?: 0L)
+                            }
+                        }
+                    },
+                )
+            }
             Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۰٫۷",
+                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۱٫۰",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
                 fontWeight = FontWeight.Bold,
@@ -298,6 +380,72 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+}
+
+/**
+ * بخش حساب کاربری پروفایل، فعلاً فقط طرح است: سرور و حساب واقعی هنوز
+ * نیست، پس دکمه‌ها غیرفعال‌اند، رمز گرفته یا ذخیره یا ارسال نمی‌شود و
+ * روشن نوشته شده همگام‌سازی ابری هنوز فعال نیست و داده روی همین گوشی
+ * است. با آمدن سرویس ابری، ورود با گوگل یا ایمیل همین‌جا فعال می‌شود
+ * تا اطلاعات روی گوشی دیگر هم بیاید.
+ */
+@Composable
+private fun AccountCard() {
+    WorkshopCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(WorkshopColors.KraftSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "ک",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = WorkshopColors.KraftDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "حساب کاربری",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                SettingsStatusDot(
+                    text = "همگام‌سازی ابری به‌زودی",
+                    color = WorkshopColors.Warn,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "ورود با گوگل یا ایمیل و رمز در نسخه بعدی با سرویس " +
+                "ابری فعال می‌شود تا اطلاعات کارگاه روی گوشی دیگر هم " +
+                "بیاید. فعلاً داده‌ها فقط روی همین گوشی ذخیره می‌شوند و " +
+                "رمز واقعی اینجا گرفته نمی‌شود.",
+            style = MaterialTheme.typography.bodySmall,
+            color = WorkshopColors.Muted,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        PrimaryPillButton(
+            text = "ورود با گوگل · به‌زودی",
+            onClick = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        GhostPillButton(
+            text = "ورود با ایمیل و رمز · به‌زودی",
+            onClick = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

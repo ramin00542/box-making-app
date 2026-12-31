@@ -90,7 +90,8 @@ import ir.ramin00542.boxmaking.feature.finance.presentation.detail.ExpenseDetail
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditRoute
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditViewModel
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListRoute
-import ir.ramin00542.boxmaking.feature.settings.presentation.SettingsRoute
+import ir.ramin00542.boxmaking.feature.home.presentation.HomeRoute
+import ir.ramin00542.boxmaking.feature.settings.presentation.ProfileRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListRoute
 
 /**
@@ -99,6 +100,7 @@ import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListR
  */
 private object Routes {
     const val MAIN = "main"
+    const val PROFILE = "profile"
     const val TEMPLATES = "templates"
     const val TEMPLATE_NEW = "templates/new"
     const val TEMPLATE_DETAIL =
@@ -269,7 +271,7 @@ private fun BoxMakingApp() {
     // pager تب‌ها بیرون NavHost نگه داشته می‌شود تا رفتن به فرم و
     // جزئیات و برگشت، تب و وضعیت هر صفحه را حفظ کند. تب جاری جدا
     // هم ماندگار است تا مرگ پروسه کاربر را به تب اول برنگرداند.
-    var savedTab by rememberSaveable { mutableStateOf(0) }
+    var savedTab by rememberSaveable { mutableStateOf(HOME_TAB_INDEX) }
     val pagerState = rememberPagerState(
         initialPage = savedTab.coerceIn(0, TAB_COUNT - 1),
         pageCount = { TAB_COUNT },
@@ -302,6 +304,15 @@ private fun BoxMakingApp() {
         navController.navigate(route) { launchSingleTop = true }
     }
 
+    fun goToTab(index: Int) {
+        scope.launch {
+            pagerState.animateScrollToPage(
+                index,
+                animationSpec = WorkshopMotion.indicatorSpec(),
+            )
+        }
+    }
+
     // برگشت فقط وقتی صفحه‌ای روی پشته هست؛ دوبار زدن برگشت یا برگشت
     // خودکار بعد از ذخیره، صفحه اصلی را از پشته بیرون نمی‌اندازد و
     // برنامه فقط از تب اصلی با برگشت سیستم بسته می‌شود.
@@ -329,9 +340,9 @@ private fun BoxMakingApp() {
                 now = now,
             )
         ) {
-            RootBackAction.GO_TO_FIRST_TAB -> scope.launch {
+            RootBackAction.GO_TO_HOME_TAB -> scope.launch {
                 pagerState.animateScrollToPage(
-                    0,
+                    HOME_TAB_INDEX,
                     animationSpec = WorkshopMotion.indicatorSpec(),
                 )
             }
@@ -386,6 +397,7 @@ private fun BoxMakingApp() {
                         when (tab) {
                             0 -> TemplateListRoute(
                                 isActiveTab = pagerState.currentPage == 0,
+                                onOpenProfile = { navigateSingle(Routes.PROFILE) },
                                 onAddTemplate = { navigateSingle(Routes.TEMPLATE_NEW) },
                                 onOpenTemplate = { id ->
                                     navigateSingle(Routes.templateDetail(id))
@@ -397,22 +409,37 @@ private fun BoxMakingApp() {
                             )
                             1 -> CustomerListRoute(
                                 isActiveTab = pagerState.currentPage == 1,
+                                onOpenProfile = { navigateSingle(Routes.PROFILE) },
                                 onAddCustomer = { navigateSingle(Routes.CUSTOMER_NEW) },
                                 onOpenCustomer = { id ->
                                     navigateSingle(Routes.customerDetail(id))
                                 },
                                 listState = customerListState,
                             )
-                            2 -> InvoiceListRoute(
+                            2 -> HomeRoute(
                                 isActiveTab = pagerState.currentPage == 2,
+                                onOpenProfile = { navigateSingle(Routes.PROFILE) },
+                                onNewInvoice = { navigateSingle(Routes.invoiceNew()) },
+                                onOpenTemplates = { goToTab(0) },
+                                onOpenInvoices = { goToTab(3) },
+                                onOpenCustomers = { goToTab(1) },
+                                onOpenFinance = { goToTab(4) },
+                                onOpenInvoice = { id ->
+                                    navigateSingle(Routes.invoiceDetail(id))
+                                },
+                            )
+                            3 -> InvoiceListRoute(
+                                isActiveTab = pagerState.currentPage == 3,
+                                onOpenProfile = { navigateSingle(Routes.PROFILE) },
                                 onAddInvoice = { navigateSingle(Routes.invoiceNew()) },
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
                                 listState = invoiceListState,
                             )
-                            3 -> FinanceListRoute(
-                                isActiveTab = pagerState.currentPage == 3,
+                            else -> FinanceListRoute(
+                                isActiveTab = pagerState.currentPage == 4,
+                                onOpenProfile = { navigateSingle(Routes.PROFILE) },
                                 onAddExpense = {
                                     navigateSingle(Routes.EXPENSE_NEW)
                                 },
@@ -424,12 +451,15 @@ private fun BoxMakingApp() {
                                 },
                                 listState = financeListState,
                             )
-                            else -> SettingsRoute(
-                                scrollState = settingsScrollState,
-                            )
                         }
                     }
                 }
+            }
+            page(Routes.PROFILE) {
+                ProfileRoute(
+                    onBack = { popBack() },
+                    scrollState = settingsScrollState,
+                )
             }
             page(Routes.TEMPLATE_NEW) {
                 TemplateEditRoute(onBack = { popBack() })
@@ -621,9 +651,9 @@ private fun WorkshopBottomNav(
                 items = listOf(
                     BottomNavItem("قالب‌های برش", TemplateLineIcon),
                     BottomNavItem("مشتری‌ها", CustomerLineIcon),
+                    BottomNavItem("خانه", HomeLineIcon),
                     BottomNavItem("فاکتور", InvoiceLineIcon),
                     BottomNavItem("حساب کارگاه", FinanceLineIcon),
-                    BottomNavItem("تنظیمات", SettingsLineIcon),
                 ),
                 selectedIndex = pagerState.currentPage,
                 // موقعیت پیوسته pager؛ نشان ناوبری حین کشیدن و حین
@@ -720,25 +750,17 @@ private val FinanceLineIcon: ImageVector = lineIcon("FinanceLine") {
     lineTo(18f, 10.5f)
 }
 
-/** چرخ‌دنده خطی تنظیمات. */
-private val SettingsLineIcon: ImageVector = lineIcon("SettingsLine") {
-    moveTo(8.8f, 12f)
-    arcTo(3.2f, 3.2f, 0f, false, true, 15.2f, 12f)
-    arcTo(3.2f, 3.2f, 0f, false, true, 8.8f, 12f)
-    moveTo(17.2f, 12f)
-    lineTo(19.5f, 12f)
-    moveTo(15.7f, 15.7f)
-    lineTo(17.3f, 17.3f)
-    moveTo(12f, 17.2f)
-    lineTo(12f, 19.5f)
-    moveTo(8.3f, 15.7f)
-    lineTo(6.7f, 17.3f)
-    moveTo(6.8f, 12f)
-    lineTo(4.5f, 12f)
-    moveTo(8.3f, 8.3f)
-    lineTo(6.7f, 6.7f)
-    moveTo(12f, 6.8f)
-    lineTo(12f, 4.5f)
-    moveTo(15.7f, 8.3f)
-    lineTo(17.3f, 6.7f)
+/** خانه خطی تب وسط ناوبری. */
+private val HomeLineIcon: ImageVector = lineIcon("HomeLine") {
+    moveTo(4f, 11f)
+    lineTo(12f, 4f)
+    lineTo(20f, 11f)
+    moveTo(6.5f, 9.5f)
+    lineTo(6.5f, 20f)
+    lineTo(17.5f, 20f)
+    lineTo(17.5f, 9.5f)
+    moveTo(10f, 20f)
+    lineTo(10f, 14.5f)
+    lineTo(14f, 14.5f)
+    lineTo(14f, 20f)
 }

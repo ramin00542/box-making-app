@@ -40,4 +40,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setShowWorkshopContactOnInvoice(show: Boolean) =
         settingsRepository.update { it.copy(showWorkshopContactOnInvoice = show) }
+
+    fun setMonthlyGoal(goalToman: Long) =
+        settingsRepository.update { it.copy(monthlyGoalToman = goalToman) }
 }

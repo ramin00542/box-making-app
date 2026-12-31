@@ -17,8 +17,8 @@ android {
         applicationId = "ir.ramin00542.boxmaking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.10.7"
+        versionCode = 33
+        versionName = "0.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -97,6 +97,7 @@ dependencies {
     implementation(project(":feature:invoices"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:finance"))
+    implementation(project(":feature:home"))
     implementation(project(":core:common"))
 
     implementation(libs.androidx.core.ktx)

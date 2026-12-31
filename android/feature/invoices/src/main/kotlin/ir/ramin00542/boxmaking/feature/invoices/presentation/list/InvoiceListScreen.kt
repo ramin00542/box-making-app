@@ -103,6 +103,7 @@ object InvoiceListTestTags {
 @Composable
 fun InvoiceListRoute(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     onAddInvoice: () -> Unit,
     onOpenInvoice: (Long) -> Unit,
     listState: LazyListState? = null,
@@ -116,6 +117,7 @@ fun InvoiceListRoute(
     val quickFilter by viewModel.quickFilter.collectAsStateWithLifecycle()
     InvoiceListScreen(
         isActiveTab = isActiveTab,
+        onOpenProfile = onOpenProfile,
         uiState = uiState,
         searchQuery = searchQuery,
         statusFilter = statusFilter,
@@ -137,6 +139,7 @@ fun InvoiceListRoute(
 @Composable
 fun InvoiceListScreen(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     uiState: InvoiceListUiState,
     searchQuery: String,
     statusFilter: InvoiceStatus?,
@@ -172,6 +175,7 @@ fun InvoiceListScreen(
         searchValue = searchQuery,
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با شماره یا مشتری",
+        onOpenProfile = onOpenProfile,
         searchTestTag = InvoiceListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.hasAnyData,

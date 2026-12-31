@@ -151,6 +151,7 @@ object FinanceListTestTags {
 @Composable
 fun FinanceListRoute(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     onAddExpense: () -> Unit,
     onOpenExpense: (Long) -> Unit,
     onOpenInvoice: (Long) -> Unit,
@@ -161,6 +162,7 @@ fun FinanceListRoute(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     FinanceListScreen(
         isActiveTab = isActiveTab,
+        onOpenProfile = onOpenProfile,
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -182,6 +184,7 @@ fun FinanceListRoute(
 @Composable
 fun FinanceListScreen(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     uiState: FinanceUiState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -254,6 +257,7 @@ fun FinanceListScreen(
         searchValue = searchQuery,
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو در عنوان، دسته خرج، مشتری و شماره چک",
+        onOpenProfile = onOpenProfile,
         searchTestTag = FinanceListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.hasAnyData,

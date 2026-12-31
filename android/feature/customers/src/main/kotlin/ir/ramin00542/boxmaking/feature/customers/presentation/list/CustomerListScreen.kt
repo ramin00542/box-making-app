@@ -64,6 +64,7 @@ object CustomerListTestTags {
 @Composable
 fun CustomerListRoute(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     onAddCustomer: () -> Unit,
     onOpenCustomer: (Long) -> Unit,
     viewModel: CustomerListViewModel = hiltViewModel(),
@@ -75,6 +76,7 @@ fun CustomerListRoute(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     CustomerListScreen(
         isActiveTab = isActiveTab,
+        onOpenProfile = onOpenProfile,
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -87,6 +89,7 @@ fun CustomerListRoute(
 @Composable
 fun CustomerListScreen(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     uiState: CustomerListUiState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -109,6 +112,7 @@ fun CustomerListScreen(
         searchValue = searchQuery,
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با نام، برند یا موبایل",
+        onOpenProfile = onOpenProfile,
         searchTestTag = CustomerListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
         // در جستجوی بی‌نتیجه فقط دکمه افزودن حالت خالی دیده

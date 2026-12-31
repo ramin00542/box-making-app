@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -1717,6 +1718,9 @@ fun WorkshopListScaffold(
     hasData: Boolean = false,
     actionTestTag: String? = null,
     searchTestTag: String? = null,
+    // پروفایل سمت راست سربرگ (در راست‌چین CenterStart) و جستجو سمت
+    // چپ می‌ماند؛ تنظیمات داخل پروفایل است و تب جدا ندارد.
+    onOpenProfile: (() -> Unit)? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1867,6 +1871,37 @@ fun WorkshopListScaffold(
                                 alpha = 1f - searchProgress
                             },
                     )
+                }
+                if (onOpenProfile != null && searchProgress < 0.99f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .size(48.dp)
+                            .graphicsLayer { alpha = 1f - searchProgress }
+                            .clip(CircleShape)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "پروفایل و تنظیمات"
+                            }
+                            .clickable(enabled = !searchExpanded) {
+                                onOpenProfile()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .workshopGlass(CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = null,
+                                tint = WorkshopColors.KraftDeep,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
                 CollapsibleSearchField(
                     value = searchValue,

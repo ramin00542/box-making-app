@@ -94,6 +94,7 @@ object TemplateListTestTags {
 @Composable
 fun TemplateListRoute(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     onAddTemplate: () -> Unit,
     onOpenTemplate: (Long) -> Unit,
     onEditTemplate: (Long) -> Unit,
@@ -110,6 +111,7 @@ fun TemplateListRoute(
 
     TemplateListScreen(
         isActiveTab = isActiveTab,
+        onOpenProfile = onOpenProfile,
         uiState = uiState,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -136,6 +138,7 @@ fun TemplateListRoute(
 @Composable
 fun TemplateListScreen(
     isActiveTab: Boolean = true,
+    onOpenProfile: () -> Unit = {},
     uiState: TemplateListUiState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -171,6 +174,7 @@ fun TemplateListScreen(
         searchValue = searchQuery,
         onSearchValueChange = onSearchQueryChange,
         searchPlaceholder = "جستجو با کد، نام یا ابعاد",
+        onOpenProfile = onOpenProfile,
         searchTestTag = TemplateListTestTags.SEARCH_FIELD,
         isActiveTab = isActiveTab,
         // در جستجو یا فیلتر بی‌نتیجه فقط دکمه افزودن حالت خالی
