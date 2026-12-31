@@ -54,6 +54,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
+import ir.ramin00542.boxmaking.core.designsystem.R as DesignSystemR
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -202,10 +203,10 @@ private fun NavGraphBuilder.page(
 
 /** فونت وزیرمتن داخل برنامه، با مجوز OFL (سندش در docs پروژه است). */
 private val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold),
-    Font(R.font.vazirmatn_extrabold, FontWeight.ExtraBold),
+    Font(DesignSystemR.font.vazirmatn_regular, FontWeight.Normal),
+    Font(DesignSystemR.font.vazirmatn_medium, FontWeight.Medium),
+    Font(DesignSystemR.font.vazirmatn_bold, FontWeight.Bold),
+    Font(DesignSystemR.font.vazirmatn_extrabold, FontWeight.ExtraBold),
 )
 
 @AndroidEntryPoint
