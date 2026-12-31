@@ -168,7 +168,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         }
         db.execSQL(
             "INSERT OR IGNORE INTO `document_counters` (`key`, `value`) VALUES (?, ?)",
-            arrayOf(INVOICE_NUMBER_COUNTER_KEY, initialInvoiceCounter(existingNumbers)),
+            arrayOf<Any>(INVOICE_NUMBER_COUNTER_KEY, initialInvoiceCounter(existingNumbers)),
         )
     }
 }
@@ -320,7 +320,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
             db.execSQL(
                 "INSERT OR IGNORE INTO `expense_categories` " +
                     "(`name`, `isCustom`, `sortOrder`, `createdAt`) VALUES (?, 0, ?, 0)",
-                arrayOf(name, index),
+                arrayOf<Any>(name, index),
             )
         }
     }

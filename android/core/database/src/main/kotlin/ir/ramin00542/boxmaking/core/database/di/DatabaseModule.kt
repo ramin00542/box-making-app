@@ -54,7 +54,7 @@ object DatabaseModule {
                         db.execSQL(
                             "INSERT OR IGNORE INTO `document_counters` " +
                                 "(`key`, `value`) VALUES (?, ?)",
-                            arrayOf(
+                            arrayOf<Any>(
                                 INVOICE_NUMBER_COUNTER_KEY,
                                 INVOICE_NUMBER_COUNTER_BASE,
                             ),
@@ -65,7 +65,7 @@ object DatabaseModule {
                                 "INSERT OR IGNORE INTO `expense_categories` " +
                                     "(`name`, `isCustom`, `sortOrder`, `createdAt`) " +
                                     "VALUES (?, 0, ?, 0)",
-                                arrayOf(name, index),
+                                arrayOf<Any>(name, index),
                             )
                         }
                     }

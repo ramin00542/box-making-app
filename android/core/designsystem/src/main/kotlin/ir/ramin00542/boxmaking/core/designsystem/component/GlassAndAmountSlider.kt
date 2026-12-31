@@ -196,7 +196,7 @@ fun AmountSlider(
                 fontWeight = FontWeight.ExtraBold,
             )
         }
-        val sliderState = remember { SliderState(value = fraction, valueRange = 0f..1f) }
+        val sliderState = remember { SliderState(value = fraction, trackRange = 0f..1f) }
         sliderState.value = fraction
         Slider(
             state = sliderState,
