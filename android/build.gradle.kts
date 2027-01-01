@@ -75,17 +75,19 @@ tasks.register("reportInstrumentedTestFailures") {
             val text = file.readText()
             Regex(
                 "<testcase[^>]*name=\"([^\"]+)\"[^>]*classname=\"([^\"]+)\"[^>]*>" +
-                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?",
+                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?[^>]*>([^<]*)",
             ).findAll(text).forEach { match ->
                 failures += "${match.groupValues[2]}.${match.groupValues[1]}: " +
-                    match.groupValues[3].take(300)
+                    (match.groupValues[3] + " " + match.groupValues[4])
+                        .replace("\n", " ").take(500)
             }
             Regex(
                 "<testcase[^>]*classname=\"([^\"]+)\"[^>]*name=\"([^\"]+)\"[^>]*>" +
-                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?",
+                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?[^>]*>([^<]*)",
             ).findAll(text).forEach { match ->
                 failures += "${match.groupValues[1]}.${match.groupValues[2]}: " +
-                    match.groupValues[3].take(300)
+                    (match.groupValues[3] + " " + match.groupValues[4])
+                        .replace("\n", " ").take(500)
             }
         }
         failures.distinct().forEach { failure ->
