@@ -65,6 +65,8 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("همه نوع‌های جعبه").assertIsDisplayed()
         composeRule.onNodeWithText("۱ قالب").assertIsDisplayed()
         composeRule.onNodeWithTag(TemplateListTestTags.SEARCH_FIELD).assertIsDisplayed()
+        composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
+        assertTrue(addClicked)
         composeRule.onNodeWithText("بدون مشتری · درب‌دار")
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("ابعاد").performScrollTo().assertIsDisplayed()
@@ -83,12 +85,6 @@ class TemplateListScreenTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("استفاده").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("۰ بار").performScrollTo().assertIsDisplayed()
-
-        composeRule.onNodeWithTag(TemplateListTestTags.LIST)
-            .performScrollToNode(hasText("جعبه درب‌دار نمونه"))
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
-        assertTrue(addClicked)
 
         // زدن خود کارت جزئیات نمایش را باز می‌کند، نه ویرایش را.
         composeRule.onNodeWithText("جعبه درب‌دار نمونه")
