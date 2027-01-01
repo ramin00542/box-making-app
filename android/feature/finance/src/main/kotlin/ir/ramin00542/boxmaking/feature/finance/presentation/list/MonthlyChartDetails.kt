@@ -28,6 +28,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.kpiChangeText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.changePercent
 import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyFinancePoint
 
 /** حباب مقدار دقیق ماه انتخاب‌شده؛ از MonthlyChart جدا شده است. */

@@ -108,7 +108,7 @@ fun FinanceCalculator.previousRange(
  * و از زیان ۱۰۰ به زیان ۲۰۰ یعنی ۱۰۰٪ افت. تفاضل با BigInteger
  * حساب می‌شود تا سرریز Long علامت درصد را برعکس نکند.
  */
-fun changePercent(current: Long, previous: Long): Double? {
+fun FinanceCalculator.changePercent(current: Long, previous: Long): Double? {
     if (previous == 0L) {
         return if (current == 0L) 0.0 else null
     }

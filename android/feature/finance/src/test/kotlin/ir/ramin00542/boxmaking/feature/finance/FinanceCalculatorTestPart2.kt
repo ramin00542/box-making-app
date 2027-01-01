@@ -15,6 +15,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpenseValidator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntryKind
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
+import ir.ramin00542.boxmaking.feature.finance.domain.model.changePercent
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoice
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceInvoiceItem
