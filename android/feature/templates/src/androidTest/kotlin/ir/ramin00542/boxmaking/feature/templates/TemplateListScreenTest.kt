@@ -87,6 +87,10 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("۰ بار").performScrollTo().assertIsDisplayed()
 
         // زدن خود کارت جزئیات نمایش را باز می‌کند، نه ویرایش را.
+        composeRule.onNodeWithContentDescription(
+            "جزئیات بیشتر قالب جعبه درب‌دار نمونه",
+        ).performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("جعبه درب‌دار نمونه")
             .performScrollTo().performClick()
         assertTrue(openedTemplateId == 1L)
