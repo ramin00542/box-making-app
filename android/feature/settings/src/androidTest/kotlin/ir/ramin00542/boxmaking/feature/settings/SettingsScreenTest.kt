@@ -33,8 +33,8 @@ class SettingsScreenTest {
         }
         composeRule.onNodeWithText("تنظیمات").assertIsDisplayed()
         // کارت خلاصه KPI بالای تنظیمات و وضعیت تم با نقطه و برچسب.
-        composeRule.onNodeWithText("کارگاه جعبه‌سازی").assertIsDisplayed()
-        composeRule.onNodeWithText("تم سیستم").assertIsDisplayed()
+        composeRule.onNodeWithText("کارگاه جعبه‌سازی").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("تم سیستم").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("نام کارگاه").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("تم برنامه").performScrollTo().assertIsDisplayed()
         // «واحد پول» هم در خلاصه KPI است و هم برچسب انتخاب‌گر.
