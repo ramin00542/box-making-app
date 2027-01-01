@@ -33,7 +33,7 @@ tasks.register("checkFileSizes") {
             include("**/*.kt")
             exclude("**/build/**")
         }.forEach { file ->
-            val relative = file.relativeTo(rootDir).invariantSeparatorsPath
+            val relative = file.relativeTo(rootDir).path.replace('\\', '/')
             val lines = file.readLines().size
             val cap = heavyFileAllowlist[relative] ?: 500
             if (lines > cap) {
