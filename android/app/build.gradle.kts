@@ -121,4 +121,6 @@ dependencies {
     annotationProcessor(libs.kotlin.metadata.jvm)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
