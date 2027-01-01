@@ -168,17 +168,16 @@ class FinanceListScreenTest {
         // برچسب ماه قدیمی سمت راست و ماه تازه سمت چپ است، زیر ستون
         // خودش؛ برعکس نیست. اول خود برچسب‌ها را به دید بیاور تا
         // مختصاتشان در فهرست تنبل معتبر باشد.
-        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
-            .performScrollToNode(
-                hasText(state.monthlyPoints.first().label),
-            )
         composeRule.waitForIdle()
-        val oldestBounds = composeRule
-            .onNodeWithText(state.monthlyPoints.first().label)
-            .fetchSemanticsNode().boundsInRoot
-        val newestBounds = composeRule
-            .onNodeWithText(state.monthlyPoints.last().label)
-            .fetchSemanticsNode().boundsInRoot
+        // نام ماه جاری در عنوان «خلاصه …» هم هست؛ برچسب محور نمودار
+        // باریک‌ترین گره با همان متن است.
+        fun monthLabelBounds(label: String) = composeRule
+            .onAllNodesWithText(label)
+            .fetchSemanticsNodes()
+            .minBy { it.boundsInRoot.width }
+            .boundsInRoot
+        val oldestBounds = monthLabelBounds(state.monthlyPoints.first().label)
+        val newestBounds = monthLabelBounds(state.monthlyPoints.last().label)
         assertTrue(
             "برچسب قدیمی ${state.monthlyPoints.first().label} باید سمت راست " +
                 "برچسب تازه ${state.monthlyPoints.last().label} باشد؛ " +
