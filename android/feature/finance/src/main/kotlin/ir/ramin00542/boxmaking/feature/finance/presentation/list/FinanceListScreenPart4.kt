@@ -152,6 +152,7 @@ internal fun SummaryExtraCard(uiState: FinanceUiState) {
         DetailRow(
             label = "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
             showDivider = false,
+            amountToman = summary.receivable,
         ) {
             RollingMoneyText(
                 amountToman = summary.receivable,
@@ -160,7 +161,9 @@ internal fun SummaryExtraCard(uiState: FinanceUiState) {
                 fontWeight = FontWeight.ExtraBold,
             )
         }
-        DetailRow(label = "از کل خرج‌ها، خرج عمومی کارگاه") {
+        DetailRow(label = "از کل خرج‌ها، خرج عمومی کارگاه",
+            amountToman = summary.generalExpenses,
+        ) {
             RollingMoneyText(
                 amountToman = summary.generalExpenses,
                 unit = unit,

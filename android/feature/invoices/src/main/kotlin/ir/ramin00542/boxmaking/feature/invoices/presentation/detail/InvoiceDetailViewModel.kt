@@ -12,9 +12,13 @@ import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFi
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ApplyCustomerCreditUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.CreateInvoiceFolderUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MoveInvoiceToFolderUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceFoldersUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.IssueInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MarkInvoicePaidUseCase
@@ -80,12 +84,40 @@ class InvoiceDetailViewModel @Inject constructor(
     private val setDeliveryStatus: SetDeliveryStatusUseCase,
     private val setReceiptPhotoPath: SetReceiptPhotoPathUseCase,
     private val deleteInvoice: DeleteInvoiceUseCase,
+    observeInvoiceFolders: ObserveInvoiceFoldersUseCase,
+    private val moveInvoiceToFolder: MoveInvoiceToFolderUseCase,
+    private val createInvoiceFolder: CreateInvoiceFolderUseCase,
     observeInvoiceProfit: ObserveInvoiceProfitUseCase,
     private val settingsRepository: SettingsRepository,
     private val application: Application,
 ) : ViewModel() {
 
     val invoiceId: Long = savedStateHandle.get<Long>(ARG_INVOICE_ID) ?: 0L
+
+    /** پوشه‌های فاکتور برای بخش پوشه و برگه انتقال جزئیات. */
+    val folders: StateFlow<List<InvoiceFolder>> =
+        observeInvoiceFolders().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    /** انتقال همین فاکتور به پوشه یا بیرون آوردن از پوشه. */
+    fun onMoveInvoiceToFolder(
+        folderId: Long?,
+        onResult: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onResult(moveInvoiceToFolder(invoiceId, folderId))
+        }
+    }
+
+    /** ساخت پوشه تازه از برگه انتقال جزئیات. */
+    fun onCreateFolder(name: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            onResult(createInvoiceFolder(name))
+        }
+    }
 
     /** تنظیمات کارگاه برای سربرگ پیش‌نمایش فاکتور. */
     val settings: StateFlow<AppSettings> = settingsRepository.settings

@@ -345,7 +345,9 @@ fun TemplateDetailScreen(
                     value = template.maker ?: "ثبت نشده",
                 )
                 if (template.madeCost != null) {
-                    KpiRow(label = "هزینه ساخت") {
+                    KpiRow(label = "هزینه ساخت",
+                        amountToman = template.madeCost,
+                    ) {
                         RollingMoneyText(
                             amountToman = template.madeCost,
                             unit = LocalCurrencyUnit.current,

@@ -26,6 +26,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
@@ -97,7 +98,9 @@ internal fun InvoiceDetailHeroCard(invoice: Invoice) {
                 value = invoice.dueAt?.let { formatPersianDate(it) }
                     ?: "ثبت نشده",
             )
-            KpiRow(label = "جمع کل") {
+            KpiRow(label = "جمع کل",
+                amountToman = invoice.total,
+            ) {
                 RollingMoneyText(
                     amountToman = invoice.total,
                     unit = LocalCurrencyUnit.current,
@@ -105,7 +108,9 @@ internal fun InvoiceDetailHeroCard(invoice: Invoice) {
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
-            KpiRow(label = "مانده") {
+            KpiRow(label = "مانده",
+                amountToman = invoice.remaining,
+            ) {
                 RollingMoneyText(
                     amountToman = invoice.remaining,
                     unit = LocalCurrencyUnit.current,
@@ -135,7 +140,9 @@ internal fun InvoiceDetailCreditSection(
     ) {
         FormSection(title = "بستانکاری مشتری") {
             if (invoice.overpaidAmount > 0) {
-                KpiRow(label = "اضافه‌پرداخت این سند") {
+                KpiRow(label = "اضافه‌پرداخت این سند",
+                    amountToman = invoice.overpaidAmount,
+                ) {
                     RollingMoneyText(
                         amountToman = invoice.overpaidAmount,
                         unit = LocalCurrencyUnit.current,
@@ -148,7 +155,9 @@ internal fun InvoiceDetailCreditSection(
             val availableCredit =
                 customerInfo.availableCreditToman ?: 0L
             if (availableCredit > 0) {
-                KpiRow(label = "بستانکاری قابل اعمال") {
+                KpiRow(label = "بستانکاری قابل اعمال",
+                    amountToman = availableCredit,
+                ) {
                     RollingMoneyText(
                         amountToman = availableCredit,
                         unit = LocalCurrencyUnit.current,
@@ -249,5 +258,38 @@ internal fun InvoiceDetailDocumentSection(
                 value = invoice.notes,
             )
         }
+    }
+}
+
+/**
+ * بخش پوشه جزئیات فاکتور: پوشه فعلی یا «بدون پوشه» روشن است و دکمه
+ * انتقال، فاکتور بیرون از پوشه را به پوشه دلخواه می‌برد و فاکتور
+ * داخل پوشه را به پوشه دیگر یا بیرون از پوشه منتقل می‌کند.
+ */
+@Composable
+internal fun InvoiceDetailFolderSection(
+    invoice: Invoice,
+    folders: List<InvoiceFolder>,
+    isBusy: Boolean,
+    onMoveClick: () -> Unit,
+) {
+    val folderName = folders.firstOrNull {
+        it.id == invoice.folderId
+    }?.name
+    FormSection(title = "پوشه فاکتور") {
+        KpiRow(
+            label = "پوشه",
+            value = folderName ?: "بدون پوشه",
+        )
+        PrimaryPillButton(
+            text = if (folderName == null) {
+                "انتقال به پوشه"
+            } else {
+                "انتقال به پوشه دیگر یا بیرون آوردن"
+            },
+            onClick = onMoveClick,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

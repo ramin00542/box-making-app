@@ -196,6 +196,11 @@ fun CustomerDetailScreen(
                         } else {
                             "مانده حساب"
                         },
+                        amountToman = if (customerBalance < 0) {
+                                -customerBalance
+                            } else {
+                                customerBalance
+                            },
                     ) {
                         RollingMoneyText(
                             amountToman = if (customerBalance < 0) {
@@ -214,7 +219,9 @@ fun CustomerDetailScreen(
                         )
                     }
                     if (customerCredit > 0) {
-                        KpiRow(label = "بستانکاری قابل اعمال") {
+                        KpiRow(label = "بستانکاری قابل اعمال",
+                            amountToman = customerCredit,
+                        ) {
                             RollingMoneyText(
                                 amountToman = customerCredit,
                                 unit = LocalCurrencyUnit.current,
@@ -455,7 +462,9 @@ private fun CustomerInvoiceCard(
                 label = "ردیف‌ها",
                 value = "${invoice.itemCount.toPersianText()} ردیف",
             )
-            KpiRow(label = "جمع کل") {
+            KpiRow(label = "جمع کل",
+                amountToman = invoice.total,
+            ) {
                 RollingMoneyText(
                     amountToman = invoice.total,
                     unit = LocalCurrencyUnit.current,
@@ -463,7 +472,9 @@ private fun CustomerInvoiceCard(
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
-            KpiRow(label = "مانده") {
+            KpiRow(label = "مانده",
+                amountToman = invoice.remaining,
+            ) {
                 if (invoice.statusValue == "paid") {
                     Text(
                         text = "تسویه‌شده",

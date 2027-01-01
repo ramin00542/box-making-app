@@ -35,6 +35,8 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
+import ir.ramin00542.boxmaking.feature.invoices.presentation.list.MoveInvoiceToFolderSheet
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
@@ -67,6 +69,11 @@ fun InvoiceDetailScreen(
     settings: AppSettings,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
     customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
+    folders: List<InvoiceFolder> = emptyList(),
+    onMoveInvoiceToFolder: (Long?, (Boolean) -> Unit) -> Unit =
+        { _, result -> result(false) },
+    onCreateFolder: (String, (String?) -> Unit) -> Unit =
+        { _, result -> result(null) },
 ) {
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showCancelConfirm by rememberSaveable { mutableStateOf(false) }
@@ -76,6 +83,7 @@ fun InvoiceDetailScreen(
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
     var showApplyCreditConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMoveToFolder by rememberSaveable { mutableStateOf(false) }
     val detailScrollState = rememberScrollState()
     val detailScope = rememberCoroutineScope()
     var paymentSectionY by remember { mutableStateOf(0) }
@@ -148,6 +156,12 @@ fun InvoiceDetailScreen(
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             InvoiceDetailHeroCard(invoice = invoice)
+            InvoiceDetailFolderSection(
+                invoice = invoice,
+                folders = folders,
+                isBusy = uiState.isBusy,
+                onMoveClick = { showMoveToFolder = true },
+            )
             InvoiceDetailCreditSection(
                 invoice = invoice,
                 customerInfo = customerInfo,
@@ -227,6 +241,16 @@ fun InvoiceDetailScreen(
                 onSetStatus = onSetStatus,
                 onCancelClick = { showCancelConfirm = true },
                 onDeleteClick = { showDeleteConfirm = true },
+                onMoveToFolderClick = { showMoveToFolder = true },
+            )
+        }
+        if (showMoveToFolder && invoice != null) {
+            MoveInvoiceToFolderSheet(
+                invoice = invoice,
+                folders = folders,
+                onMove = onMoveInvoiceToFolder,
+                onDismiss = { showMoveToFolder = false },
+                onCreateFolder = onCreateFolder,
             )
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +53,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
-import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceFolderNameError
 
 /**
@@ -167,14 +168,33 @@ internal fun InvoiceFolderNameSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MoveInvoiceToFolderSheet(
-    item: InvoiceListItem,
+    invoice: Invoice,
     folders: List<InvoiceFolder>,
     onMove: (Long?, (Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
+    onCreateFolder: ((String, (String?) -> Unit) -> Unit)? = null,
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val invoice = item.invoice
+    var newFolderName by remember { mutableStateOf("") }
+    // پوشه تازه ساخته‌شده از فهرست زنده پوشه‌ها پیدا و فاکتور همان‌جا
+    // به آن منتقل می‌شود تا کاربر برای ساخت پوشه به فهرست برنگردد.
+    var pendingCreateName by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(folders, pendingCreateName) {
+        val pending = pendingCreateName ?: return@LaunchedEffect
+        val created = folders.firstOrNull {
+            it.name.trim() == pending.trim()
+        } ?: return@LaunchedEffect
+        pendingCreateName = null
+        onMove(created.id) { moved ->
+            busy = false
+            if (moved) {
+                onDismiss()
+            } else {
+                error = "انتقال انجام نشد؛ فاکتور یا پوشه پیدا نشد."
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberBottomSheetState(
@@ -213,8 +233,8 @@ internal fun MoveInvoiceToFolderSheet(
             )
             if (folders.isEmpty()) {
                 Text(
-                    text = "هنوز پوشه‌ای نساخته‌ای؛ اول از بالای فهرست " +
-                        "فاکتورها با «پوشه تازه» یک پوشه بساز.",
+                    text = "هنوز پوشه‌ای نساخته‌ای؛ همین‌جا با نام " +
+                        "دلخواه پوشه بساز تا فاکتور داخلش برود.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = WorkshopColors.Muted,
                 )
@@ -252,6 +272,43 @@ internal fun MoveInvoiceToFolderSheet(
                             }
                         }
                     },
+                )
+            }
+            if (onCreateFolder != null) {
+                WorkshopTextField(
+                    label = "پوشه تازه",
+                    value = newFolderName,
+                    onValueChange = {
+                        newFolderName = it
+                        error = null
+                    },
+                    placeholder = "مثل مشتری ۱",
+                    imeAction = ImeAction.Done,
+                )
+                PrimaryPillButton(
+                    text = "پوشه را بساز و فاکتور را داخلش بگذار",
+                    enabled = !busy,
+                    onClick = {
+                        val nameError = invoiceFolderNameError(
+                            newFolderName,
+                            folders,
+                            null,
+                        )
+                        if (nameError != null) {
+                            error = nameError
+                        } else {
+                            busy = true
+                            pendingCreateName = newFolderName
+                            onCreateFolder(newFolderName) { result ->
+                                if (result != null) {
+                                    busy = false
+                                    pendingCreateName = null
+                                    error = result
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             error?.let { message ->

@@ -111,6 +111,7 @@ fun InvoiceDetailRoute(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val customerExportInfo by viewModel.customerExportInfo
         .collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     var navigatedBack by remember { mutableStateOf(false) }
     val navigateBackOnce: () -> Unit = {
         if (!navigatedBack) {
@@ -145,5 +146,8 @@ fun InvoiceDetailRoute(
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,
         customerInfo = customerExportInfo,
+        folders = folders,
+        onMoveInvoiceToFolder = viewModel::onMoveInvoiceToFolder,
+        onCreateFolder = viewModel::onCreateFolder,
     )
 }

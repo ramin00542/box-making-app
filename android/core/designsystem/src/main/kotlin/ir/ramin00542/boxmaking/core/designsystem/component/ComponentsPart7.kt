@@ -282,7 +282,8 @@ fun WorkshopListScaffold(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
           CollapsibleChrome(
-            visible = chromeState.visible || searchExpanded ||
+            state = chromeState,
+            forceVisible = searchExpanded ||
                 searchValue.isNotBlank(),
           ) {
             Column {

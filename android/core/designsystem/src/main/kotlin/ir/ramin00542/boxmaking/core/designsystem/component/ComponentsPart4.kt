@@ -339,6 +339,7 @@ fun DetailRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    amountToman: Long? = null,
     // خط جداکننده بالای ردیف است تا زیر ردیف آخر گروه خط نماند؛
     // ردیف اول هر گروه آن را خاموش می‌کند.
     showDivider: Boolean = true,
@@ -358,20 +359,25 @@ fun DetailRow(
                 textAlign = TextAlign.Right,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                // برچسب وزن می‌گیرد تا مبلغ فشرده و بریده نشود.
-                modifier = Modifier.weight(1f, fill = false),
+                // برچسب وزن پر می‌گیرد؛ وزن بدون پرکردن فضای خالی
+                // متغیر در سمت چپ می‌گذاشت و مقدار هر ردیف یک جای
+                // متفاوت می‌نشست. با وزن پر، لبه چپ مقدار ثابت است.
+                modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = WorkshopColors.Ink,
-                fontWeight = FontWeight.Bold,
-                // لبه چپ ثابت در همه ردیف‌ها؛ تراز فیزیکی تا متن
-                // لاتین و فارسی هر دو به یک لبه بچسبند و وسط نمانند.
-                textAlign = TextAlign.Left,
-                modifier = Modifier.weight(1.2f),
-            )
+            Column(modifier = Modifier.weight(1.2f)) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                    // لبه چپ ثابت در همه ردیف‌ها؛ تراز فیزیکی تا متن
+                    // لاتین و فارسی هر دو به یک لبه بچسبند و وسط نمانند.
+                    textAlign = TextAlign.Left,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AmountWordsCaption(amountToman)
+            }
         }
     }
 }
@@ -382,6 +388,7 @@ fun DetailRow(
     label: String,
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
+    amountToman: Long? = null,
     value: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -400,14 +407,15 @@ fun DetailRow(
                 textAlign = TextAlign.Right,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(16.dp))
-            Box(
+            Column(
                 modifier = Modifier.weight(1.2f),
-                contentAlignment = Alignment.CenterEnd,
+                horizontalAlignment = Alignment.End,
             ) {
                 value()
+                AmountWordsCaption(amountToman)
             }
         }
     }

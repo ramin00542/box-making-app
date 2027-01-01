@@ -27,7 +27,9 @@ internal fun InvoiceDetailPurchaseProfitSection(invoice: Invoice) {
     invoice.purchaseProfitSummary.let { summary ->
         if (summary.hasAnyPurchasePrice) {
             FormSection(title = "سود خرید ردیف‌ها (داخلی)") {
-                KpiRow(label = "هزینه خرید شناخته‌شده") {
+                KpiRow(label = "هزینه خرید شناخته‌شده",
+                    amountToman = summary.knownPurchaseCost,
+                ) {
                     RollingMoneyText(
                         amountToman = summary.knownPurchaseCost,
                         unit = LocalCurrencyUnit.current,
@@ -42,6 +44,7 @@ internal fun InvoiceDetailPurchaseProfitSection(invoice: Invoice) {
                         } else {
                             "سود شناخته‌شده ردیف‌ها"
                         },
+                        amountToman = itemProfit,
                     ) {
                         RollingMoneyText(
                             amountToman = itemProfit,
@@ -78,7 +81,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
 ) {
     invoiceProfit?.let { profit ->
         FormSection(title = "سود این فاکتور") {
-            KpiRow(label = "فروش جعبه (بدون مالیات و هزینه اضافی)") {
+            KpiRow(label = "فروش جعبه (بدون مالیات و هزینه اضافی)",
+                amountToman = profit.sales,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.sales,
                     unit = LocalCurrencyUnit.current,
@@ -87,7 +92,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                 )
             }
             if (profit.vatAmount > 0L) {
-                KpiRow(label = "مالیات جدا شده از سود") {
+                KpiRow(label = "مالیات جدا شده از سود",
+                    amountToman = profit.vatAmount,
+                ) {
                     RollingMoneyText(
                         amountToman = profit.vatAmount,
                         unit = LocalCurrencyUnit.current,
@@ -97,7 +104,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                 }
             }
             if (profit.extraFee > 0L) {
-                KpiRow(label = "هزینه اضافی جدا شده از سود") {
+                KpiRow(label = "هزینه اضافی جدا شده از سود",
+                    amountToman = profit.extraFee,
+                ) {
                     RollingMoneyText(
                         amountToman = profit.extraFee,
                         unit = LocalCurrencyUnit.current,
@@ -106,7 +115,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                     )
                 }
             }
-            KpiRow(label = "جمع فاکتور با مالیات و هزینه اضافی") {
+            KpiRow(label = "جمع فاکتور با مالیات و هزینه اضافی",
+                amountToman = profit.total,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.total,
                     unit = LocalCurrencyUnit.current,
@@ -114,7 +125,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            KpiRow(label = "خرج وصل‌شده به فاکتور") {
+            KpiRow(label = "خرج وصل‌شده به فاکتور",
+                amountToman = profit.expenses,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.expenses,
                     unit = LocalCurrencyUnit.current,
@@ -122,7 +135,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            KpiRow(label = "سود ناخالص") {
+            KpiRow(label = "سود ناخالص",
+                amountToman = profit.profit,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.profit,
                     unit = LocalCurrencyUnit.current,
@@ -141,7 +156,9 @@ internal fun InvoiceDetailInvoiceProfitSection(
                     profit.profitPercentBasisPoints,
                 ),
             )
-            KpiRow(label = "دریافتی ثبت‌شده تا امروز") {
+            KpiRow(label = "دریافتی ثبت‌شده تا امروز",
+                amountToman = profit.received,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.received,
                     unit = LocalCurrencyUnit.current,

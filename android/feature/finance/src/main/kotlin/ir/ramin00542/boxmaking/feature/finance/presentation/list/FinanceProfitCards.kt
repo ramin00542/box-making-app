@@ -88,26 +88,34 @@ internal fun InvoiceProfitCard(
             percentBasisPoints =
                 profit.profitPercentBasisPoints,
         )
-        DetailRow(label = "فروش فاکتور", showDivider = false) {
+        DetailRow(label = "فروش فاکتور", showDivider = false,
+            amountToman = profit.sales,
+        ) {
             RollingMoneyText(
                 amountToman = profit.sales,
                 unit = unit,
             )
         }
-        DetailRow(label = "خرج وصل‌شده به فاکتور") {
+        DetailRow(label = "خرج وصل‌شده به فاکتور",
+            amountToman = profit.expenses,
+        ) {
             RollingMoneyText(
                 amountToman = profit.expenses,
                 unit = unit,
             )
         }
-        DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
+        DetailRow(label = "دریافتی ثبت‌شده تا امروز",
+            amountToman = profit.received,
+        ) {
             RollingMoneyText(
                 amountToman = profit.received,
                 unit = unit,
             )
         }
         if (profit.remaining > 0) {
-            DetailRow(label = "مانده فاکتور") {
+            DetailRow(label = "مانده فاکتور",
+                amountToman = profit.remaining,
+            ) {
                 RollingMoneyText(
                     amountToman = profit.remaining,
                     unit = unit,
@@ -132,7 +140,9 @@ internal fun CustomerProfitCard(
             percentBasisPoints =
                 profit.profitPercentBasisPoints,
         )
-        DetailRow(label = "فروش فاکتورهای صادرشده", showDivider = false) {
+        DetailRow(label = "فروش فاکتورهای صادرشده", showDivider = false,
+            amountToman = profit.sales,
+        ) {
             RollingMoneyText(
                 amountToman = profit.sales,
                 unit = unit,
@@ -140,13 +150,16 @@ internal fun CustomerProfitCard(
         }
         DetailRow(
             label = "خرج وصل‌شده به مشتری یا فاکتورهایش",
+            amountToman = profit.expenses,
         ) {
             RollingMoneyText(
                 amountToman = profit.expenses,
                 unit = unit,
             )
         }
-        DetailRow(label = "دریافتی ثبت‌شده تا امروز") {
+        DetailRow(label = "دریافتی ثبت‌شده تا امروز",
+            amountToman = profit.received,
+        ) {
             RollingMoneyText(
                 amountToman = profit.received,
                 unit = unit,
@@ -168,13 +181,17 @@ internal fun TemplateProfitCard(
             percentBasisPoints =
                 profit.profitPercentBasisPoints,
         )
-        DetailRow(label = "فروش ردیف‌های قالب برش", showDivider = false) {
+        DetailRow(label = "فروش ردیف‌های قالب برش", showDivider = false,
+            amountToman = profit.sales,
+        ) {
             RollingMoneyText(
                 amountToman = profit.sales,
                 unit = unit,
             )
         }
-        DetailRow(label = "خرج مستقیم قالب برش") {
+        DetailRow(label = "خرج مستقیم قالب برش",
+            amountToman = profit.expenses,
+        ) {
             RollingMoneyText(
                 amountToman = profit.expenses,
                 unit = unit,

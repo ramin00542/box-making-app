@@ -29,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.DangerPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
@@ -202,6 +204,10 @@ fun ExpenseDetailScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = WorkshopColors.Danger,
                     fontWeight = FontWeight.ExtraBold,
+                )
+                AmountWordsCaption(
+                    amountToman = expense.amount,
+                    textAlign = TextAlign.Right,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 DetailRow(

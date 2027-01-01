@@ -13,6 +13,7 @@ import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableActionFab
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabAction
+import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopIcons
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
@@ -37,6 +38,7 @@ internal fun InvoiceDetailActionFab(
     onSetStatus: (InvoiceStatus) -> Unit,
     onCancelClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onMoveToFolderClick: () -> Unit = {},
 ) {
     val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
         (invoice.type == InvoiceType.PROFORMA ||
@@ -94,6 +96,14 @@ internal fun InvoiceDetailActionFab(
                     ),
                 )
             }
+            add(
+                ExpandableFabAction(
+                    label = "انتقال به پوشه",
+                    icon = WorkshopIcons.Folder,
+                    enabled = !uiState.isBusy,
+                    onClick = onMoveToFolderClick,
+                ),
+            )
             add(
                 ExpandableFabAction(
                     label = "ویرایش فاکتور",

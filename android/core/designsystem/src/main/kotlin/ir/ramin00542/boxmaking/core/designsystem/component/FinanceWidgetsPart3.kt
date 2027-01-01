@@ -204,17 +204,23 @@ fun KpiTableCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(KPI_LABEL_WEIGHT),
                         )
-                        Box(
+                        Column(
                             modifier = Modifier.weight(KPI_VALUE_WEIGHT),
-                            contentAlignment = AbsoluteAlignment.CenterLeft,
                         ) {
-                            RollingMoneyText(
-                                amountToman = metric.valueToman,
-                                unit = unit,
-                                style = amountStyle,
-                                color = WorkshopColors.Ink,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment =
+                                    AbsoluteAlignment.CenterLeft,
+                            ) {
+                                RollingMoneyText(
+                                    amountToman = metric.valueToman,
+                                    unit = unit,
+                                    style = amountStyle,
+                                    color = WorkshopColors.Ink,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            AmountWordsCaption(metric.valueToman)
                         }
                         val change = metric.changePercent
                         Text(

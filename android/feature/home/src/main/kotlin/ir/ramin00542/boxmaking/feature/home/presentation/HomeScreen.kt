@@ -142,7 +142,8 @@ fun HomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().scrollChrome(chromeState)) {
         CollapsibleChrome(
-            visible = chromeState.visible || searchExpanded ||
+            state = chromeState,
+            forceVisible = searchExpanded ||
                 searchQuery.isNotBlank(),
         ) {
         Box(
@@ -243,11 +244,13 @@ fun HomeScreen(
                     HomeKpiRow(
                         label = "فروش",
                         value = summary.monthSalesToman.toCompactMoneyText(unit),
+                        amountToman = summary.monthSalesToman,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     HomeKpiRow(
                         label = "سود خالص",
                         value = summary.monthNetProfitToman.toCompactMoneyText(unit),
+                        amountToman = summary.monthNetProfitToman,
                         valueColor = if (summary.monthNetProfitToman < 0) {
                             WorkshopColors.Danger
                         } else {
@@ -302,12 +305,14 @@ fun HomeScreen(
                     HomeKpiRow(
                         label = "تسویه‌شده",
                         value = summary.issuedPaidToman.toCompactMoneyText(unit),
+                        amountToman = summary.issuedPaidToman,
                         valueColor = WorkshopColors.Ok,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     HomeKpiRow(
                         label = "مانده طلب",
                         value = summary.receivableToman.toCompactMoneyText(unit),
+                        amountToman = summary.receivableToman,
                         valueColor = if (summary.receivableToman > 0) {
                             WorkshopColors.Warn
                         } else {

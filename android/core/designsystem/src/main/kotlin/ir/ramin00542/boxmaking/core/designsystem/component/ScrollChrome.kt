@@ -1,11 +1,8 @@
 package ir.ramin00542.boxmaking.core.designsystem.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -77,42 +78,48 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
  * جهت، تجمیع از صفر شروع می‌شود.
  */
 class ScrollChromeState internal constructor() {
-    var visible by mutableStateOf(true)
+    /**
+     * کسر جمع‌شدن سربرگ: صفر یعنی کامل دیده می‌شود و یک یعنی کامل
+     * جمع است. با خود حرکت انگشت ذره‌ذره عوض می‌شود تا ارتفاع
+     * محتوا ناگهانی نپرد و سربرگ تک نخورد؛ قبلاً آستانه‌ای بود و
+     * با رد شدن از آستانه، انیمیشن ارتفاع وسط اسکرول شروع می‌شد و
+     * محتوا زیر انگشت جابه‌جا و سربرگ تیک‌تیک می‌شد.
+     */
+    var collapseFraction by mutableFloatStateOf(0f)
         private set
 
-    private var accumulated by mutableFloatStateOf(0f)
+    val visible: Boolean
+        get() = collapseFraction < 0.5f
 
     /** deltaY منفی یعنی محتوا رو به پایین اسکرول می‌شود. */
     internal fun onScrollDelta(deltaY: Float) {
         if (deltaY == 0f) return
-        // تغییر جهت، تجمیع قبلی را پاک می‌کند.
-        if ((accumulated > 0f && deltaY < 0f) ||
-            (accumulated < 0f && deltaY > 0f)
-        ) {
-            accumulated = 0f
-        }
-        accumulated += deltaY
-        when {
-            accumulated <= -HIDE_THRESHOLD_PX -> {
-                visible = false
-                accumulated = 0f
-            }
-            accumulated >= SHOW_THRESHOLD_PX -> {
-                visible = true
-                accumulated = 0f
-            }
+        collapseFraction = (collapseFraction -
+            deltaY / COLLAPSE_DISTANCE_PX).coerceIn(0f, 1f)
+    }
+
+    /** پایان اسکرول: سربرگ نیمه‌جمع با منحنی Carbon کامل باز یا بسته می‌شود. */
+    internal suspend fun settle() {
+        val target = if (collapseFraction >= 0.5f) 1f else 0f
+        if (collapseFraction == target) return
+        animate(
+            initialValue = collapseFraction,
+            targetValue = target,
+            animationSpec = WorkshopMotion.sectionSpec(),
+        ) { value, _ ->
+            collapseFraction = value
         }
     }
 
-    /** بالای صفحه سربرگ همیشه دیده می‌شود. */
+    /** بالای صفحه و ورود به تب سربرگ همیشه دیده می‌شود. */
     fun show() {
-        visible = true
-        accumulated = 0f
+        collapseFraction = 0f
     }
 
     private companion object {
-        const val HIDE_THRESHOLD_PX = 140f
-        const val SHOW_THRESHOLD_PX = 90f
+        // مسافت انگشت برای جمع کامل سربرگ و چیپ و فیلتر؛ نزدیک
+        // ارتفاع خودشان است تا حرکت سربرگ با انگشت هم‌گام بماند.
+        const val COLLAPSE_DISTANCE_PX = 520f
     }
 }
 
@@ -142,35 +149,85 @@ fun Modifier.scrollChrome(state: ScrollChromeState): Modifier =
                 }
                 return Offset.Zero
             }
+
+            override suspend fun onPostFling(
+                consumed: androidx.compose.ui.unit.Velocity,
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
+                state.settle()
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
         },
     )
 
 /**
  * قاب جمع‌شونده سربرگ و بخش اضافه زیر آن (چیپ مانده، فیلترها و مانند
- * آن) با همان منحنی Carbon برنامه. پس‌زمینه‌ای ندارد؛ وقتی جمع است
- * هیچ نوار سیاهی بالای صفحه نمی‌ماند و محتوا جایش را می‌گیرد.
+ * آن). ارتفاعش با کسر جمع‌شدن ذره‌ذره کم می‌شود و محتوا هم‌گام
+ * انگشت بالا می‌رود؛ پس‌زمینه‌ای ندارد و وقتی کامل جمع است هیچ
+ * نوار سیاهی بالای صفحه نمی‌ماند و محتوا جایش را می‌گیرد.
  */
+@Composable
+fun CollapsibleChrome(
+    state: ScrollChromeState,
+    modifier: Modifier = Modifier,
+    forceVisible: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val fraction = if (forceVisible) 0f else state.collapseFraction
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .collapseHeight(fraction)
+            .clipToBounds()
+            .graphicsLayer { alpha = 1f - fraction },
+    ) {
+        content()
+    }
+}
+
+/** نسخه دیده‌شدن دودویی برای جاهایی که وضعیت اسکرول ندارند. */
 @Composable
 fun CollapsibleChrome(
     visible: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(
-            animationSpec = WorkshopMotion.sectionSpec(),
-            expandFrom = Alignment.Top,
-        ) + fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
-        exit = shrinkVertically(
-            animationSpec = WorkshopMotion.sectionSpec(),
-            shrinkTowards = Alignment.Top,
-        ) + fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
-        modifier = modifier,
+    val fraction by animateFloatAsState(
+        targetValue = if (visible) 0f else 1f,
+        animationSpec = WorkshopMotion.sectionSpec(),
+        label = "collapsibleChromeFraction",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .collapseHeight(fraction)
+            .clipToBounds()
+            .graphicsLayer { alpha = 1f - fraction },
     ) {
         content()
     }
 }
+
+/**
+ * ارتفاع گزارش‌شده را به نسبت کسر جمع‌شدن کم می‌کند و محتوا را همان
+ *‌قدر بالا می‌راند؛ اندازه‌گیری محتوا با ارتفاع نامحدود است تا خودش
+ * فشرده نشود و فقط قابش جمع شود.
+ */
+private fun Modifier.collapseHeight(fraction: Float): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(
+            constraints.copy(minHeight = 0, maxHeight = Int.MAX_VALUE),
+        )
+        val height = (placeable.height * (1f - fraction))
+            .roundToInt()
+            .coerceAtLeast(0)
+        layout(placeable.width, height) {
+            placeable.placeRelative(
+                x = 0,
+                y = -(placeable.height * fraction).roundToInt(),
+            )
+        }
+    }
 
 /** وضعیت جمع‌شدن سربرگ صفحه جاری؛ [ScrollChromeContainer] آن را می‌دهد. */
 val LocalScrollChromeState = compositionLocalOf<ScrollChromeState?> { null }
@@ -207,11 +264,19 @@ fun CollapsibleChrome(
     content: @Composable () -> Unit,
 ) {
     val state = LocalScrollChromeState.current
-    CollapsibleChrome(
-        visible = state?.visible ?: true,
-        modifier = modifier,
-        content = content,
-    )
+    if (state == null) {
+        CollapsibleChrome(
+            visible = true,
+            modifier = modifier,
+            content = content,
+        )
+    } else {
+        CollapsibleChrome(
+            state = state,
+            modifier = modifier,
+            content = content,
+        )
+    }
 }
 
 /**

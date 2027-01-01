@@ -22,6 +22,7 @@ import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SegmentedProgressBar
 import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
@@ -83,7 +84,9 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         ),
                     )
                 }
-                KpiRow(label = "جمع ردیف") {
+                KpiRow(label = "جمع ردیف",
+                    amountToman = item.lineTotal,
+                ) {
                     RollingMoneyText(
                         amountToman = item.lineTotal,
                         unit = LocalCurrencyUnit.current,
@@ -101,7 +104,9 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         ),
                     )
                     item.unitProfit?.let { unitProfit ->
-                        KpiRow(label = "سود هر واحد") {
+                        KpiRow(label = "سود هر واحد",
+                            amountToman = unitProfit,
+                        ) {
                             RollingMoneyText(
                                 amountToman = unitProfit,
                                 unit = LocalCurrencyUnit.current,
@@ -116,7 +121,9 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         }
                     }
                     item.lineProfit?.let { lineProfit ->
-                        KpiRow(label = "سود کل ردیف") {
+                        KpiRow(label = "سود کل ردیف",
+                            amountToman = lineProfit,
+                        ) {
                             RollingMoneyText(
                                 amountToman = lineProfit,
                                 unit = LocalCurrencyUnit.current,
@@ -144,7 +151,9 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
 @Composable
 internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
     FormSection(title = "مبلغ‌ها") {
-        KpiRow(label = "جمع ردیف‌ها") {
+        KpiRow(label = "جمع ردیف‌ها",
+            amountToman = invoice.subtotal,
+        ) {
             RollingMoneyText(
                 amountToman = invoice.subtotal,
                 unit = LocalCurrencyUnit.current,
@@ -156,6 +165,7 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
             KpiRow(
                 label = "درصد اضافه " +
                     "(${invoice.surchargePercent.toPersianMeasureText()}٪)",
+                amountToman = invoice.surchargeAmount,
             ) {
                 RollingMoneyText(
                     amountToman = invoice.surchargeAmount,
@@ -166,7 +176,9 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
             }
         }
         if (invoice.discount > 0) {
-            KpiRow(label = "تخفیف") {
+            KpiRow(label = "تخفیف",
+                amountToman = invoice.discount,
+            ) {
                 RollingMoneyText(
                     amountToman = invoice.discount,
                     unit = LocalCurrencyUnit.current,
@@ -183,6 +195,7 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
                         KpiRow(
                             label = charge.title
                                 .ifBlank { "هزینه اضافی" },
+                            amountToman = charge.amount,
                         ) {
                             RollingMoneyText(
                                 amountToman = charge.amount,
@@ -194,7 +207,9 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
                     }
                 }
             if (invoice.extraCharges.size > 1) {
-                KpiRow(label = "جمع هزینه‌های اضافی") {
+                KpiRow(label = "جمع هزینه‌های اضافی",
+                    amountToman = invoice.effectiveExtraFee,
+                ) {
                     RollingMoneyText(
                         amountToman = invoice.effectiveExtraFee,
                         unit = LocalCurrencyUnit.current,
@@ -207,6 +222,7 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
             KpiRow(
                 label = invoice.extraFeeLabel
                     ?.takeIf { it.isNotBlank() } ?: "هزینه اضافی",
+                amountToman = invoice.extraFee,
             ) {
                 RollingMoneyText(
                     amountToman = invoice.extraFee,
@@ -220,6 +236,7 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
             KpiRow(
                 label = "مالیات بر ارزش افزوده (" +
                     "${invoice.vatPercent.toPersianMeasureText()}٪)",
+                amountToman = invoice.vatAmount,
             ) {
                 RollingMoneyText(
                     amountToman = invoice.vatAmount,
@@ -229,7 +246,9 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
                 )
             }
         }
-        KpiRow(label = "جمع کل") {
+        KpiRow(label = "جمع کل",
+            amountToman = invoice.total,
+        ) {
             RollingMoneyText(
                 amountToman = invoice.total,
                 unit = LocalCurrencyUnit.current,
@@ -237,7 +256,9 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
                 fontWeight = FontWeight.ExtraBold,
             )
         }
-        KpiRow(label = "پرداخت‌شده") {
+        KpiRow(label = "پرداخت‌شده",
+            amountToman = invoice.paidAmount,
+        ) {
             RollingMoneyText(
                 amountToman = invoice.paidAmount,
                 unit = LocalCurrencyUnit.current,
@@ -273,6 +294,7 @@ internal fun InvoiceDetailAmountsSection(invoice: Invoice) {
                 },
             )
         }
+        AmountWordsCaption(amountToman = invoice.remaining)
         if (invoice.total > 0 &&
             invoice.status != InvoiceStatus.CANCELLED &&
             invoice.status != InvoiceStatus.DRAFT

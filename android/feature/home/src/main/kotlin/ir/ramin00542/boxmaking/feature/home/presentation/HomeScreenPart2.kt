@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleSearchField
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
@@ -71,6 +73,7 @@ internal fun HomeKpiRow(
     label: String,
     value: String,
     valueColor: Color = WorkshopColors.Ink,
+    amountToman: Long? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -81,16 +84,23 @@ internal fun HomeKpiRow(
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Right,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(2f)) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodyLarge,
             color = valueColor,
             fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Left,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
+        AmountWordsCaption(amountToman)
+        }
     }
 }
 

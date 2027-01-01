@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 
 /**
@@ -58,12 +59,14 @@ internal fun KpiRow(
     label: String,
     value: String,
     valueColor: Color = WorkshopColors.Ink,
+    amountToman: Long? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // برچسب بلند با وزن و سه‌نقطه کوتاه می‌شود تا مبلغ پنهان نشود.
+        // برچسب وزن پر می‌گیرد؛ وزن بدون پرکردن فضای خالی متغیر در
+        // سمت چپ می‌گذاشت و مقدار هر ردیف یک جای متفاوت می‌نشست.
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
@@ -72,18 +75,21 @@ internal fun KpiRow(
             textAlign = TextAlign.Right,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = valueColor,
-            fontWeight = FontWeight.ExtraBold,
-            // لبه چپ ثابت برای همه مقدارها، فارسی و لاتین.
-            textAlign = TextAlign.Left,
-            modifier = Modifier.weight(2f),
-        )
+        Column(modifier = Modifier.weight(2f)) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = valueColor,
+                fontWeight = FontWeight.ExtraBold,
+                // لبه چپ ثابت برای همه مقدارها، فارسی و لاتین.
+                textAlign = TextAlign.Left,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AmountWordsCaption(amountToman)
+        }
     }
 }
 
@@ -91,13 +97,15 @@ internal fun KpiRow(
 @Composable
 internal fun KpiRow(
     label: String,
+    amountToman: Long? = null,
     value: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // برچسب بلند با وزن و سه‌نقطه کوتاه می‌شود تا مبلغ پنهان نشود.
+        // برچسب وزن پر می‌گیرد؛ وزن بدون پرکردن فضای خالی متغیر در
+        // سمت چپ می‌گذاشت و مقدار هر ردیف یک جای متفاوت می‌نشست.
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
@@ -106,14 +114,17 @@ internal fun KpiRow(
             textAlign = TextAlign.Right,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(16.dp))
-        Box(
+        Column(
             modifier = Modifier.weight(2f),
-            contentAlignment = Alignment.CenterEnd,
+            // در راست‌چین End همان لبه چپ فیزیکی است؛ مقدار و
+            // حروف زیرش به همان لبه ثابت می‌چسبند.
+            horizontalAlignment = Alignment.End,
         ) {
             value()
+            AmountWordsCaption(amountToman)
         }
     }
 }
@@ -145,8 +156,10 @@ internal fun KpiGrid(items: List<Pair<String, String>>) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = WorkshopColors.Ink,
                             fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Left,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }

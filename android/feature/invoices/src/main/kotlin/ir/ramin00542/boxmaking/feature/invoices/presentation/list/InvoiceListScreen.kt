@@ -460,12 +460,13 @@ fun InvoiceListScreen(
     }
     moveTarget?.let { target ->
         MoveInvoiceToFolderSheet(
-            item = target,
+            invoice = target.invoice,
             folders = uiState.folders,
             onMove = { folderId, onResult ->
                 onMoveInvoiceToFolder(target.invoice.id, folderId, onResult)
             },
             onDismiss = { moveTarget = null },
+            onCreateFolder = onCreateFolder,
         )
     }
 }
