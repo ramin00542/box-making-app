@@ -4,6 +4,12 @@ package ir.ramin00542.boxmaking.core.common
  * نرمال‌سازی شماره تماس؛ همان منطق نسخه وب: رقم فارسی/عربی و فاصله و خط تیره
  * پاک می‌شود و ‎+98‎ یا ‎0098‎ به صفر آغازین محلی برمی‌گردد.
  */
+private val INVISIBLE_PHONE_CHARS: Set<Char> = setOf(
+    '\u200C', '\u200D', '\u200E', '\u200F', '\uFEFF', '\u00AD',
+    '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
+    '\u2066', '\u2067', '\u2068', '\u2069',
+)
+
 fun normalizePhone(raw: String): String {
     val persian = "۰۱۲۳۴۵۶۷۸۹"
     val arabic = "٠١٢٣٤٥٦٧٨٩"
@@ -12,7 +18,10 @@ fun normalizePhone(raw: String): String {
         when {
             ch in persian -> builder.append(persian.indexOf(ch))
             ch in arabic -> builder.append(arabic.indexOf(ch))
-            ch.isWhitespace() || ch == '-' || ch == '(' || ch == ')' -> Unit
+            // نقطه و نویسه‌های نامرئی/جهت (نیم‌فاصله، LRM/RLM و مانند آن)
+            // از شماره کپی‌شده پاک می‌شود تا شماره معتبر رد نشود.
+            ch.isWhitespace() || ch == '-' || ch == '(' || ch == ')' ||
+                ch == '.' || ch in INVISIBLE_PHONE_CHARS -> Unit
             else -> builder.append(ch)
         }
     }
@@ -33,7 +42,10 @@ fun normalizePhone(raw: String): String {
 /** نمایش رقم‌های لاتین متن با رقم فارسی برای رابط کاربری. */
 fun String.toPersianDigits(): String {
     val persian = "۰۱۲۳۴۵۶۷۸۹"
-    return map { ch -> if (ch.isDigit()) persian[ch - '0'] else ch }.joinToString("")
+    // فقط رقم لاتین تبدیل می‌شود؛ رقم فارسی/عربی از قبل فارسی است و
+    // نمایه‌اش در جدول فارسی کرش می‌داد.
+    return map { ch -> if (ch in '0'..'9') persian[ch - '0'] else ch }
+        .joinToString("")
 }
 
 /** نمایش عدد صحیح با رقم فارسی و جداکننده هزارگان. */

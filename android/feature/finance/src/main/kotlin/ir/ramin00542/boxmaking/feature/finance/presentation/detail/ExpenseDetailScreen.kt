@@ -143,6 +143,9 @@ fun ExpenseDetailScreen(
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
+            uiState.actionError?.let { message ->
+                Text(text = message, color = WorkshopColors.Danger, fontWeight = FontWeight.ExtraBold)
+            }
             // کارت اصلی جزئیات مثل کارت خرج داشبورد: آیکون دسته،
             // وضعیت پرداخت با نقطه و برچسب، مبلغ بزرگ و ردیف‌های
             // شاخص/مقدار.

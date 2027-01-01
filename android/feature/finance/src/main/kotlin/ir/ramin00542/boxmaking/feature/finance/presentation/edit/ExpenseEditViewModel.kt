@@ -279,8 +279,8 @@ class ExpenseEditViewModel @Inject constructor(
             invoiceNumber = state.invoiceNumber,
             receiptPhotoPath = state.receiptPhotoPath,
             notes = state.notes.ifBlank { null },
-            isRecurring = state.isRecurring,
-            recurringDay = if (state.isRecurring) recurringDay else null,
+            isRecurring = state.isRecurring && existing?.recurringSourceId == null,
+            recurringDay = if (state.isRecurring && existing?.recurringSourceId == null) recurringDay else null,
             recurringSourceId = existing?.recurringSourceId,
             recurringMonthKey = existing?.recurringMonthKey,
             createdAt = existing?.createdAt ?: 0L,
@@ -288,7 +288,14 @@ class ExpenseEditViewModel @Inject constructor(
         )
         local.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
-            when (val result = saveExpense(expense)) {
+            val result = try {
+                saveExpense(expense)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SaveExpenseResult.Invalid(mapOf("form" to "ذخیره خرج انجام نشد؛ دوباره تلاش کن."))
+            }
+            when (result) {
                 is SaveExpenseResult.Success -> {
                     // عکس‌های جایگزین‌شده فرم بعد از ذخیره موفق پاک می‌شوند؛
                     // انصراف از فرم عکس ذخیره‌شده قبلی را از بین نمی‌برد.

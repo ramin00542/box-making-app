@@ -24,6 +24,7 @@ data class ExpenseDetailUiState(
     val expense: Expense? = null,
     val isDeleted: Boolean = false,
     val isBusy: Boolean = false,
+    val actionError: String? = null,
 )
 
 @HiltViewModel
@@ -53,13 +54,23 @@ class ExpenseDetailViewModel @Inject constructor(
         val expense = uiState.value.expense ?: return
         if (local.value.isBusy) return
         val previousPath = expense.receiptPhotoPath
-        local.update { it.copy(isBusy = true) }
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
             try {
                 if (setReceiptPhoto(expense.id, path) &&
                     previousPath != path
                 ) {
                     deleteWorkshopPhotoFile(application, previousPath)
+                } else if (path != previousPath) {
+                    local.update {
+                        it.copy(actionError = "ذخیره عکس رسید انجام نشد؛ دوباره تلاش کن.")
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update {
+                    it.copy(actionError = "ذخیره عکس رسید انجام نشد؛ دوباره تلاش کن.")
                 }
             } finally {
                 local.update { it.copy(isBusy = false) }
@@ -70,11 +81,22 @@ class ExpenseDetailViewModel @Inject constructor(
     fun onDelete() {
         val expense = uiState.value.expense ?: return
         if (local.value.isBusy) return
-        local.update { it.copy(isBusy = true) }
+        local.update { it.copy(isBusy = true, actionError = null) }
         viewModelScope.launch {
-            deleteExpense(expense)
-            deleteWorkshopPhotoFile(application, expense.receiptPhotoPath)
-            local.update { it.copy(isBusy = false, isDeleted = true) }
+            try {
+                deleteExpense(expense)
+                deleteWorkshopPhotoFile(application, expense.receiptPhotoPath)
+                local.update { it.copy(isBusy = false, isDeleted = true) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update {
+                    it.copy(
+                        isBusy = false,
+                        actionError = "حذف خرج انجام نشد؛ خرج سر جایش ماند.",
+                    )
+                }
+            }
         }
     }
 

@@ -39,9 +39,18 @@ class SaveExpenseUseCase @Inject constructor(
     suspend operator fun invoke(expense: Expense): SaveExpenseResult {
         val errors = ExpenseValidator.validate(expense)
         if (errors.isNotEmpty()) return SaveExpenseResult.Invalid(errors)
-        // دسته تازه کاربر ماندگار می‌شود تا دفعه بعد در فهرست باشد.
-        repository.addCategory(expense.categoryName)
-        val id = repository.saveExpense(expense)
+        // خطای دیتابیس کرش نمی‌دهد و پیام فارسی فرم می‌شود.
+        val id = try {
+            // دسته تازه کاربر ماندگار می‌شود تا دفعه بعد در فهرست باشد.
+            repository.addCategory(expense.categoryName)
+            repository.saveExpense(expense)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SaveExpenseResult.Invalid(
+                mapOf("form" to "ذخیره خرج انجام نشد؛ دوباره تلاش کن."),
+            )
+        }
         return if (id == -1L) {
             SaveExpenseResult.Invalid(
                 mapOf("form" to "این خرج پیدا نشد؛ شاید حذف شده باشد."),

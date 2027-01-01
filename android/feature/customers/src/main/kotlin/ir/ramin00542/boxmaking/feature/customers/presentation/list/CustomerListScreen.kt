@@ -52,6 +52,8 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.customers.presentation.customerDeleteMessage
+import ir.ramin00542.boxmaking.feature.customers.presentation.customerNeedsSecondDeleteConfirm
 import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
 
@@ -111,9 +113,11 @@ fun CustomerListScreen(
         onSearchQueryChange("")
     }
     var customerIdToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
-    val customerToDelete = uiState.customers.firstOrNull {
+    var deleteSecondConfirm by rememberSaveable { mutableStateOf(false) }
+    val customerItemToDelete = uiState.customers.firstOrNull {
         it.customer.id == customerIdToDelete
-    }?.customer
+    }
+    val customerToDelete = customerItemToDelete?.customer
     WorkshopListScaffold(
         title = "مشتری‌ها",
         subtitle = "برند و قالب‌های هر مشتری",
@@ -182,7 +186,7 @@ fun CustomerListScreen(
                         item = item,
                         onClick = { onOpenCustomer(item.customer.id) },
                         onEdit = { onEditCustomer(item.customer.id) },
-                        onDelete = { customerIdToDelete = item.customer.id },
+                        onDelete = { customerIdToDelete = item.customer.id; deleteSecondConfirm = false },
                     )
                 }
             }
@@ -203,16 +207,22 @@ fun CustomerListScreen(
     customerToDelete?.let { customer ->
         // برگه تأیید حذف همان طرح کاربر است؛ قالب و فاکتور مشتری
         // حذف نمی‌شود و فقط اتصالشان جدا می‌شود.
+        val balance = customerItemToDelete?.balance ?: 0L
+        val credit = customerItemToDelete?.availableCredit ?: 0L
         ConfirmDialog(
             title = "حذف «${customer.name}»؟",
-            message = "این مشتری حذف می‌شود؛ قالب‌ها و فاکتورهایش " +
-                "حذف نمی‌شوند و فقط اتصالشان جدا می‌شود.",
-            confirmText = "حذف کن",
+            message = customerDeleteMessage(balance, credit, LocalCurrencyUnit.current, deleteSecondConfirm),
+            confirmText = if (deleteSecondConfirm) "با وجود مانده حذف کن" else "حذف کن",
             onConfirm = {
-                customerIdToDelete = null
-                onDeleteCustomer(customer)
+                if (customerNeedsSecondDeleteConfirm(balance, credit) && !deleteSecondConfirm) {
+                    deleteSecondConfirm = true
+                } else {
+                    customerIdToDelete = null
+                    deleteSecondConfirm = false
+                    onDeleteCustomer(customer)
+                }
             },
-            onDismiss = { customerIdToDelete = null },
+            onDismiss = { customerIdToDelete = null; deleteSecondConfirm = false },
         )
     }
 }

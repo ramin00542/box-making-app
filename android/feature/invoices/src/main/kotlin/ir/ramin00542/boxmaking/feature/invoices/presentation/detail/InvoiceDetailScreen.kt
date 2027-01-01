@@ -1110,17 +1110,8 @@ fun InvoiceDetailScreen(
                         )
                         if (invoice.remaining > 0) GhostPillButton(
                             text = "تسویه کامل",
-                            onClick = {
-                                // چک ناقص تسویه را گیر نمی‌اندازد: نوع پرداخت
-                                // به نقدی برمی‌گردد و تأیید تسویه نقدی می‌آید.
-                                if (uiState.paymentType == PaymentType.CHECK &&
-                                    (uiState.checkNumber.isBlank() ||
-                                        uiState.checkDueAtMillis == null)
-                                ) {
-                                    onPaymentTypeChange(PaymentType.CASH)
-                                }
-                                showMarkPaidConfirm = true
-                            },
+                            // نوع پرداخت پیش از تأیید عوض نمی‌شود؛ انصراف یعنی هیچ تغییری.
+                            onClick = { showMarkPaidConfirm = true },
                             enabled = !uiState.isBusy,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -1214,15 +1205,7 @@ fun InvoiceDetailScreen(
                             label = "تسویه کامل",
                             icon = Icons.Filled.Check,
                             enabled = !uiState.isBusy,
-                            onClick = {
-                                if (uiState.paymentType == PaymentType.CHECK &&
-                                    (uiState.checkNumber.isBlank() ||
-                                        uiState.checkDueAtMillis == null)
-                                ) {
-                                    onPaymentTypeChange(PaymentType.CASH)
-                                }
-                                showMarkPaidConfirm = true
-                            },
+                            onClick = { showMarkPaidConfirm = true },
                         ),
                     )
                 }
@@ -1354,6 +1337,8 @@ fun InvoiceDetailScreen(
                 },
                 onDismiss = { showApplyCreditConfirm = false },
             )
+        } else {
+            LaunchedEffect(Unit) { showApplyCreditConfirm = false }
         }
     }
     if (showIssueConfirm) {
@@ -1389,7 +1374,7 @@ fun InvoiceDetailScreen(
         ConfirmDialog(
             title = "تسویه کامل",
             message = "مانده سند (${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}) " +
-                "به صورت ${uiState.paymentType.label} تسویه و در دفتر پرداخت ثبت شود؟",
+                "به صورت ${if (uiState.paymentType == PaymentType.CHECK && (uiState.checkNumber.isBlank() || uiState.checkDueAtMillis == null)) "نقدی (چک ناقص است)" else uiState.paymentType.label} تسویه و در دفتر پرداخت ثبت شود؟",
             confirmText = "تسویه کن",
             onConfirm = {
                 showMarkPaidConfirm = false

@@ -17,6 +17,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceCombinationErrors
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.isUnchangedLegacyDueDate
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.repository.InvoiceRepository
 import javax.inject.Inject
@@ -116,6 +117,8 @@ class SaveInvoiceUseCase @Inject constructor(
         } else {
             repository.getInvoice(cleaned.id)
         }
+        // سررسید گذشته سند صادرشده با تاریخ‌های دست‌نخورده ویرایش را قفل نمی‌کند.
+        if (isUnchangedLegacyDueDate(cleaned.dueAt, cleaned.issuedAt, existing)) errors.remove("dueAt")
         invoiceCombinationErrors(
             type = cleaned.type,
             statusChoice = statusChoice,

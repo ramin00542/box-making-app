@@ -48,8 +48,6 @@ import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
-import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** یک چیپ مبلغ آماده؛ مبلغ همیشه تومان ذخیره‌شده است و نمایش با واحد جاری. */
@@ -539,57 +537,6 @@ fun ExpenseCategoryIcon(
             }
         }
     }
-}
-
-/**
- * مبلغ فشرده برچسب محور نمودار با واحد جاری، مثل «۱۲٫۵ میلیون» یا
- * «۸۵۰ هزار»؛ واحد پول جدا در راهنمای نمودار می‌آید تا برچسب‌ها
- * کوتاه و خوانا بمانند. مبلغ ذخیره تومان است و در حالت ریال مقدار
- * نمایشی ده برابر می‌شود. گرد کردن حداکثر یک رقم اعشار است و برای
- * برچسب محور است، نه مبلغ دقیق سند.
- */
-fun compactAxisMoneyText(amountToman: Long, unit: CurrencyUnit): String {
-    val display = if (unit == CurrencyUnit.RIAL) {
-        amountToman.toDouble() * 10.0
-    } else {
-        amountToman.toDouble()
-    }
-    if (display == 0.0) return "۰"
-    val sign = if (display < 0) "−" else ""
-    val absValue = abs(display)
-    val (scaled, suffix) = when {
-        absValue >= 1_000_000_000.0 -> absValue / 1_000_000_000.0 to " میلیارد"
-        absValue >= 1_000_000.0 -> absValue / 1_000_000.0 to " میلیون"
-        absValue >= 1_000.0 -> absValue / 1_000.0 to " هزار"
-        else -> absValue to ""
-    }
-    val formatted = String.format(Locale.ROOT, "%.1f", scaled)
-        .removeSuffix(".0")
-    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
-    val persian = formatted.map { ch ->
-        when {
-            ch.isDigit() -> persianDigits[ch - '0']
-            ch == '.' -> '٫'
-            else -> ch
-        }
-    }.joinToString("")
-    return "$sign$persian$suffix"
-}
-
-/** درصد فارسی با حداکثر یک رقم اعشار؛ صفر اضافی اعشار حذف می‌شود. */
-fun persianPercentText(valuePercent: Double): String {
-    if (!valuePercent.isFinite()) return "—"
-    val formatted = String.format(Locale.ROOT, "%.1f", abs(valuePercent))
-        .removeSuffix(".0")
-    val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
-    val persian = formatted.map { ch ->
-        when {
-            ch.isDigit() -> persianDigits[ch - '0']
-            ch == '.' -> '٫'
-            else -> ch
-        }
-    }.joinToString("")
-    return "$persian٪"
 }
 
 /**

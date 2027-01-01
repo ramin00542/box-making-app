@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import ir.ramin00542.boxmaking.core.common.parseOptionalDouble
+import ir.ramin00542.boxmaking.core.common.parseOptionalMeasureDouble
 import ir.ramin00542.boxmaking.core.common.parseOptionalInt
 import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
@@ -272,7 +272,7 @@ class TemplateEditViewModel @Inject constructor(
         val errors = mutableMapOf<String, String>()
         fun doubleField(field: String, label: String, raw: String): Double? =
             try {
-                parseOptionalDouble(raw)
+                parseOptionalMeasureDouble(raw) // کاما در اندازه اعشار است
             } catch (e: NumberFormatException) {
                 errors[field] = "$label باید عدد باشد."
                 null
@@ -293,7 +293,7 @@ class TemplateEditViewModel @Inject constructor(
             id = state.templateId,
             code = state.code,
             name = state.name,
-            customerName = state.customerName.ifBlank { null },
+            customerName = templateCustomerNameForSave(state.customerName, state.customerId, existing?.customerName, existing?.customerId),
             customerId = state.customerId,
             boxType = if (state.boxType == "سایر") {
                 state.customBoxType.trim()

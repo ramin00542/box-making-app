@@ -14,6 +14,7 @@ data class HomeRecentInvoice(
     val remainingToman: Long,
     val statusLabel: String,
     val issuedAt: Long,
+    val isDraft: Boolean = false,
 )
 
 /**
@@ -57,11 +58,13 @@ object HomeSummaryCalculator {
                     totalToman = invoice.total,
                     remainingToman = invoice.remaining,
                     statusLabel = when {
-                        invoice.remaining == 0L && invoice.total > 0L ->
-                            "تسویه شده"
+                        invoice.status == "draft" -> "پیش‌نویس"
+                        // جمع صفر هم تسویه‌شده است، نه مانده‌دار.
+                        invoice.remaining == 0L -> "تسویه شده"
                         invoice.paidAmount > 0L -> "پرداخت جزئی"
                         else -> "مانده‌دار"
                     },
+                    isDraft = invoice.status == "draft",
                     issuedAt = invoice.issuedAt,
                 )
             }

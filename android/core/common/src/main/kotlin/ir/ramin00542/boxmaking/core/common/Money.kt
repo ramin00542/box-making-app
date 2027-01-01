@@ -19,17 +19,25 @@ fun Long.toCompactMoneyText(unit: CurrencyUnit): String {
     val display = toDisplayMoneyValue(unit)
     val absValue = kotlin.math.abs(display.toDouble())
     if (absValue < 1_000_000.0) return toMoneyText(unit)
-    val (scaled, suffix) = if (absValue >= 1_000_000_000.0) {
-        display / 1_000_000_000.0 to "میلیارد"
+    var scaled = if (absValue >= 1_000_000_000.0) {
+        display / 1_000_000_000.0
     } else {
-        display / 1_000_000.0 to "میلیون"
+        display / 1_000_000.0
     }
-    val formatted = String.format(java.util.Locale.ROOT, "%.3f", scaled)
+    var suffix = if (absValue >= 1_000_000_000.0) "میلیارد" else "میلیون"
+    var formatted = String.format(java.util.Locale.ROOT, "%.3f", scaled)
         .trimEnd('0').trimEnd('.')
+    // مرز گرد شدن: ۹۹۹٬۹۹۹٬۵۰۰ «۱۰۰۰ میلیون» نمی‌شود، «۱ میلیارد» است.
+    if (suffix == "میلیون" && formatted.removePrefix("-") == "1000") {
+        scaled /= 1_000.0
+        suffix = "میلیارد"
+        formatted = String.format(java.util.Locale.ROOT, "%.3f", scaled)
+            .trimEnd('0').trimEnd('.')
+    }
     val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
     val persian = formatted.map { ch ->
         when {
-            ch.isDigit() -> persianDigits[ch - '0']
+            ch in '0'..'9' -> persianDigits[ch - '0']
             ch == '.' -> '٫'
             ch == '-' -> '−'
             else -> ch

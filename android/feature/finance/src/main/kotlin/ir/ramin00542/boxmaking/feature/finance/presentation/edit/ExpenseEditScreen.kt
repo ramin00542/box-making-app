@@ -635,14 +635,12 @@ fun ExpenseEditScreen(
                         )
                     }
                     Switch(
-                        checked = uiState.isRecurring,
+                        enabled = !uiState.isRecurringInstance,
+                        checked = uiState.isRecurring && !uiState.isRecurringInstance,
                         onCheckedChange = { checked ->
                             onUpdate { it.copy(isRecurring = checked) }
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = WorkshopColors.OnKraft,
-                            checkedTrackColor = WorkshopColors.Kraft,
-                        ),
+                        colors = SwitchDefaults.colors(checkedThumbColor = WorkshopColors.OnKraft, checkedTrackColor = WorkshopColors.Kraft),
                     )
                 }
                 if (uiState.isRecurring) {

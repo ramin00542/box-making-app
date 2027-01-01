@@ -349,7 +349,7 @@ fun TemplateEditScreen(
                     helper = "اگر مشتری در فهرست نیست، اول از بخش مشتری‌ها ثبتش کن",
                     onSelectIndex = { index ->
                         val id = if (index == 0) null else customerOptions[index - 1].id
-                        onUpdate { it.copy(customerId = id) }
+                        onUpdate { it.copy(customerId = id, customerName = "") } // snapshot متن آزاد نمی‌شود
                     },
                 )
                 WorkshopTextField(

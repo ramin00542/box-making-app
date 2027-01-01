@@ -424,7 +424,7 @@ object FinanceCalculator {
         val sign = if (basisPoints < 0) "-" else ""
         val abs = kotlin.math.abs(basisPoints)
         // گرد کردن به دهم درصد: 1234 یک‌صدم درصد یعنی ۱۲٫۳ درصد.
-        val tenths = (abs + 5) / 10
+        val tenths = cappedPercentTenths(abs)
         val whole = tenths / 10
         val fraction = tenths % 10
         return "$sign$whole٫$fraction٪".toPersianDigits()
@@ -830,8 +830,8 @@ object FinanceCalculator {
     fun formatGoalPercent(percent: Double): String {
         if (!percent.isFinite()) return "—"
         // منفیِ صفر بعد از گرد کردن «-۰٫۰٪» دیده نمی‌شود.
-        val rounded = kotlin.math.round(percent * 10.0) / 10.0
-        val safe = if (rounded == 0.0) 0.0 else rounded
+        val capped = cappedPercentForDisplay(percent)
+        val safe = if (capped == 0.0) 0.0 else capped
         return "%.1f٪".format(java.util.Locale.ROOT, safe)
             .replace('.', '٫')
             .toPersianDigits()
@@ -1161,7 +1161,7 @@ object FinanceCalculator {
         val today = millisToJalali(now, zone)
         val todayStart = startOfDayMillis(now, zone)
         val currentKey = monthKey(today)
-        return data.expenses.filter { it.isRecurring }.map { definition ->
+        return data.expenses.filter { it.isRecurring && it.recurringSourceId == null }.map { definition ->
             val day = (definition.recurringDay ?: today.day).coerceIn(1, 31)
             val createdThisMonth =
                 monthKey(millisToJalali(definition.expenseAt, zone)) == currentKey ||
@@ -1677,11 +1677,11 @@ object ExpenseValidator {
                 errors["checkDueAt"] = "سررسید چک را از تقویم شمسی انتخاب کن."
             }
         }
-        if (expense.isRecurring) {
-            val day = expense.recurringDay
-            if (day == null || day !in 1..31) {
-                errors["recurringDay"] =
-                    "روز سررسید باید عددی بین ۱ تا ۳۱ باشد."
+        if (expense.isRecurring && expense.recurringSourceId != null) {
+            errors["recurringDay"] = "این خرج نمونه تکرارشونده است و خودش تعریف تکرارشونده نمی‌شود."
+        } else if (expense.isRecurring) {
+            if (expense.recurringDay == null || expense.recurringDay !in 1..31) {
+                errors["recurringDay"] = "روز سررسید باید عددی بین ۱ تا ۳۱ باشد."
             }
         }
         return errors

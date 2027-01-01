@@ -146,7 +146,8 @@ fun SettingsScreen(
     var workshopAddress by rememberSaveable {
         mutableStateOf(settings.workshopAddress)
     }
-    var monthlyGoalText by rememberSaveable {
+    // کلید واحد پول: با عوض‌شدن واحد، متن هدف از تومان ذخیره‌شده با واحد تازه ساخته می‌شود.
+    var monthlyGoalText by rememberSaveable(settings.currencyUnit) {
         mutableStateOf(
             if (settings.monthlyGoalToman > 0) {
                 settings.monthlyGoalToman.toMoneyInputText(settings.currencyUnit)
@@ -155,7 +156,7 @@ fun SettingsScreen(
             },
         )
     }
-    var monthlyGoalError by rememberSaveable { mutableStateOf<String?>(null) }
+    var monthlyGoalError by rememberSaveable(settings.currencyUnit) { mutableStateOf<String?>(null) }
     ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
         CollapsibleChrome {
@@ -383,13 +384,7 @@ fun SettingsScreen(
                     },
                 )
             }
-            Text(
-                text = "برنامه مدیریت کارگاه جعبه‌سازی · نسخه ۰٫۱۱٫۰",
-                style = MaterialTheme.typography.bodyMedium,
-                color = WorkshopColors.Muted,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
+            AppVersionFooter()
             Spacer(modifier = Modifier.height(8.dp))
         }
     }

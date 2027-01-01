@@ -335,7 +335,7 @@ fun InvoiceEditScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = uiState.customerName.ifBlank { "مشتری سند" },
+                    text = customerOptions.firstOrNull { it.id == uiState.customerId }?.label ?: uiState.customerName.ifBlank { "مشتری سند" },
                     style = MaterialTheme.typography.headlineSmall,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,

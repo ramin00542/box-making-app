@@ -296,7 +296,16 @@ class FinanceListViewModel @Inject constructor(
 
     fun onCreateRecurring(definitionId: Long) {
         viewModelScope.launch {
-            val created = createRecurring(definitionId)
+            val created = try {
+                createRecurring(definitionId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                controls.update {
+                    it.copy(message = "ثبت خرج این ماه انجام نشد؛ دوباره تلاش کن.")
+                }
+                return@launch
+            }
             controls.update {
                 it.copy(
                     message = if (created) {

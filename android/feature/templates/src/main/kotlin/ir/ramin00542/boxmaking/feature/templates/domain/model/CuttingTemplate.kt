@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.feature.templates.domain.model
 
 import ir.ramin00542.boxmaking.core.common.BladeType
+import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 
 /** وضعیت قالب؛ همان مقادیر نسخه وب تا داده‌ها بین دو نسخه قابل انتقال بمانند. */
 enum class TemplateStatus(val value: String, val label: String) {
@@ -86,12 +87,8 @@ data class CuttingTemplate(
         get() {
             val parts = listOfNotNull(lengthMm, widthMm, heightMm)
             if (parts.isEmpty()) return null
-            val persian = "۰۱۲۳۴۵۶۷۸۹"
-            return parts.joinToString("×") { value ->
-                val text = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
-                text.map { ch -> if (ch.isDigit()) persian[ch - '0'] else if (ch == '.') '٫' else ch }
-                    .joinToString("")
-            }
+            // همان نمایش مشترک اندازه: بدون نمایش علمی و نویز اعشاری.
+            return parts.joinToString("×") { it.toPersianMeasureText() }
         }
 }
 

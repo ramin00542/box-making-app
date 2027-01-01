@@ -154,7 +154,7 @@ data class InvoiceItem(
     /** تخفیف هر واحد به تومان؛ درصد روی فی و نیم به بالا گرد می‌شود. */
     val unitDiscountAmount: Long
         get() = when (unitDiscountMode) {
-            UnitDiscountMode.AMOUNT -> unitDiscountValue.coerceAtLeast(0)
+            UnitDiscountMode.AMOUNT -> unitDiscountValue.coerceIn(0, unitPrice.coerceAtLeast(0)) // سقف تخفیف فی است
             UnitDiscountMode.PERCENT -> {
                 val basisPoints = unitDiscountValue.coerceIn(0, 10_000)
                 if (unitPrice <= 0 || basisPoints == 0L) {
@@ -376,11 +376,11 @@ data class Invoice(
     val displayCustomer: String
         get() = customerLabel ?: customerName ?: "بدون مشتری"
 
-    /** سررسید گذشته و هنوز مانده دارد؟ */
+    /** سررسید گذشته و هنوز مانده دارد؟ در خود روز سررسید گذشته نیست. */
     fun isOverdue(now: Long): Boolean =
         dueAt != null && remaining > 0 &&
             (status == InvoiceStatus.ISSUED || status == InvoiceStatus.PARTIAL) &&
-            dueAt < now
+            ir.ramin00542.boxmaking.core.common.isMillisDayBefore(dueAt, now)
 }
 
 /**
@@ -856,7 +856,7 @@ object InvoiceValidator {
             invoice.number.length > 40 -> errors["number"] = "شماره فاکتور خیلی بلند است."
         }
         if (invoice.issuedAt <= 0L) errors["issuedAt"] = "تاریخ صدور را وارد کن."
-        if (invoice.dueAt != null && invoice.dueAt < invoice.issuedAt) {
+        if (isDueDayBeforeIssuedDay(invoice.dueAt, invoice.issuedAt)) {
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
         if (invoice.discount < 0) errors["discount"] = "تخفیف نمی‌تواند منفی باشد."

@@ -58,6 +58,8 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
+import ir.ramin00542.boxmaking.feature.customers.presentation.customerDeleteMessage
+import ir.ramin00542.boxmaking.feature.customers.presentation.customerNeedsSecondDeleteConfirm
 import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerTemplateSummary
@@ -106,6 +108,7 @@ fun CustomerDetailScreen(
     onClearActionError: () -> Unit = {},
 ) {
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var deleteSecondConfirm by rememberSaveable { mutableStateOf(false) }
     val customer = uiState.customer
     val context = LocalContext.current
     // بستانکاری قابل اعمال از دامنه می‌آید: اضافه‌پرداخت فاکتورهای
@@ -327,7 +330,7 @@ fun CustomerDetailScreen(
                 ExpandableFabAction(
                     label = "حذف مشتری",
                     icon = Icons.Filled.Delete,
-                    onClick = { showDeleteConfirm = true },
+                    onClick = { showDeleteConfirm = true; deleteSecondConfirm = false },
                     enabled = !uiState.isBusy,
                     isDanger = true,
                 ),
@@ -350,14 +353,18 @@ fun CustomerDetailScreen(
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = "حذف «${customer?.name}»؟",
-            message = "این مشتری حذف می‌شود؛ قالب‌ها و فاکتورهایش " +
-                "حذف نمی‌شوند و فقط اتصالشان جدا می‌شود.",
-            confirmText = "حذف کن",
+            message = customerDeleteMessage(customerBalance, customerCredit, LocalCurrencyUnit.current, deleteSecondConfirm),
+            confirmText = if (deleteSecondConfirm) "با وجود مانده حذف کن" else "حذف کن",
             onConfirm = {
-                showDeleteConfirm = false
-                onDelete()
+                if (customerNeedsSecondDeleteConfirm(customerBalance, customerCredit) && !deleteSecondConfirm) {
+                    deleteSecondConfirm = true
+                } else {
+                    showDeleteConfirm = false
+                    deleteSecondConfirm = false
+                    onDelete()
+                }
             },
-            onDismiss = { showDeleteConfirm = false },
+            onDismiss = { showDeleteConfirm = false; deleteSecondConfirm = false },
         )
     }
 }

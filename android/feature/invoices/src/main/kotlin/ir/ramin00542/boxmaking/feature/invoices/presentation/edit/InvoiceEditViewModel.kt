@@ -31,6 +31,10 @@ import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.AddQuickCustomerUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.computeTotals
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.deriveStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.invoiceExtraFeeFormText
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.isDueDayBeforeIssuedDay
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.isUnchangedLegacyDueDate
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.remapInvoiceRowErrors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.parseSurchargePercentText
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.GetInvoiceUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceCustomerExportInfoUseCase
@@ -413,9 +417,8 @@ class InvoiceEditViewModel @Inject constructor(
                                 ?.toMoneyInputText(state.currencyUnit).orEmpty(),
                             notes = invoice.notes.orEmpty(),
                             printNotes = invoice.printNotes.orEmpty(),
-                            extraFee = invoice.extraFee.takeIf { it != 0L }
-                                ?.toMoneyInputText(state.currencyUnit).orEmpty(),
-                            extraFeeLabel = invoice.extraFeeLabel.orEmpty(),
+                            extraFee = invoiceExtraFeeFormText(invoice.extraFee, invoice.extraCharges.isNotEmpty() || invoice.extraFee > 0, state.currencyUnit),
+                            extraFeeLabel = if (invoice.extraCharges.isNotEmpty() || invoice.extraFee > 0) "" else invoice.extraFeeLabel.orEmpty(),
                             // سند تازه چند ردیف هزینه دارد؛ سند قدیمی
                             // با یک هزینه همان یک ردیف را در فرم می‌بیند
                             // و سالم می‌ماند.
@@ -544,10 +547,8 @@ class InvoiceEditViewModel @Inject constructor(
 
     fun removeExtraCharge(index: Int) {
         update { state ->
-            state.copy(
-                extraCharges = state.extraCharges
-                    .filterIndexed { i, _ -> i != index },
-            )
+            val remaining = state.extraCharges.filterIndexed { i, _ -> i != index }
+            state.copy(extraCharges = remaining, extraFee = if (remaining.isEmpty()) "" else state.extraFee, extraFeeLabel = if (remaining.isEmpty()) "" else state.extraFeeLabel)
         }
     }
 
@@ -766,7 +767,7 @@ class InvoiceEditViewModel @Inject constructor(
                 0
             }
 
-        val items = mutableListOf<InvoiceItem>()
+        val items = mutableListOf<InvoiceItem>(); val itemFormIndices = mutableListOf<Int>()
         state.rows.forEachIndexed { index, row ->
             if (row.description.isBlank() &&
                 row.quantity.isBlank() && row.unitPrice.isBlank() &&
@@ -832,6 +833,9 @@ class InvoiceEditViewModel @Inject constructor(
                         UnitDiscountMode.PERCENT ->
                             "درصد تخفیف واحد ردیف ${index + 1} باید عدد باشد؛ مثل ۱۰"
                     }
+                (unitDiscountValue ?: 0) < 0 -> errors["item-$index"] = "تخفیف واحد ردیف ${index + 1} نمی‌تواند منفی باشد."
+                row.unitDiscountMode == UnitDiscountMode.AMOUNT && (unitDiscountValue ?: 0) > (unitPrice ?: 0) -> errors["item-$index"] = "تخفیف واحد ردیف ${index + 1} نمی‌تواند از قیمت واحد بیشتر باشد."
+                row.unitDiscountMode == UnitDiscountMode.PERCENT && (unitDiscountValue ?: 0) > 10_000 -> errors["item-$index"] = "درصد تخفیف واحد ردیف ${index + 1} نمی‌تواند از ۱۰۰ بیشتر باشد."
                 else -> items += InvoiceItem(
                     templateId = row.templateId,
                     description = row.description,
@@ -841,11 +845,11 @@ class InvoiceEditViewModel @Inject constructor(
                     unitDiscountMode = row.unitDiscountMode,
                     unitDiscountValue = unitDiscountValue,
                     purchaseUnitPrice = purchaseUnitPrice,
-                )
+                ).also { itemFormIndices += index }
             }
         }
 
-        if (dueAt != null && dueAt < issuedAt) {
+        if (isDueDayBeforeIssuedDay(dueAt, issuedAt) && !isUnchangedLegacyDueDate(dueAt, issuedAt, existing)) {
             errors["dueAt"] = "سررسید نمی‌تواند قبل از تاریخ صدور باشد."
         }
 
@@ -870,7 +874,7 @@ class InvoiceEditViewModel @Inject constructor(
                 "درصد مالیات نمی‌تواند از ۱۰۰ درصد بیشتر باشد."
         }
 
-        val extraChargeRows = mutableListOf<InvoiceExtraCharge>()
+        val extraChargeRows = mutableListOf<InvoiceExtraCharge>(); val extraChargeFormIndices = mutableListOf<Int>()
         state.extraCharges.forEachIndexed { index, row ->
             if (row.title.isBlank() && row.amount.isBlank()) {
                 return@forEachIndexed
@@ -892,7 +896,7 @@ class InvoiceEditViewModel @Inject constructor(
                     title = row.title.trim(),
                     amount = amount,
                     sortOrder = extraChargeRows.size,
-                )
+                ).also { extraChargeFormIndices += index }
             }
         }
 
@@ -959,7 +963,7 @@ class InvoiceEditViewModel @Inject constructor(
                 }
                 is SaveInvoiceResult.Invalid ->
                     _uiState.update {
-                        it.copy(isSaving = false, fieldErrors = result.fieldErrors)
+                        it.copy(isSaving = false, fieldErrors = remapInvoiceRowErrors(result.fieldErrors, itemFormIndices, extraChargeFormIndices))
                     }
             }
         }
@@ -996,9 +1000,7 @@ fun moveInvoiceRow(
     fromIndex: Int,
     toIndex: Int,
 ): List<InvoiceItemRowState> {
-    if (fromIndex !in rows.indices || toIndex !in rows.indices ||
-        fromIndex == toIndex
-    ) {
+    if (fromIndex !in rows.indices || toIndex !in rows.indices || fromIndex == toIndex) {
         return rows
     }
     val reordered = rows.toMutableList()
@@ -1017,12 +1019,8 @@ fun surchargeBasisPointsToText(basisPoints: Int): String {
     val absolute = kotlin.math.abs(basisPoints.toLong())
     val whole = absolute / 100
     val fraction = absolute % 100
-    val latin = if (fraction == 0L) {
-        "$sign$whole"
-    } else {
-        val fractionText = fraction.toString().padStart(2, '0').trimEnd('0')
-        "$sign$whole.$fractionText"
-    }
+    val fractionText = fraction.toString().padStart(2, '0').trimEnd('0')
+    val latin = if (fraction == 0L) "$sign$whole" else "$sign$whole.$fractionText"
     return latin.toPersianDigits().replace('.', '٫')
 }
 
@@ -1159,7 +1157,7 @@ fun decodeInvoiceDraft(
         paidAmount = fields[11],
         notes = fields[12],
         printNotes = fields[13],
-        extraFee = fields[14],
+        extraFee = if (extraCharges.isNotEmpty() || (legacyDraft && fields[14].isNotBlank())) "" else fields[14],
         extraFeeLabel = fields[15],
         vatEnabled = fields[16].toBooleanStrictOrNull() ?: base.vatEnabled,
         vatPercentText = fields[17],

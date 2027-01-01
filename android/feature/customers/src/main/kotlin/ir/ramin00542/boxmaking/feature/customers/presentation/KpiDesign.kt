@@ -63,12 +63,15 @@ internal fun KpiRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // برچسب بلند با وزن و سه‌نقطه کوتاه می‌شود تا مبلغ پنهان نشود.
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(
@@ -77,7 +80,7 @@ internal fun KpiRow(
             color = valueColor,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(2f),
         )
     }
 }
@@ -92,16 +95,19 @@ internal fun KpiRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // برچسب بلند با وزن و سه‌نقطه کوتاه می‌شود تا مبلغ پنهان نشود.
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(modifier = Modifier.width(16.dp))
         Box(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(2f),
             contentAlignment = Alignment.CenterEnd,
         ) {
             value()

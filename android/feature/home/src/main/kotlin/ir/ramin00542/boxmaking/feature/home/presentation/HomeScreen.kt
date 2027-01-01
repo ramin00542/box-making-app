@@ -511,17 +511,17 @@ private fun RecentInvoiceCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = if (invoice.remainingToman > 0) {
+                    text = if (invoice.remainingToman > 0 && !invoice.isDraft) {
                         "${invoice.statusLabel} · مانده " +
                             invoice.remainingToman.toCompactMoneyText(unit)
                     } else {
                         invoice.statusLabel
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (invoice.remainingToman > 0) {
-                        WorkshopColors.Warn
-                    } else {
-                        WorkshopColors.Ok
+                    color = when {
+                        invoice.isDraft -> WorkshopColors.Muted
+                        invoice.remainingToman > 0 -> WorkshopColors.Warn
+                        else -> WorkshopColors.Ok
                     },
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

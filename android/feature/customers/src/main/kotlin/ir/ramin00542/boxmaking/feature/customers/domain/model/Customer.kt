@@ -226,8 +226,15 @@ fun customerMatchesSearch(customer: Customer, query: String): Boolean {
     // شماره با +98 یا رقم فارسی هم همان موبایل ذخیره‌شده را پیدا می‌کند.
     val queryDigits = normalizePhone(query).filter { it.isDigit() }
     val isPhoneQuery = query.any { it.isDigit() } && query.none { it.isLetter() }
+    if (isPhoneQuery && queryDigits.length >= 3) {
+        return fields.any { queryDigits in it }
+    }
     if (isPhoneQuery) {
-        return queryDigits.length >= 3 && fields.any { queryDigits in it }
+        // جستجوی ۱ یا ۲ رقمی روی فیلدهای متنی کار می‌کند، نه شماره‌ها.
+        val textFields = listOfNotNull(
+            customer.name, customer.brand, customer.address, customer.notes,
+        ).map { normalizeCustomerText(it) }
+        return textFields.any { queryDigits in it }
     }
     return normalizedQuery.split(' ').all { token ->
         fields.any { field -> token in field }
