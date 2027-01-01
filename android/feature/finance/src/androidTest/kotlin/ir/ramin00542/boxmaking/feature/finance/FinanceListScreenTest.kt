@@ -205,7 +205,8 @@ class FinanceListScreenTest {
         composeRule.onNodeWithText("هدف سود خالص ماهانه").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("مبلغ هدف (تومان)")
             .performTextReplacement("2000000")
-        composeRule.onNodeWithText("ذخیره هدف").performClick()
+        composeRule.onNodeWithText("ذخیره هدف").performScrollTo().performClick()
+        composeRule.waitForIdle()
         assertEquals(2_000_000L, savedGoalToman)
 
         // دونات سهم دسته‌های خرج با کل خرج دوره.
