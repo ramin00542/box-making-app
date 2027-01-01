@@ -122,12 +122,12 @@ class FinanceListScreenTest {
         // دوره صفر و بدون تغییر است.
         composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY)
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("سود خالص دوره").assertIsDisplayed()
-        composeRule.onNodeWithText("فروش در دوره").assertIsDisplayed()
-        composeRule.onNodeWithText("کل خرج‌ها").assertIsDisplayed()
-        composeRule.onNodeWithText("دریافتی ثبت‌شده در دوره").assertIsDisplayed()
+        composeRule.onNodeWithText("سود خالص دوره").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("فروش در دوره").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("کل خرج‌ها").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("دریافتی ثبت‌شده در دوره").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("بدون مبنای مقایسه").assertCountEquals(3)
-        composeRule.onNodeWithText("بدون تغییر").assertIsDisplayed()
+        composeRule.onNodeWithText("بدون تغییر").performScrollTo().assertIsDisplayed()
         // مانده طلب و خرج عمومی از خلاصه حذف نشده‌اند.
         composeRule.onNodeWithTag(FinanceListTestTags.LIST)
             .performScrollToNode(
@@ -198,9 +198,9 @@ class FinanceListScreenTest {
         composeRule.onNodeWithTag(FinanceListTestTags.LIST)
             .performScrollToNode(hasText("خرید مقوا"))
         composeRule.onNodeWithText("خرید مقوا").assertIsDisplayed()
-        composeRule.onNodeWithText("مبلغ خرج").assertIsDisplayed()
-        composeRule.onNodeWithText("پرداخت‌شده").assertIsDisplayed()
-        composeRule.onNodeWithText("روش پرداخت").assertIsDisplayed()
+        composeRule.onNodeWithText("مبلغ خرج").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("پرداخت‌شده").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("روش پرداخت").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("خرید مقوا").performClick()
         assertEquals(1L, openedExpense)
 

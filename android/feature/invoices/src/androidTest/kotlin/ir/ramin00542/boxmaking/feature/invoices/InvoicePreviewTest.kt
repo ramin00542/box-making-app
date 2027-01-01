@@ -68,10 +68,10 @@ class InvoicePreviewTest {
         composeRule.onNodeWithText("نشانی: نشانی مشتری نمونه")
             .assertIsDisplayed()
         // جدول اقلام ستونی مدل نمونه است.
-        composeRule.onNodeWithText("اقلام").assertIsDisplayed()
-        composeRule.onNodeWithText("فی (تومان)").assertIsDisplayed()
-        composeRule.onNodeWithText("مقدار").assertIsDisplayed()
-        composeRule.onNodeWithText("قیمت کل (تومان)").assertIsDisplayed()
+        composeRule.onNodeWithText("اقلام").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("فی (تومان)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("مقدار").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("قیمت کل (تومان)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("تلفن: ۰۹۱۲۱۱۱۱۱۱۱").assertIsDisplayed()
         composeRule.onNodeWithText("نشانی: نشانی نمونه").assertIsDisplayed()
         composeRule.onNodeWithText("توضیحات چاپی نمونه")
@@ -99,9 +99,9 @@ class InvoicePreviewTest {
         composeRule.onNodeWithText("مدل ارسال فاکتور").assertIsDisplayed()
         // نشان و برچسب بعضی مدل‌ها هم‌نام‌اند؛ دست‌کم یکی از هر کدام هست.
         assertTrue(composeRule.onAllNodesWithText("متن").fetchSemanticsNodes().isNotEmpty())
-        composeRule.onNodeWithText("عکس (PNG)").assertIsDisplayed()
+        composeRule.onNodeWithText("عکس (PNG)").performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("PDF").fetchSemanticsNodes().isNotEmpty())
-        composeRule.onNodeWithText("فایل اکسل (CSV)").assertIsDisplayed()
+        composeRule.onNodeWithText("فایل اکسل (CSV)").performScrollTo().assertIsDisplayed()
     }
 
     @Test
