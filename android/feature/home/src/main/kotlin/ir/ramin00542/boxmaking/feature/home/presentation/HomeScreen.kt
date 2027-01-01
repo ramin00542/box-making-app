@@ -416,7 +416,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickActionButton(
+internal fun QuickActionButton(
     label: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -441,100 +441,5 @@ private fun QuickActionButton(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun HomeKpiRow(
-    label: String,
-    value: String,
-    valueColor: Color = WorkshopColors.Ink,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = WorkshopColors.Muted,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = valueColor,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun RecentInvoiceCard(
-    invoice: HomeRecentInvoice,
-    onClick: () -> Unit,
-) {
-    val unit = LocalCurrencyUnit.current
-    WorkshopCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "فاکتور ${invoice.number.toPersianDigits()}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${invoice.customerName} · " +
-                        formatPersianDate(invoice.issuedAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = WorkshopColors.Muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            // ستون مبلغ و وضعیت سقف عرض دارد تا نام مشتری فشرده نشود.
-            Column(
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier.widthIn(max = 150.dp),
-            ) {
-                Text(
-                    text = invoice.totalToman.toCompactMoneyText(unit),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (invoice.remainingToman > 0 && !invoice.isDraft) {
-                        "${invoice.statusLabel} · مانده " +
-                            invoice.remainingToman.toCompactMoneyText(unit)
-                    } else {
-                        invoice.statusLabel
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        invoice.isDraft -> WorkshopColors.Muted
-                        invoice.remainingToman > 0 -> WorkshopColors.Warn
-                        else -> WorkshopColors.Ok
-                    },
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                )
-            }
-        }
     }
 }

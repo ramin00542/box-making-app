@@ -431,7 +431,7 @@ fun TemplateDetailScreen(
 }
 
 /** اندازه میلی‌متری با رقم فارسی، مثل «۲۰۰ میلی‌متر» یا «۰٫۵ میلی‌متر». */
-private fun Double?.mmText(): String {
+internal fun Double?.mmText(): String {
     if (this == null) return "ثبت نشده"
     val persian = "۰۱۲۳۴۵۶۷۸۹"
     val raw = if (this % 1.0 == 0.0) toLong().toString() else toString()
@@ -447,7 +447,7 @@ private fun Double?.mmText(): String {
 
 /** وضعیت قالب با نقطه و برچسب، به زبان نمونه. */
 @Composable
-private fun TemplateStatusDot(status: TemplateStatus) {
+internal fun TemplateStatusDot(status: TemplateStatus) {
     val color = when (status) {
         TemplateStatus.ACTIVE -> WorkshopColors.Ok
         TemplateStatus.REPAIR -> WorkshopColors.Warn
@@ -455,50 +455,4 @@ private fun TemplateStatusDot(status: TemplateStatus) {
         TemplateStatus.LOST -> WorkshopColors.Danger
     }
     StatusDotLabel(text = status.label, color = color)
-}
-
-/** قرص ستاره قالب در جزئیات؛ زدن آن ستاره را روشن یا خاموش می‌کند. */
-@Composable
-private fun StarredTogglePill(
-    isStarred: Boolean,
-    enabled: Boolean,
-    onToggle: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (isStarred) WorkshopColors.KraftSoft else WorkshopColors.Surface,
-            )
-            .border(
-                width = 1.5.dp,
-                color = if (isStarred) WorkshopColors.Kraft else WorkshopColors.Line,
-                shape = RoundedCornerShape(50),
-            )
-            // هدف لمسی چیپ ستاره حداقل ۴۸dp است.
-            .heightIn(min = 48.dp)
-            .toggleable(
-                value = isStarred,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onValueChange = { onToggle() },
-            )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (isStarred) Icons.Filled.Star else Icons.Filled.Star,
-            contentDescription = null,
-            tint = if (isStarred) WorkshopColors.KraftDeep else WorkshopColors.Muted,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = if (isStarred) "ستاره‌دار" else "ستاره‌دار کن",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isStarred) WorkshopColors.KraftDeep else WorkshopColors.Ink,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
-    }
 }

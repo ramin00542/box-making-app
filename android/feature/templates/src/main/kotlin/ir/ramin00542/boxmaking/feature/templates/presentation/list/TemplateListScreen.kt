@@ -283,7 +283,7 @@ fun TemplateListScreen(
  * را باز می‌کند.
  */
 @Composable
-private fun TemplateCard(
+internal fun TemplateCard(
     template: CuttingTemplate,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
@@ -391,7 +391,7 @@ private fun TemplateCard(
 
 /** دو شاخص فشرده کنار هم در کارت قالب؛ برچسب کوچک و مقدار خوانا. */
 @Composable
-private fun CompactInfoPair(
+internal fun CompactInfoPair(
     firstLabel: String,
     firstValue: String,
     secondLabel: String,
@@ -407,7 +407,7 @@ private fun CompactInfoPair(
 }
 
 @Composable
-private fun CompactInfoItem(label: String, value: String, modifier: Modifier) {
+internal fun CompactInfoItem(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -429,7 +429,7 @@ private fun CompactInfoItem(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SmallIconButton(
+internal fun SmallIconButton(
     icon: ImageVector,
     description: String,
     tint: Color,
@@ -451,119 +451,6 @@ private fun SmallIconButton(
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-/** نقشه خط برش منحنی روی کارت، مثل اسکچ نسخه وب. */
-@Composable
-private fun DieSketch(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val stroke = Stroke(width = 4.5f)
-        val dashed = Stroke(
-            width = 3f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
-        )
-        val left = size.width * 0.24f
-        val right = size.width * 0.76f
-        val top = size.height * 0.20f
-        val bottom = size.height * 0.74f
-        drawRoundRect(
-            color = WorkshopColors.Kraft,
-            topLeft = Offset(left, top),
-            size = Size(right - left, bottom - top),
-            cornerRadius = CornerRadius(18f, 18f),
-            style = stroke,
-        )
-        val curve = Path().apply {
-            moveTo(left, top + (bottom - top) * 0.28f)
-            quadraticTo(
-                size.width / 2f,
-                top + (bottom - top) * 0.05f,
-                right,
-                top + (bottom - top) * 0.28f,
-            )
-        }
-        drawPath(curve, color = WorkshopColors.Kraft, style = dashed)
-        listOf(0.38f, 0.62f).forEach { fraction ->
-            val x = size.width * fraction
-            drawLine(
-                color = WorkshopColors.Kraft,
-                start = Offset(x, top),
-                end = Offset(x, bottom),
-                strokeWidth = 3f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
-            )
-        }
-        drawCircle(
-            color = WorkshopColors.Kraft,
-            radius = 5f,
-            center = Offset(size.width / 2f, (top + bottom) / 2f),
-            style = stroke,
-        )
-        val rulerY = size.height * 0.90f
-        drawLine(
-            color = WorkshopColors.Kraft.copy(alpha = 0.6f),
-            start = Offset(size.width * 0.14f, rulerY),
-            end = Offset(size.width * 0.86f, rulerY),
-            strokeWidth = 3f,
-        )
-    }
-}
-
-/** وضعیت قالب با نقطه و برچسب، به زبان نمونه. */
-@Composable
-private fun TemplateStatusDot(status: TemplateStatus) {
-    val color = when (status) {
-        TemplateStatus.ACTIVE -> WorkshopColors.Ok
-        TemplateStatus.REPAIR -> WorkshopColors.Warn
-        TemplateStatus.ARCHIVED -> WorkshopColors.Muted
-        TemplateStatus.LOST -> WorkshopColors.Danger
-    }
-    StatusDotLabel(text = status.label, color = color)
-}
-
-/** چیپ «فقط ستاره‌دارها» زیر جستجو؛ روشن‌شده‌اش سبز کارگاه است. */
-@Composable
-private fun StarredFilterChip(
-    selected: Boolean,
-    onSelectedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) WorkshopColors.KraftSoft else WorkshopColors.Surface,
-            )
-            .border(
-                width = 1.5.dp,
-                color = if (selected) WorkshopColors.Kraft else WorkshopColors.Line,
-                shape = RoundedCornerShape(50),
-            )
-            // هدف لمسی چیپ حداقل ۴۸dp است.
-            .heightIn(min = 48.dp)
-            .toggleable(
-                value = selected,
-                role = Role.Checkbox,
-                onValueChange = onSelectedChange,
-            )
-            .testTag(TemplateListTestTags.STARRED_FILTER)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Star,
-            contentDescription = null,
-            tint = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Muted,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "فقط ستاره‌دارها",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) WorkshopColors.KraftDeep else WorkshopColors.Ink,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
         )
     }
 }
