@@ -132,7 +132,7 @@ object FinanceCalculator {
         Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
             .atStartOfDay(zone).toInstant().toEpochMilli()
 
-    private fun plusDays(millis: Long, days: Long, zone: ZoneId): Long =
+    internal fun plusDays(millis: Long, days: Long, zone: ZoneId): Long =
         Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().plusDays(days)
             .atStartOfDay(zone).toInstant().toEpochMilli()
 
