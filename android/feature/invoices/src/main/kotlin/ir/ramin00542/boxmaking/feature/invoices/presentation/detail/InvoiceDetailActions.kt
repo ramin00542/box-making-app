@@ -1,0 +1,326 @@
+package ir.ramin00542.boxmaking.feature.invoices.presentation.detail
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableActionFab
+import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabAction
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
+
+@Composable
+internal fun InvoiceDetailActionFab(
+    invoice: Invoice,
+    uiState: InvoiceDetailUiState,
+    customerInfo: InvoiceCustomerExportInfo,
+    onShareClick: () -> Unit,
+    onPreviewClick: () -> Unit,
+    onPaymentClick: () -> Unit,
+    onMarkPaidClick: () -> Unit,
+    onApplyCreditClick: () -> Unit,
+    onEdit: () -> Unit,
+    onSetDeliveryStatus: (DeliveryStatus) -> Unit,
+    onIssueClick: () -> Unit,
+    onRevertClick: () -> Unit,
+    onSetStatus: (InvoiceStatus) -> Unit,
+    onCancelClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+) {
+    val canIssue = invoice.status != InvoiceStatus.CANCELLED &&
+        (invoice.type == InvoiceType.PROFORMA ||
+            invoice.status == InvoiceStatus.DRAFT)
+    val hasPayments = invoice.paidAmount != 0L ||
+        invoice.payments.any { it.amount != 0L }
+    val canRevert = invoice.type == InvoiceType.INVOICE &&
+        invoice.status != InvoiceStatus.CANCELLED &&
+        !hasPayments &&
+        (invoice.issuedConfirmedAt != null ||
+            invoice.status != InvoiceStatus.DRAFT)
+    val availableCreditForFab =
+        customerInfo.availableCreditToman ?: 0L
+    ExpandableActionFab(
+        contentDescription = "اقدام‌های فاکتور",
+        actions = buildList {
+            add(
+                ExpandableFabAction(
+                    label = "اشتراک‌گذاری",
+                    icon = Icons.Filled.Share,
+                    isPrimary = true,
+                    enabled = !uiState.isBusy,
+                    onClick = { onShareClick() },
+                ),
+            )
+            add(
+                ExpandableFabAction(
+                    label = "پیش‌نمایش فاکتور",
+                    icon = Icons.Filled.Search,
+                    enabled = !uiState.isBusy,
+                    onClick = { onPreviewClick() },
+                ),
+            )
+            if (invoice.canAcceptPayment()) {
+                add(
+                    ExpandableFabAction(
+                        label = if (invoice.remaining > 0) {
+                            "ثبت پرداخت"
+                        } else {
+                            "ثبت پرداخت اضافه"
+                        },
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy,
+                        onClick = onPaymentClick,
+                    ),
+                )
+            }
+            if (invoice.canAcceptPayment() && invoice.remaining > 0) {
+                add(
+                    ExpandableFabAction(
+                        label = "تسویه کامل",
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy,
+                        onClick = { onMarkPaidClick() },
+                    ),
+                )
+            }
+            if (availableCreditForFab > 0 &&
+                invoice.remaining > 0 &&
+                invoice.customerId != null &&
+                invoice.canAcceptPayment()
+            ) {
+                add(
+                    ExpandableFabAction(
+                        label = "اعمال بستانکاری مشتری",
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy,
+                        onClick = { onApplyCreditClick() },
+                    ),
+                )
+            }
+            add(
+                ExpandableFabAction(
+                    label = "ویرایش فاکتور",
+                    icon = Icons.Filled.Edit,
+                    enabled = !uiState.isBusy,
+                    onClick = onEdit,
+                ),
+            )
+            add(
+                ExpandableFabAction(
+                    label = if (
+                        invoice.deliveryStatus == DeliveryStatus.SENT
+                    ) {
+                        "ثبت ارسال نشده"
+                    } else {
+                        "ثبت ارسال شده"
+                    },
+                    icon = Icons.Filled.Check,
+                    enabled = !uiState.isBusy &&
+                        (invoice.deliveryStatus == DeliveryStatus.SENT ||
+                            (invoice.status != InvoiceStatus.DRAFT &&
+                                invoice.status != InvoiceStatus.CANCELLED)),
+                    onClick = {
+                        onSetDeliveryStatus(
+                            if (
+                                invoice.deliveryStatus ==
+                                DeliveryStatus.SENT
+                            ) {
+                                DeliveryStatus.NOT_SENT
+                            } else {
+                                DeliveryStatus.SENT
+                            },
+                        )
+                    },
+                ),
+            )
+            if (canIssue) {
+                add(
+                    ExpandableFabAction(
+                        label = "صدور فاکتور",
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy,
+                        onClick = { onIssueClick() },
+                    ),
+                )
+            }
+            if (canRevert) {
+                add(
+                    ExpandableFabAction(
+                        label = "برگرداندن به پیش‌فاکتور",
+                        icon = Icons.Filled.Edit,
+                        enabled = !uiState.isBusy,
+                        onClick = { onRevertClick() },
+                    ),
+                )
+            }
+            when (invoice.status) {
+                InvoiceStatus.CANCELLED -> add(
+                    ExpandableFabAction(
+                        label = "برگرداندن از لغو",
+                        icon = Icons.Filled.Check,
+                        enabled = !uiState.isBusy,
+                        onClick = {
+                            onSetStatus(InvoiceStatus.ISSUED)
+                        },
+                    ),
+                )
+                InvoiceStatus.DRAFT -> Unit
+                else -> add(
+                    ExpandableFabAction(
+                        label = "لغو سند",
+                        icon = Icons.Filled.Delete,
+                        enabled = !uiState.isBusy && !hasPayments,
+                        onClick = { onCancelClick() },
+                    ),
+                )
+            }
+            add(
+                ExpandableFabAction(
+                    label = "حذف فاکتور",
+                    icon = Icons.Filled.Delete,
+                    isDanger = true,
+                    enabled = !uiState.isBusy,
+                    onClick = { onDeleteClick() },
+                ),
+            )
+        },
+    )
+}
+
+@Composable
+internal fun InvoiceDetailConfirmDialogs(
+    invoice: Invoice?,
+    uiState: InvoiceDetailUiState,
+    customerInfo: InvoiceCustomerExportInfo,
+    showApplyCreditConfirm: Boolean,
+    showIssueConfirm: Boolean,
+    showRevertConfirm: Boolean,
+    showMarkPaidConfirm: Boolean,
+    showCancelConfirm: Boolean,
+    showDeleteConfirm: Boolean,
+    onDismissApplyCredit: () -> Unit,
+    onApplyCustomerCredit: (Long) -> Unit,
+    onDismissIssue: () -> Unit,
+    onIssueInvoice: () -> Unit,
+    onDismissRevert: () -> Unit,
+    onRevertToProforma: () -> Unit,
+    onDismissMarkPaid: () -> Unit,
+    onMarkPaid: () -> Unit,
+    onDismissCancel: () -> Unit,
+    onSetStatus: (InvoiceStatus) -> Unit,
+    onDismissDelete: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    if (showApplyCreditConfirm && invoice != null) {
+        val availableCredit = customerInfo.availableCreditToman ?: 0L
+        val applyAmount = minOf(availableCredit, invoice.remaining)
+        if (applyAmount > 0) {
+            ConfirmDialog(
+                title = "اعمال بستانکاری مشتری",
+                message = "از بستانکاری مشتری " +
+                    "${applyAmount.toMoneyText(LocalCurrencyUnit.current)} " +
+                    "روی این فاکتور اعمال شود؟ مانده فاکتور از " +
+                    "${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)} " +
+                    "به ${(invoice.remaining - applyAmount).toMoneyText(LocalCurrencyUnit.current)} " +
+                    "می‌رسد و بستانکاری قابل اعمال مشتری " +
+                    "${(availableCredit - applyAmount).toMoneyText(LocalCurrencyUnit.current)} " +
+                    "می‌شود. این مبلغ دریافت تازه نیست و در دفتر پرداخت " +
+                    "با نوع «بستانکاری» ثبت می‌شود.",
+                confirmText = "اعمال کن",
+                onConfirm = {
+                    onDismissApplyCredit()
+                    onApplyCustomerCredit(applyAmount)
+                },
+                onDismiss = { onDismissApplyCredit() },
+            )
+        } else {
+            LaunchedEffect(Unit) { onDismissApplyCredit() }
+        }
+    }
+    if (showIssueConfirm) {
+        ConfirmDialog(
+            title = "صدور فاکتور",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} به فاکتور " +
+                "صادرشده تبدیل شود؟ تاریخ صدور امروز ثبت می‌شود و مانده‌اش " +
+                "در حساب مشتری شمرده می‌شود.",
+            confirmText = "صادر کن",
+            onConfirm = {
+                onDismissIssue()
+                onIssueInvoice()
+            },
+            onDismiss = { onDismissIssue() },
+        )
+    }
+    if (showRevertConfirm) {
+        ConfirmDialog(
+            title = "برگرداندن به پیش‌فاکتور",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} به " +
+                "پیش‌فاکتور پیش‌نویس برگردد؟ تاریخ تأیید صدور پاک می‌شود و " +
+                "مانده‌اش دیگر در حساب مشتری شمرده نمی‌شود؛ پرداخت‌های " +
+                "ثبت‌شده سر جایشان می‌مانند.",
+            confirmText = "برگردان",
+            onConfirm = {
+                onDismissRevert()
+                onRevertToProforma()
+            },
+            onDismiss = { onDismissRevert() },
+        )
+    }
+    if (showMarkPaidConfirm && invoice != null) {
+        ConfirmDialog(
+            title = "تسویه کامل",
+            message = "مانده سند (${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}) " +
+                "به صورت ${if (uiState.paymentType == PaymentType.CHECK && (uiState.checkNumber.isBlank() || uiState.checkDueAtMillis == null)) "نقدی (چک ناقص است)" else uiState.paymentType.label} تسویه و در دفتر پرداخت ثبت شود؟",
+            confirmText = "تسویه کن",
+            onConfirm = {
+                onDismissMarkPaid()
+                onMarkPaid()
+            },
+            onDismiss = { onDismissMarkPaid() },
+        )
+    }
+    if (showCancelConfirm) {
+        ConfirmDialog(
+            title = "لغو سند",
+            message = "سند شماره ${invoice?.number?.toPersianDigits()} لغو شود؟",
+            confirmText = "لغو کن",
+            onConfirm = {
+                onDismissCancel()
+                onSetStatus(InvoiceStatus.CANCELLED)
+            },
+            onDismiss = { onDismissCancel() },
+        )
+    }
+    if (showDeleteConfirm) {
+        ConfirmDialog(
+            title = "حذف فاکتور ${invoice?.number?.toPersianDigits()}؟",
+            message = "این سند حذف می‌شود. " +
+                (if ((invoice?.paidAmount ?: 0L) > 0L) {
+                    "پرداخت‌های ثبت‌شده‌اش هم از دفتر و گزارش مالی " +
+                        "حذف می‌شود. "
+                } else {
+                    ""
+                }) +
+                "این کار برگشت ندارد.",
+            confirmText = "حذف کن",
+            onConfirm = {
+                onDismissDelete()
+                onDelete()
+            },
+            onDismiss = { onDismissDelete() },
+        )
+    }
+}
