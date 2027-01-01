@@ -6,7 +6,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListScreen
@@ -82,7 +84,8 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("استفاده").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("۰ بار").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("همه قالب‌ها").performScrollTo()
+        composeRule.onNodeWithTag(TemplateListTestTags.LIST)
+            .performScrollToNode(hasText("جعبه درب‌دار نمونه"))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
