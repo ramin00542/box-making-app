@@ -62,11 +62,11 @@ class InvoiceListScreenTest {
         // کارت تازه: شماره و مشتری بزرگ و شاخص‌های KPI جدا هستند.
         composeRule.onNodeWithText("فاکتور ۱۰۰۱").assertIsDisplayed()
         composeRule.onNodeWithText("فروشگاه نمونه").assertIsDisplayed()
-        composeRule.onNodeWithText("جمع کل").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("مانده").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("۳۳٪ پرداخت‌شده").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(InvoiceListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(InvoiceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
+        composeRule.onNodeWithText("جمع کل").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("مانده").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("۳۳٪ پرداخت‌شده").performScrollTo().assertIsDisplayed()
     }
 }

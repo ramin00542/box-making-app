@@ -61,11 +61,11 @@ class CustomerListScreenTest {
         // کارت تازه: شاخص‌های برند/موبایل/قالب‌ها/مانده و وضعیت نقطه‌ای.
         composeRule.onNodeWithText("برند نمونه").assertIsDisplayed()
         composeRule.onNodeWithText("۳ قالب").assertIsDisplayed()
-        composeRule.onNodeWithText("مانده حساب").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("مانده دارد").assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
+        composeRule.onNodeWithText("مانده حساب").performScrollTo().assertIsDisplayed()
         // جستجو بسته است؛ با زدن ذره‌بین باز می‌شود، متن راهنما کامل
         // می‌آید و عنوان سربرگ از پشت کادر دیده نمی‌شود.
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).performClick()

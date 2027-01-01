@@ -58,11 +58,11 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("جعبه درب‌دار نمونه").assertIsDisplayed()
         composeRule.onNodeWithText("D-1024").assertIsDisplayed()
         // کارت تازه: شاخص‌های KPI و وضعیت نقطه‌ای روی کارت هستند.
+        composeRule.onNodeWithTag(TemplateListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithText("ابعاد").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("۲۰۰×۱۵۰×۸۰ میلی‌متر").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("محل نگهداری").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("فعال").assertIsDisplayed()
-        composeRule.onNodeWithTag(TemplateListTestTags.SEARCH_FIELD).assertIsDisplayed()
 
         composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)

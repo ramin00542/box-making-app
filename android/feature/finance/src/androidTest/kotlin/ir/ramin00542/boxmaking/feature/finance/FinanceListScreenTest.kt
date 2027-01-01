@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
@@ -154,7 +155,7 @@ class FinanceListScreenTest {
             .fetchSemanticsNode().boundsInRoot.left
         assertTrue(oldestLeft > newestLeft)
         composeRule.onNodeWithText(
-            "روی ماه‌ها بکش یا بزن تا فروش و خرج و سود همان ماه را ببینی.",
+            "روی ماه‌ها بکش یا بزن تا مقدار دقیق همان ماه را ببینی؛ برچسب محور به تومان است.",
         ).assertIsDisplayed()
         composeRule.onNodeWithText(
             "ماه ${state.monthlyPoints.last().label}",
@@ -206,6 +207,10 @@ class FinanceListScreenTest {
         composeRule.onNodeWithTag(FinanceListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
         // جستجوی جمع‌شونده مثل بقیه تب‌ها باز می‌شود و عنوان کنار می‌رود.
+        // سربرگ با اسکرول جمع شده؛ اول به بالای فهرست برگرد تا برگردد.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(FinanceListTestTags.SEARCH_FIELD).performClick()
         composeRule.onNodeWithText(
             "جستجو در عنوان، دسته خرج، مشتری و شماره چک",
