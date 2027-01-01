@@ -61,6 +61,16 @@ jobs:
           profile: pixel_6
           working-directory: android
           script: gradle connectedDebugAndroidTest --stacktrace
+      - name: آپلود گزارش تست ابزاری
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: instrumented-test-reports
+          path: |
+            android/**/build/outputs/androidTest-results/**
+            android/**/build/reports/androidTests/**
+          if-no-files-found: ignore
+          retention-days: 30
   build:
     name: تست و ساخت APK
     needs: instrumented-tests
