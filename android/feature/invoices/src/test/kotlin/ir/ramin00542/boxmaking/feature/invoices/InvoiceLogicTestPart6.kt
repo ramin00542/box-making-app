@@ -66,7 +66,7 @@ import org.junit.Test
  * Repository جعلی با همان قرارداد شمارنده ماندگار: شماره بعدی از شمارنده
  * می‌آید، ذخیره سند شمارنده را جلو می‌برد و حذف سند آن را آزاد نمی‌کند.
  */
-class FakeInvoiceRepositoryPart6 {
+class FakeInvoiceRepositoryPart6 : InvoiceRepository {
     var saved: Invoice? = null
 
     var counter: Long = INVOICE_NUMBER_COUNTER_BASE
