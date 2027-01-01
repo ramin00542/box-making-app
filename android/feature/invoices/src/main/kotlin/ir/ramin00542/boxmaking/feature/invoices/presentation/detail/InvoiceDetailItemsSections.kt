@@ -75,6 +75,14 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         },
                     )
                 }
+                if (item.lineDiscountAmount > 0) {
+                    KpiRow(
+                        label = "تخفیف ردیف",
+                        value = item.lineDiscountAmount.toMoneyText(
+                            LocalCurrencyUnit.current,
+                        ),
+                    )
+                }
                 KpiRow(label = "جمع ردیف") {
                     RollingMoneyText(
                         amountToman = item.lineTotal,

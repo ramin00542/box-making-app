@@ -223,6 +223,8 @@ internal fun InvoiceDetailConfirmDialogs(
     onSetStatus: (InvoiceStatus) -> Unit,
     onDismissDelete: () -> Unit,
     onDelete: () -> Unit,
+    onConfirmCreditReversal: () -> Unit = {},
+    onDismissCreditReversal: () -> Unit = {},
 ) {
     if (showApplyCreditConfirm && invoice != null) {
         val availableCredit = customerInfo.availableCreditToman ?: 0L
@@ -302,6 +304,44 @@ internal fun InvoiceDetailConfirmDialogs(
                 onSetStatus(InvoiceStatus.CANCELLED)
             },
             onDismiss = { onDismissCancel() },
+        )
+    }
+    uiState.pendingCreditReversal?.let { plan ->
+        ConfirmDialog(
+            title = "برگشت بستانکاری مشتری",
+            message = buildString {
+                append(
+                    "این سند منبع بستانکاری مشتری است و حذفش آن را " +
+                        "کم می‌کند. ",
+                )
+                if (plan.reversalAmount > 0L) {
+                    append(
+                        "بستانکاری اعمال‌شده به مبلغ " +
+                            plan.reversalAmount.toMoneyText(
+                                LocalCurrencyUnit.current,
+                            ) +
+                            " روی فاکتورهای " +
+                            plan.entries.joinToString("، ") {
+                                it.invoiceNumber.toPersianDigits()
+                            } +
+                            " با ثبت برگشت در دفتر پرداخت برمی‌گردد و " +
+                            "مانده آن فاکتورها دوباره برمی‌گردد. ",
+                    )
+                }
+                if (plan.availableCreditLost > 0L) {
+                    append(
+                        "بستانکاری قابل اعمال مشتری به مبلغ " +
+                            plan.availableCreditLost.toMoneyText(
+                                LocalCurrencyUnit.current,
+                            ) +
+                            " هم با حذف این سند از بین می‌رود. ",
+                    )
+                }
+                append("با تأیید تو حذف و برگشت با هم انجام شود؟")
+            },
+            confirmText = "برگردان و حذف کن",
+            onConfirm = onConfirmCreditReversal,
+            onDismiss = onDismissCreditReversal,
         )
     }
     if (showDeleteConfirm) {

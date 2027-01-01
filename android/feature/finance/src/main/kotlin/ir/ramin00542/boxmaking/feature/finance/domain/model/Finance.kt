@@ -182,7 +182,22 @@ data class FinanceInvoice(
     val customerName: String?,
     val total: Long,
     val paidAmount: Long,
+    /** مالیات بر ارزش افزوده سند؛ در جمع و مانده هست، در سود نیست. */
+    val vatAmount: Long = 0,
+    /** هزینه اضافی سند؛ در جمع و مانده هست، در سود نیست. */
+    val extraFee: Long = 0,
 ) {
+    /**
+     * فروش جعبه سند: جمع کل منهای مالیات و هزینه اضافی. سود فقط از
+     * همین فروش و قیمت خرید و خرج وصل‌شده حساب می‌شود؛ مالیات و
+     * هزینه اضافی عبوری‌اند و در سود نمی‌آیند، ولی در جمع فاکتور و
+     * مانده مشتری می‌مانند.
+     */
+    val boxSales: Long
+        get() = FinanceCalculator.saturatingSubtract(
+            FinanceCalculator.saturatingSubtract(total, vatAmount),
+            extraFee,
+        )
     /**
      * فاکتور صادرشده در سود و فروش می‌آید؛ پیش‌فاکتور، پیش‌نویس و
      * لغوشده نمی‌آیند.
@@ -221,8 +236,10 @@ data class FinanceInvoiceItem(
 
     /** سود کل ردیف با اشباع سرریز؛ بدون قیمت خرید null. */
     val lineProfit: Long?
-        get() = unitProfit?.let { profit ->
-            FinanceCalculator.saturatingMultiply(profit, quantity)
+        get() = purchaseLineCost?.let { cost ->
+            // سود کل ردیف از جمع ذخیره‌شده ردیف می‌آید تا گردکردن
+            // تخفیف درصدی روی جمع ردیف و فاکتور قدیمی دقیق بماند.
+            FinanceCalculator.saturatingSubtract(lineTotal, cost)
         }
 
     /** هزینه خرید کل ردیف با اشباع سرریز؛ بدون قیمت خرید null. */

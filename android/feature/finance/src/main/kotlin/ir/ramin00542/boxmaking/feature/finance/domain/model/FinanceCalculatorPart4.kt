@@ -181,24 +181,26 @@ fun FinanceCalculator.invoiceProfits(data: FinanceData): List<InvoiceProfit> {
                 InvoiceProfitBasis.PURCHASE_PRICES
             else -> InvoiceProfitBasis.PARTIAL_PURCHASE_PRICES
         }
-        // با قیمت خرید، هزینه خرید روی ردیف‌ها ثبت شده و خرج
-        // وصل‌شده همان هزینه است؛ دوباره کم نمی‌شود. بدون قیمت
-        // خرید، قاعده قبلی جمع کل منهای خرج وصل‌شده می‌ماند.
+        // سود فاکتور فقط از فروش جعبه است؛ مالیات و هزینه اضافی در
+        // جمع و مانده می‌مانند ولی در سود نمی‌آیند. با قیمت خرید،
+        // هزینه خرید روی ردیف‌ها ثبت شده و خرج وصل‌شده همان هزینه
+        // است و دوباره کم نمی‌شود؛ بدون قیمت خرید، فروش جعبه منهای
+        // خرج وصل‌شده است.
         val profit = if (pricedItems.isEmpty()) {
-            saturatingSubtract(invoice.total, expenses)
+            saturatingSubtract(invoice.boxSales, expenses)
         } else {
-            saturatingSubtract(invoice.total, purchaseCost)
+            saturatingSubtract(invoice.boxSales, purchaseCost)
         }
         InvoiceProfit(
             invoiceId = invoice.id,
             number = invoice.number,
             customerName = invoice.customerName?.takeIf { it.isNotBlank() }
                 ?: "بدون مشتری",
-            sales = invoice.total,
+            sales = invoice.boxSales,
             expenses = expenses,
             profit = profit,
             profitPercentBasisPoints =
-                profitPercentBasisPoints(profit, invoice.total),
+                profitPercentBasisPoints(profit, invoice.boxSales),
             received = receivedForInvoice(data, invoice),
             remaining = invoice.remaining,
             issuedAt = invoice.issuedAt,
@@ -207,6 +209,9 @@ fun FinanceCalculator.invoiceProfits(data: FinanceData): List<InvoiceProfit> {
             purchasePricedItemCount = pricedItems.size,
             itemCount = items.size,
             profitBasis = basis,
+            total = invoice.total,
+            vatAmount = invoice.vatAmount,
+            extraFee = invoice.extraFee,
         )
     }.sortedWith(
         compareByDescending<InvoiceProfit> { it.profit }
@@ -259,7 +264,7 @@ fun FinanceCalculator.customerProfits(data: FinanceData): List<CustomerProfit> {
                 .filter { it.invoiceId !in pricedInvoiceIds }
                 .map { it.amount },
         )
-        val sales = saturatingSum(invoices.map { it.total })
+        val sales = saturatingSum(invoices.map { it.boxSales })
         val profit = saturatingSubtract(
             saturatingSubtract(sales, expensesInProfit),
             purchaseCost,
@@ -368,6 +373,8 @@ fun FinanceCalculator.monthlyPoints(
         )
         val range = monthRange(year, month, zone)
         val summary = summary(data, range)
+        val comparisonRange = previousRange(range, now, zone)
+        val comparison = summary(data, comparisonRange)
         MonthlyFinancePoint(
             // سال روی ماه اول نمودار و هر فروردین می‌آید تا وقتی
             // نمودار از مرز سال رد می‌شود، ماه‌ها بی‌سال نمانند.
@@ -380,6 +387,10 @@ fun FinanceCalculator.monthlyPoints(
             sales = summary.sales,
             expenses = summary.expenses,
             profit = summary.netProfit,
+            comparisonLabel = comparisonRange.label,
+            comparisonSales = comparison.sales,
+            comparisonExpenses = comparison.expenses,
+            comparisonProfit = comparison.netProfit,
         )
     }
 }

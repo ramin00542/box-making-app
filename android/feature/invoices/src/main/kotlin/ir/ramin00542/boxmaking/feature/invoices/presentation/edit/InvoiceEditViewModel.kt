@@ -123,6 +123,10 @@ data class InvoiceEditUiState(
     /** درصد مالیات به متن فارسی/اعشاری؛ پیش‌فرض «۱۰». */
     val vatPercentText: String = "۱۰",
     val fieldErrors: Map<String, String> = emptyMap(),
+    /** برنامه برگشت بستانکاری منتظر تأیید کاربر؛ null یعنی هشداری نیست. */
+    val pendingCreditReversal:
+        ir.ramin00542.boxmaking.feature.invoices.domain.model
+            .CreditReversalPlan? = null,
     val notFound: Boolean = false,
     val isDirty: Boolean = false,
 ) {

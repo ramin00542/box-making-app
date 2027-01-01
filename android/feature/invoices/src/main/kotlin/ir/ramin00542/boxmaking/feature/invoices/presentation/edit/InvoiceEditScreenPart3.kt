@@ -118,34 +118,6 @@ internal fun InvoiceRowEditor(
     } catch (e: NumberFormatException) {
         0
     }
-    val unitDiscountPerUnit = when (row.unitDiscountMode) {
-        UnitDiscountMode.AMOUNT -> try {
-            (parseOptionalLong(row.unitDiscountText) ?: 0).coerceAtLeast(0)
-        } catch (e: NumberFormatException) {
-            0
-        }
-        UnitDiscountMode.PERCENT -> {
-            val basisPoints = (
-                ir.ramin00542.boxmaking.feature.invoices.domain.model
-                    .parseSurchargePercentText(row.unitDiscountText) ?: 0
-                ).coerceIn(0, 10_000)
-            if (price > 0 && basisPoints > 0) {
-                (price * basisPoints + 5_000) / 10_000
-            } else {
-                0
-            }
-        }
-    }
-    val netPrice = maxOf(0L, price - unitDiscountPerUnit)
-    val lineTotal = if (quantity > 0 && price >= 0) {
-        try {
-            Math.multiplyExact(quantity, netPrice)
-        } catch (e: ArithmeticException) {
-            Long.MAX_VALUE
-        }
-    } else {
-        0
-    }
     val purchasePrice = if (row.purchaseUnitPrice.isBlank()) {
         null
     } else {
@@ -155,18 +127,34 @@ internal fun InvoiceRowEditor(
             null
         }
     }
-    val unitProfit = purchasePrice?.let { netPrice - it }
-    val lineProfit = unitProfit?.let { profit ->
-        if (quantity > 0) {
-            try {
-                Math.multiplyExact(quantity, profit)
-            } catch (e: ArithmeticException) {
-                if (profit < 0) Long.MIN_VALUE else Long.MAX_VALUE
-            }
-        } else {
-            0L
-        }
-    }
+    // محاسبه زنده فرم از همان منطق دامنه است تا با ذخیره یکی باشد؛
+    // تخفیف درصدی روی جمع ردیف گرد می‌شود، نه روی قیمت واحد.
+    val previewItem =
+        ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem(
+            description = row.description,
+            quantity = quantity.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(),
+            unitPrice = price.coerceAtLeast(0),
+            unit = row.unit,
+            unitDiscountMode = row.unitDiscountMode,
+            unitDiscountValue = when (row.unitDiscountMode) {
+                UnitDiscountMode.AMOUNT -> try {
+                    (parseOptionalLong(row.unitDiscountText) ?: 0)
+                        .coerceAtLeast(0)
+                } catch (e: NumberFormatException) {
+                    0
+                }
+                UnitDiscountMode.PERCENT -> (
+                    ir.ramin00542.boxmaking.feature.invoices.domain.model
+                        .parseSurchargePercentText(
+                            row.unitDiscountText,
+                        ) ?: 0
+                    ).coerceIn(0, 10_000).toLong()
+            },
+            purchaseUnitPrice = purchasePrice,
+        )
+    val lineTotal = previewItem.lineTotal
+    val unitProfit = previewItem.unitProfit
+    val lineProfit = previewItem.lineProfit
     var showDeleteConfirm by remember { mutableStateOf(false) }
     if (showDeleteConfirm) {
         ConfirmDialog(

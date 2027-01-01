@@ -384,9 +384,10 @@ class InvoiceLogicTest {
         DeleteInvoiceUseCase(repository)((saved as SaveInvoiceResult.Success).invoice)
         assertEquals("1002", suggest())
 
-        // شماره دستی بزرگ شمارنده را جلو می‌اندازد.
+        // شماره دستی بزرگ شمارنده را جلو نمی‌برد؛ شماره خودکار از
+        // آخرین شماره خودکار ادامه پیدا می‌کند.
         save(invoiceWith().copy(number = "5000"), InvoiceStatus.ISSUED)
-        assertEquals("5001", suggest())
+        assertEquals("1002", suggest())
     }
 
     @Test

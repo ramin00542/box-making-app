@@ -125,6 +125,7 @@ fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(
     unitDiscountMode = UnitDiscountMode.fromValue(unitDiscountMode),
     unitDiscountValue = unitDiscountValue,
     purchaseUnitPrice = purchaseUnitPrice,
+    storedLineTotal = lineTotal,
 )
 
 fun InvoiceItem.toEntity(invoiceId: Long, sortOrder: Int): InvoiceItemEntity =

@@ -60,11 +60,11 @@ internal fun MonthlyChartSelectedSummary(
                 text = if (previous == null) {
                     "ماه قبل در نمودار نیست؛ تغییر درصدی ندارد."
                 } else {
-                    "سود نسبت به ماه ${previous.label}: " +
+                    "سود نسبت به ${point.comparisonLabel}: " +
                         kpiChangeText(
                             FinanceCalculator.changePercent(
                                 point.profit,
-                                previous.profit,
+                                point.comparisonProfit,
                             ),
                         )
                 },
@@ -165,7 +165,10 @@ internal fun MonthlyChartSelectedMetrics(
             amountToman = point.sales,
             color = salesColor,
             changePercent = previous?.let {
-                FinanceCalculator.changePercent(point.sales, it.sales)
+                FinanceCalculator.changePercent(
+                    point.sales,
+                    point.comparisonSales,
+                )
             },
             modifier = Modifier.weight(1f),
         )
@@ -176,7 +179,7 @@ internal fun MonthlyChartSelectedMetrics(
             changePercent = previous?.let {
                 FinanceCalculator.changePercent(
                     point.expenses,
-                    it.expenses,
+                    point.comparisonExpenses,
                 )
             },
             modifier = Modifier.weight(1f),
@@ -194,7 +197,10 @@ internal fun MonthlyChartSelectedMetrics(
                 profitColor
             },
             changePercent = previous?.let {
-                FinanceCalculator.changePercent(point.profit, it.profit)
+                FinanceCalculator.changePercent(
+                    point.profit,
+                    point.comparisonProfit,
+                )
             },
             modifier = Modifier.weight(1f),
         )
@@ -202,8 +208,9 @@ internal fun MonthlyChartSelectedMetrics(
     if (previous != null) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "تغییر هر عدد نسبت به ماه ${previous.label} است؛ " +
-                "وقتی ماه قبل صفر بوده باشد تغییر درصدی ندارد.",
+            text = "تغییر هر عدد نسبت به ${point.comparisonLabel} " +
+                "است؛ وقتی مبنای مقایسه صفر بوده باشد تغییر درصدی " +
+                "ندارد و مالیات و هزینه اضافی در فروش و سود نیست.",
             color = WorkshopColors.Muted,
             style = MaterialTheme.typography.bodySmall,
         )

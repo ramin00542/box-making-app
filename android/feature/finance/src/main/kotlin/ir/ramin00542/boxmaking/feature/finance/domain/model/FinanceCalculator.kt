@@ -50,6 +50,10 @@ data class FinanceSummary(
     val purchaseCost: Long = 0,
     /** خرج‌های دوره وصل به فاکتور دارای قیمت خرید که در سود دوره دوباره نیامده‌اند. */
     val purchaseLinkedExpenses: Long = 0,
+    /** مالیات دوره؛ در جمع فاکتور و مانده هست، در فروش و سود نیست. */
+    val vatAmount: Long = 0,
+    /** هزینه اضافی دوره؛ در جمع فاکتور و مانده هست، در سود نیست. */
+    val extraFees: Long = 0,
 )
 
 /**
@@ -126,6 +130,12 @@ data class InvoiceProfit(
     val purchasePricedItemCount: Int = 0,
     val itemCount: Int = 0,
     val profitBasis: InvoiceProfitBasis = InvoiceProfitBasis.LINKED_EXPENSES,
+    /** جمع کل سند با مالیات و هزینه اضافی؛ مبنای مانده مشتری. */
+    val total: Long = 0,
+    /** مالیات جدا شده از سود این فاکتور. */
+    val vatAmount: Long = 0,
+    /** هزینه اضافی جدا شده از سود این فاکتور. */
+    val extraFee: Long = 0,
 ) {
     val hasAnyPurchasePrice: Boolean get() = purchasePricedItemCount > 0
     val hasCompletePurchasePrices: Boolean
@@ -204,6 +214,11 @@ data class MonthlyFinancePoint(
     val sales: Long,
     val expenses: Long,
     val profit: Long,
+    /** برچسب مبنای مقایسه؛ ماه جاری با همان روزهای ماه قبل سنجیده می‌شود. */
+    val comparisonLabel: String = "",
+    val comparisonSales: Long = 0,
+    val comparisonExpenses: Long = 0,
+    val comparisonProfit: Long = 0,
 )
 
 /**

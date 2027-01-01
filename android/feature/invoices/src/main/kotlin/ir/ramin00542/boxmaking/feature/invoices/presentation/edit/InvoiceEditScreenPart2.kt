@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.common.AppSettings
+import ir.ramin00542.boxmaking.core.common.toMoneyText
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -68,6 +70,8 @@ fun InvoiceEditScreen(
     onPickGeneralCustomer: (Boolean) -> Unit = {},
     onAddQuickCustomer: (String) -> Unit = {},
     onClearNewForm: () -> Unit = {},
+    onConfirmCreditReversal: () -> Unit = {},
+    onDismissCreditReversal: () -> Unit = {},
     onShareTextWithFileChange: (Boolean) -> Unit = {},
     customerInfo: InvoiceCustomerExportInfo = InvoiceCustomerExportInfo(),
     onBack: () -> Unit,
@@ -128,6 +132,44 @@ fun InvoiceEditScreen(
                 onAddTemplateRows(picked)
                 showTemplateMultiPicker = false
             },
+        )
+    }
+    uiState.pendingCreditReversal?.let { plan ->
+        ConfirmDialog(
+            title = "برگشت بستانکاری مشتری",
+            message = buildString {
+                append(
+                    "این تغییر منبع بستانکاری مشتری را کم می‌کند. ",
+                )
+                if (plan.reversalAmount > 0L) {
+                    append(
+                        "بستانکاری اعمال‌شده به مبلغ " +
+                            plan.reversalAmount.toMoneyText(
+                                uiState.currencyUnit,
+                            ) +
+                            " روی فاکتورهای " +
+                            plan.entries.joinToString("، ") {
+                                it.invoiceNumber.toPersianDigits()
+                            } +
+                            " با ثبت برگشت در دفتر پرداخت برمی‌گردد و " +
+                            "مانده آن فاکتورها دوباره برمی‌گردد. ",
+                    )
+                }
+                if (plan.availableCreditLost > 0L) {
+                    append(
+                        "بستانکاری قابل اعمال مشتری قبلی به مبلغ " +
+                            plan.availableCreditLost.toMoneyText(
+                                uiState.currencyUnit,
+                            ) +
+                            " هم از بین می‌رود یا به مشتری دیگر " +
+                            "منتقل می‌شود. ",
+                    )
+                }
+                append("با تأیید تو ذخیره و برگشت با هم انجام شود؟")
+            },
+            confirmText = "برگردان و ذخیره کن",
+            onConfirm = onConfirmCreditReversal,
+            onDismiss = onDismissCreditReversal,
         )
     }
     if (showClearConfirm) {

@@ -370,7 +370,9 @@ internal fun KpiSection(uiState: FinanceUiState) {
         val insight = FinanceCalculator.reportInsight(summary)
         KpiTableCard(
             title = "خلاصه ${uiState.range.label}",
-            subtitle = "تغییر هر عدد نسبت به دوره قبل هم‌طول است؛ " +
+            subtitle = "تغییر هر عدد نسبت به " +
+                comparison.previousRange.label +
+                " است؛ فروش و سود بدون مالیات و هزینه اضافی است؛ " +
                 "درصد سود خالص از فروش: " +
                 FinanceCalculator.formatProfitPercent(
                     summary.profitPercentBasisPoints,

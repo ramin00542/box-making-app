@@ -1,5 +1,6 @@
 package ir.ramin00542.boxmaking.feature.invoices.domain.repository
 
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.CreditReversalPlan
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
@@ -43,6 +44,39 @@ interface InvoiceRepository {
      * می‌گیرند. null یعنی رکورد هنگام ویرایش حذف شده بود.
      */
     suspend fun saveInvoice(invoice: Invoice): Invoice?
+
+    /**
+     * برنامه برگشت بستانکاری ذخیره این سند، پیش از ذخیره و برای
+     * هشدار به کاربر: تغییر مشتری یا کوچک‌شدن سند منبع، بستانکاری
+     * اعمال‌شده بی‌منبع را با تأیید کاربر برگشت می‌دهد.
+     */
+    suspend fun creditReversalPlanForSave(
+        invoice: Invoice,
+    ): CreditReversalPlan = CreditReversalPlan()
+
+    /** برنامه برگشت بستانکاری حذف این سند، پیش از حذف و برای هشدار. */
+    suspend fun creditReversalPlanForDelete(
+        invoice: Invoice,
+    ): CreditReversalPlan = CreditReversalPlan()
+
+    /**
+     * ذخیره با تأیید برگشت بستانکاری؛ بدون تأیید، اگر برگشت لازم
+     * باشد `CreditReversalConfirmationRequired` پرتاب می‌شود و چیزی
+     * ذخیره نمی‌شود. با تأیید، برگشت در همان تراکنش ذخیره در دفتر
+     * پرداخت فاکتورهای اعمال‌شده ثبت می‌شود.
+     */
+    suspend fun saveInvoice(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean,
+    ): Invoice? = saveInvoice(invoice)
+
+    /** حذف با تأیید برگشت بستانکاری؛ همان قاعده [saveInvoice]. */
+    suspend fun deleteInvoice(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean,
+    ) {
+        deleteInvoice(invoice)
+    }
 
     suspend fun deleteInvoice(invoice: Invoice)
 

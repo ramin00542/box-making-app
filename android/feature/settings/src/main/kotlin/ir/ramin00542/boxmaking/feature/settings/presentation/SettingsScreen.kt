@@ -227,6 +227,7 @@ fun SettingsScreen(
             }
             if (profileMode) {
                 AccountCard()
+                PhotoBackupWarningCard()
             }
             FormSection(title = "کارگاه") {
                 WorkshopTextField(

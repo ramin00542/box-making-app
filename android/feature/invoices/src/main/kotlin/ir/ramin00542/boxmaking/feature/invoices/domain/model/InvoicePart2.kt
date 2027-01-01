@@ -206,8 +206,9 @@ fun computeTotals(
     val max = BigInteger.valueOf(Long.MAX_VALUE)
     var subtotal = BigInteger.ZERO
     for (item in items) {
-        subtotal += BigInteger.valueOf(item.quantity.toLong()) *
-            BigInteger.valueOf(item.netUnitPrice)
+        // جمع ردیف‌ها از جمع هر ردیف است؛ تخفیف درصدی روی جمع ردیف
+        // گرد شده و ردیف ذخیره‌شده فاکتور قبلی همان جمع خودش را دارد.
+        subtotal += BigInteger.valueOf(item.lineTotal)
     }
     val basisPoints = surchargeBasisPoints.coerceIn(0, MAX_SURCHARGE_BASIS_POINTS)
     val surchargeBase = if (subtotal.signum() < 0) BigInteger.ZERO else subtotal

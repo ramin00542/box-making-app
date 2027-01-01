@@ -55,6 +55,8 @@ fun InvoiceDetailScreen(
     onMarkPaid: () -> Unit,
     onSetStatus: (InvoiceStatus) -> Unit,
     onDelete: () -> Unit,
+    onConfirmCreditReversal: () -> Unit = {},
+    onDismissCreditReversal: () -> Unit = {},
     onPaymentTypeChange: (PaymentType) -> Unit = {},
     onCheckNumberChange: (String) -> Unit = {},
     onCheckDueAtChange: (Long?) -> Unit = {},
@@ -252,5 +254,7 @@ fun InvoiceDetailScreen(
         onSetStatus = onSetStatus,
         onDismissDelete = { showDeleteConfirm = false },
         onDelete = onDelete,
+        onConfirmCreditReversal = onConfirmCreditReversal,
+        onDismissCreditReversal = onDismissCreditReversal,
     )
 }

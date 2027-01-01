@@ -50,12 +50,15 @@ fun nextInvoiceNumberFromCounter(counter: Long): String {
 }
 
 /**
- * مقدار تازه شمارنده بعد از ذخیره یک سند: شمارنده دست‌کم تا بخش عددی
- * شماره ذخیره‌شده جلو می‌رود و هرگز عقب نمی‌رود. شماره بدون بخش عددی
- * شمارنده را دست نمی‌زند.
+ * مقدار تازه شمارنده بعد از ذخیره یک سند. تصمیم کاربر: شماره تایپی
+ * بزرگ شمارنده را جلو نبرد؛ شمارنده فقط وقتی یک قدم جلو می‌رود که
+ * شماره ذخیره‌شده همان شماره خودکار بعدی باشد، تا شماره خودکار از
+ * آخرین شماره خودکار ادامه پیدا کند و شماره دستی بزرگ رویش اثر
+ * نگذارد. شمارنده هرگز عقب نمی‌رود و حذف سند دستش نمی‌زند، پس
+ * شماره سند حذف‌شده همچنان دوباره استفاده نمی‌شود.
  */
 fun invoiceCounterAfterSave(currentCounter: Long, savedNumber: String): Long {
     val base = maxOf(currentCounter, INVOICE_NUMBER_COUNTER_BASE)
     val saved = trailingDocumentNumber(savedNumber) ?: return base
-    return maxOf(base, saved)
+    return if (saved == base + 1) saved else base
 }

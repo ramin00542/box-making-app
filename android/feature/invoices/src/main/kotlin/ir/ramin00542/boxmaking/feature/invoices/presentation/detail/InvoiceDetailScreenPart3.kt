@@ -177,7 +177,14 @@ internal fun PaymentRow(payment: InvoicePayment) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = payment.type.label,
+                text = if (
+                    payment.type == PaymentType.CREDIT &&
+                    payment.amount < 0L
+                ) {
+                    "برگشت بستانکاری"
+                } else {
+                    payment.type.label
+                },
                 fontWeight = FontWeight.ExtraBold,
             )
             RollingMoneyText(

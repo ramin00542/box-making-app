@@ -78,9 +78,37 @@ internal fun InvoiceDetailInvoiceProfitSection(
 ) {
     invoiceProfit?.let { profit ->
         FormSection(title = "سود این فاکتور") {
-            KpiRow(label = "فروش") {
+            KpiRow(label = "فروش جعبه (بدون مالیات و هزینه اضافی)") {
                 RollingMoneyText(
                     amountToman = profit.sales,
+                    unit = LocalCurrencyUnit.current,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            if (profit.vatAmount > 0L) {
+                KpiRow(label = "مالیات جدا شده از سود") {
+                    RollingMoneyText(
+                        amountToman = profit.vatAmount,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (profit.extraFee > 0L) {
+                KpiRow(label = "هزینه اضافی جدا شده از سود") {
+                    RollingMoneyText(
+                        amountToman = profit.extraFee,
+                        unit = LocalCurrencyUnit.current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            KpiRow(label = "جمع فاکتور با مالیات و هزینه اضافی") {
+                RollingMoneyText(
+                    amountToman = profit.total,
                     unit = LocalCurrencyUnit.current,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
@@ -122,8 +150,10 @@ internal fun InvoiceDetailInvoiceProfitSection(
                 )
             }
             Text(
-                text = "خرج عمومی کارگاه در سود این فاکتور نیست و " +
-                    "در گزارش حساب کارگاه جدا حساب می‌شود.",
+                text = "سود فقط از فروش جعبه و قیمت خرید و خرج " +
+                    "وصل‌شده است؛ مالیات و هزینه اضافی در سود نیست " +
+                    "ولی در جمع فاکتور و مانده مشتری می‌ماند. خرج " +
+                    "عمومی کارگاه هم در سود این فاکتور نیست.",
                 color = WorkshopColors.Muted,
                 style = MaterialTheme.typography.bodySmall,
             )

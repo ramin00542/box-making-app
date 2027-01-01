@@ -178,7 +178,10 @@ class InvoiceEditViewModel @Inject constructor(
 
     fun update(transform: (InvoiceEditUiState) -> InvoiceEditUiState) {
         _uiState.update { state ->
-            val next = transform(state).copy(fieldErrors = emptyMap())
+            val next = transform(state).copy(
+                fieldErrors = emptyMap(),
+                pendingCreditReversal = null,
+            )
             val initial = initialState
             next.copy(
                 isDirty = initial != null &&
@@ -193,6 +196,7 @@ class InvoiceEditViewModel @Inject constructor(
         isSaving = false,
         isSaved = false,
         fieldErrors = emptyMap(),
+        pendingCreditReversal = null,
         notFound = false,
         isDirty = false,
     )
@@ -340,7 +344,17 @@ class InvoiceEditViewModel @Inject constructor(
     fun previewInvoice(): Invoice =
         buildInvoicePreview(_uiState.value, customerOptions.value)
 
-    fun save() {
+    /** تأیید برگشت بستانکاری و ادامه ذخیره با همان فرم. */
+    fun confirmCreditReversalAndSave() {
+        _uiState.update { it.copy(pendingCreditReversal = null) }
+        save(creditReversalConfirmed = true)
+    }
+
+    fun dismissCreditReversal() {
+        _uiState.update { it.copy(pendingCreditReversal = null) }
+    }
+
+    fun save(creditReversalConfirmed: Boolean = false) {
         val state = _uiState.value
         if (state.isSaving || state.notFound || state.isLoading) return
 
@@ -354,7 +368,13 @@ class InvoiceEditViewModel @Inject constructor(
 
         _uiState.update { it.copy(isSaving = true, fieldErrors = emptyMap()) }
         viewModelScope.launch {
-            when (val result = saveInvoice(invoice, state.statusChoice)) {
+            when (
+                val result = saveInvoice(
+                    invoice,
+                    state.statusChoice,
+                    creditReversalConfirmed,
+                )
+            ) {
                 is SaveInvoiceResult.Success -> {
                     // عکس قبلی فقط بعد از ذخیره موفق پاک می‌شود تا انصراف
                     // از فرم عکس ذخیره‌شده را از بین نبرد.
@@ -375,6 +395,13 @@ class InvoiceEditViewModel @Inject constructor(
                 is SaveInvoiceResult.Invalid ->
                     _uiState.update {
                         it.copy(isSaving = false, fieldErrors = remapInvoiceRowErrors(result.fieldErrors, itemFormIndices, extraChargeFormIndices))
+                    }
+                is SaveInvoiceResult.NeedsCreditConfirmation ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            pendingCreditReversal = result.plan,
+                        )
                     }
             }
         }

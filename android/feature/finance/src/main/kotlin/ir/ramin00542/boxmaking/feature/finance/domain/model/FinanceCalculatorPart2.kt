@@ -208,7 +208,9 @@ object FinanceCalculator {
         val issuedIds = issued.mapTo(HashSet()) { it.id }
         val periodIssued = issued.filter { it.issuedAt in range }
         val periodIssuedIds = periodIssued.mapTo(HashSet()) { it.id }
-        val sales = saturatingSum(periodIssued.map { it.total })
+        // فروش دوره فروش جعبه است؛ مالیات و هزینه اضافی در جمع
+        // فاکتور و مانده می‌مانند ولی در فروش و سود نمی‌آیند.
+        val sales = saturatingSum(periodIssued.map { it.boxSales })
         // دریافتی واقعی دوره؛ اعمال بستانکاری پول تازه نیست.
         val received = saturatingSum(
             data.payments
@@ -262,6 +264,8 @@ object FinanceCalculator {
             profitPercentBasisPoints = profitPercentBasisPoints(net, sales),
             purchaseCost = purchaseCost,
             purchaseLinkedExpenses = purchaseLinkedExpenses,
+            vatAmount = saturatingSum(periodIssued.map { it.vatAmount }),
+            extraFees = saturatingSum(periodIssued.map { it.extraFee }),
         )
     }
 
@@ -305,50 +309,15 @@ object FinanceCalculator {
 
     // ---------- مقایسه با دوره قبل و هدف ماهانه ----------
 
-    /**
-     * دوره قبل هم‌طول: دقیقاً به طول دوره انتخابی و بلافاصله قبل از
-     * آغازش تمام می‌شود، پس نه هم‌پوشانی دارد نه فاصله. بازه خالی یا
-     * وارونه دوره قبل خالی می‌دهد و محاسبه‌ها با سرریز اشباع می‌شوند.
-     */
-    fun previousRange(range: FinancePeriodRange): FinancePeriodRange {
-        val duration = (BigInteger.valueOf(range.endMillis) -
-            BigInteger.valueOf(range.startMillis))
-            .coerceAtLeast(BigInteger.ZERO)
-        val previousStart = (BigInteger.valueOf(range.startMillis) - duration)
-            .coerceIn(
-                BigInteger.valueOf(Long.MIN_VALUE),
-                BigInteger.valueOf(Long.MAX_VALUE),
-            ).toLong()
-        return FinancePeriodRange(
-            label = "دوره قبل",
-            startMillis = previousStart,
-            endMillis = range.startMillis,
-        )
-    }
-
-    /**
-     * درصد تغییر نسبت به دوره قبل. مبنای صفر درصد ندارد و null است،
-     * مگر هر دو صفر که صفر درصد است. مخرج قدر مطلق مبناست تا سود
-     * منفی هم جهت درست نشان دهد: از زیان ۱۰۰ به سود ۵۰ یعنی ۱۵۰٪ رشد
-     * و از زیان ۱۰۰ به زیان ۲۰۰ یعنی ۱۰۰٪ افت. تفاضل با BigInteger
-     * حساب می‌شود تا سرریز Long علامت درصد را برعکس نکند.
-     */
-    fun changePercent(current: Long, previous: Long): Double? {
-        if (previous == 0L) {
-            return if (current == 0L) 0.0 else null
-        }
-        val diff = BigInteger.valueOf(current) - BigInteger.valueOf(previous)
-        val base = BigInteger.valueOf(previous).abs()
-        return diff.toDouble() / base.toDouble() * 100.0
-    }
-
-    /** مقایسه چهار عدد اصلی دوره با دوره قبل هم‌طول. */
+    /** مقایسه چهار عدد اصلی دوره با مبنای همان روزها یا دوره قبل. */
     fun periodComparison(
         data: FinanceData,
         range: FinancePeriodRange,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): FinancePeriodComparison {
         val current = summary(data, range)
-        val previousRange = previousRange(range)
+        val previousRange = previousRange(range, now, zone)
         val previous = summary(data, previousRange)
         return FinancePeriodComparison(
             previousRange = previousRange,

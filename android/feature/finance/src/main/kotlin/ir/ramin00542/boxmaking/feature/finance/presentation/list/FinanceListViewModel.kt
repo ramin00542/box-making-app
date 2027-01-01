@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.finance.presentation.list
 
+import ir.ramin00542.boxmaking.feature.finance.domain.model.previousRange
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -196,7 +198,7 @@ class FinanceListViewModel @Inject constructor(
             period = control.period,
             range = range,
             summary = FinanceCalculator.summary(data, range),
-            comparison = FinanceCalculator.periodComparison(data, range),
+            comparison = FinanceCalculator.periodComparison(data, range, now),
             monthlyGoal = FinanceCalculator.monthlyGoalProgress(
                 data = data,
                 goalToman = settings.monthlyGoalToman,

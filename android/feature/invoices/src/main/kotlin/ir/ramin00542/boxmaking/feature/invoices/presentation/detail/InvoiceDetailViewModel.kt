@@ -56,6 +56,10 @@ data class InvoiceDetailUiState(
     /** خطای کارهای سند (صدور، برگرداندن، ارسال، عکس) برای نمایش در صفحه. */
     val actionError: String? = null,
     val isDeleted: Boolean = false,
+    /** برنامه برگشت بستانکاری حذف منتظر تأیید کاربر. */
+    val pendingCreditReversal:
+        ir.ramin00542.boxmaking.feature.invoices.domain.model
+            .CreditReversalPlan? = null,
     /** سود این فاکتور از حساب کارگاه؛ پیش‌فاکتور و لغوشده null است. */
     val profit: InvoiceProfit? = null,
     val isBusy: Boolean = false,
@@ -411,13 +415,33 @@ class InvoiceDetailViewModel @Inject constructor(
         }
     }
 
-    fun onDelete() {
+    fun dismissCreditReversal() {
+        local.update { it.copy(pendingCreditReversal = null) }
+    }
+
+    fun confirmCreditReversalAndDelete() {
+        local.update { it.copy(pendingCreditReversal = null) }
+        onDelete(creditReversalConfirmed = true)
+    }
+
+    fun onDelete(creditReversalConfirmed: Boolean = false) {
         if (local.value.isBusy) return
         val invoice = uiState.value.invoice ?: return
         local.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             try {
-                deleteInvoice(invoice)
+                // حذف سند منبع بستانکاری اول هشدار با مبلغ می‌خواهد؛
+                // فقط با تأیید کاربر حذف و برگشت با هم انجام می‌شوند.
+                if (!creditReversalConfirmed) {
+                    val plan = deleteInvoice.creditReversalPlan(invoice)
+                    if (plan.needsConfirmation) {
+                        local.update {
+                            it.copy(pendingCreditReversal = plan)
+                        }
+                        return@launch
+                    }
+                }
+                deleteInvoice(invoice, creditReversalConfirmed)
                 // عکس رسید سند حذف‌شده هم از فضای خصوصی پاک می‌شود.
                 deleteWorkshopPhotoFile(application, invoice.receiptPhotoPath)
                 local.update { it.copy(isDeleted = true) }

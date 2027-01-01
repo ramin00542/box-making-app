@@ -87,6 +87,8 @@ fun InvoiceEntity.toFinanceInvoice(customerLabel: String?): FinanceInvoice =
         customerName = customerLabel ?: customerName,
         total = total,
         paidAmount = paidAmount,
+        vatAmount = vatAmount,
+        extraFee = extraFee,
     )
 
 fun InvoiceItemEntity.toFinanceItem(): FinanceInvoiceItem = FinanceInvoiceItem(

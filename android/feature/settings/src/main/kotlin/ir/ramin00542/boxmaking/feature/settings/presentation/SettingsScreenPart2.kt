@@ -127,6 +127,32 @@ internal fun AccountCard() {
     }
 }
 
+/**
+ * هشدار پشتیبان ابری عکس‌ها: عکس قالب و رسید عمداً از پشتیبان ابری
+ * خودکار اندروید بیرون‌اند تا حجمشان پشتیبان داده‌ها را بی‌صدا
+ * متوقف نکند؛ با بازیابی پشتیبان ابری روی گوشی تازه برنمی‌گردند.
+ */
+@Composable
+internal fun PhotoBackupWarningCard() {
+    WorkshopCard {
+        SettingsStatusDot(
+            text = "عکس‌ها در پشتیبان ابری نیستند",
+            color = WorkshopColors.Warn,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "عکس‌های قالب و رسید در پشتیبان ابری خودکار " +
+                "اندروید نمی‌آیند تا حجم زیادشان پشتیبان داده‌های " +
+                "کارگاه را بی‌صدا متوقف نکند. داده‌ها پشتیبان ابری " +
+                "دارند، ولی عکس‌ها با تعویض گوشی و بازیابی پشتیبان " +
+                "ابری برنمی‌گردند؛ برای نگه‌داشتن عکس‌ها از آن‌ها " +
+                "جای دیگری هم نسخه داشته باش.",
+            style = MaterialTheme.typography.bodySmall,
+            color = WorkshopColors.Muted,
+        )
+    }
+}
+
 /** کارت داخلی گرد تنظیمات، هم‌زبان کارت‌های KPI نمونه. */
 @Composable
 internal fun SettingsKpiPanel(

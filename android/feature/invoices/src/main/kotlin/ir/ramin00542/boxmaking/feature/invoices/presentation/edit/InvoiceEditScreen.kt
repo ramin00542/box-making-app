@@ -143,6 +143,9 @@ fun InvoiceEditRoute(
         onPickGeneralCustomer = viewModel::pickGeneralCustomer,
         onAddQuickCustomer = viewModel::addQuickCustomerAndPick,
         onClearNewForm = viewModel::clearNewForm,
+        onConfirmCreditReversal =
+            viewModel::confirmCreditReversalAndSave,
+        onDismissCreditReversal = viewModel::dismissCreditReversal,
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,
         customerInfo = customerExportInfo,

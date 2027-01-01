@@ -32,14 +32,26 @@ class DocumentNumbersTest {
     }
 
     @Test
-    fun `counter advances on save and never goes back`() {
+    fun `counter advances only on the automatic number`() {
         assertEquals(1001L, invoiceCounterAfterSave(1000, "1001"))
-        // شماره دستی بزرگ شمارنده را جلو می‌اندازد تا پیشنهاد بعدی تکراری نشود.
-        assertEquals(5000L, invoiceCounterAfterSave(1001, "5000"))
+        assertEquals(1002L, invoiceCounterAfterSave(1001, "1002"))
+        // شماره تایپی بزرگ شمارنده را جلو نمی‌برد؛ شماره خودکار بعدی
+        // از آخرین شماره خودکار ادامه پیدا می‌کند.
+        assertEquals(1001L, invoiceCounterAfterSave(1001, "5000"))
+        assertEquals(
+            "1002",
+            nextInvoiceNumberFromCounter(
+                invoiceCounterAfterSave(1001, "5000"),
+            ),
+        )
+        // شماره دستی جلوتر از خودکار ولی نه بزرگ هم شمارنده را
+        // جلو نمی‌اندازد.
+        assertEquals(1001L, invoiceCounterAfterSave(1001, "1010"))
         // ذخیره شماره کوچک‌تر یا بدون بخش عددی شمارنده را عقب نمی‌برد؛
-        // حذف سند هم شمارنده را دست نمی‌زند و شماره‌اش آزاد نمی‌شود.
-        assertEquals(5000L, invoiceCounterAfterSave(5000, "1002"))
-        assertEquals(5000L, invoiceCounterAfterSave(5000, "الف"))
-        assertEquals("5001", nextInvoiceNumberFromCounter(invoiceCounterAfterSave(5000, "1002")))
+        // حذف سند هم شمارنده را دست نمی‌زند و شماره حذف‌شده آزاد
+        // نمی‌شود و دوباره پیشنهاد نمی‌شود.
+        assertEquals(1002L, invoiceCounterAfterSave(1002, "1001"))
+        assertEquals(1002L, invoiceCounterAfterSave(1002, "الف"))
+        assertEquals("1003", nextInvoiceNumberFromCounter(1002))
     }
 }

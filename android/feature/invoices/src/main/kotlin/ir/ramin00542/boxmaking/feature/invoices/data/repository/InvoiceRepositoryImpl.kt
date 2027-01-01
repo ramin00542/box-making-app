@@ -81,9 +81,45 @@ class InvoiceRepositoryImpl @Inject constructor(
     override suspend fun saveInvoice(invoice: Invoice): Invoice? =
         saveWriter.saveInvoice(invoice)
 
+    override suspend fun creditReversalPlanForSave(
+        invoice: Invoice,
+    ): ir.ramin00542.boxmaking.feature.invoices.domain.model
+        .CreditReversalPlan =
+        CreditReversalWriter(invoiceDao).planForSave(invoice)
+
+    override suspend fun creditReversalPlanForDelete(
+        invoice: Invoice,
+    ): ir.ramin00542.boxmaking.feature.invoices.domain.model
+        .CreditReversalPlan =
+        CreditReversalWriter(invoiceDao).planForDelete(invoice)
+
+    override suspend fun saveInvoice(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean,
+    ): Invoice? = saveWriter.saveInvoice(invoice, creditReversalConfirmed)
+
+    override suspend fun deleteInvoice(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean,
+    ) {
+        // حذف سند منبع و برگشت بستانکاری اعمال‌شده یک تراکنش است؛
+        // بدون تأیید کاربر هیچ‌کدام انجام نمی‌شود.
+        database.withTransaction {
+            val writer = CreditReversalWriter(invoiceDao)
+            writer.requireConfirmationOrApply(
+                plan = writer.planForDelete(invoice),
+                confirmed = creditReversalConfirmed,
+                now = System.currentTimeMillis(),
+                skipInvoiceId = invoice.id,
+            )
+            // شمارنده شماره سند دست نمی‌خورد تا شماره حذف‌شده دوباره
+            // استفاده نشود.
+            invoiceDao.delete(invoice.toEntity())
+        }
+    }
+
     override suspend fun deleteInvoice(invoice: Invoice) {
-        // شمارنده شماره سند دست نمی‌خورد تا شماره حذف‌شده دوباره استفاده نشود.
-        invoiceDao.delete(invoice.toEntity())
+        deleteInvoice(invoice, creditReversalConfirmed = false)
     }
 
     override suspend fun recordPayment(

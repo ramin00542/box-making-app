@@ -71,6 +71,12 @@ class SuggestNextInvoiceNumberUseCase @Inject constructor(
 sealed interface SaveInvoiceResult {
     data class Success(val invoice: Invoice) : SaveInvoiceResult
     data class Invalid(val fieldErrors: Map<String, String>) : SaveInvoiceResult
+
+    /** ذخیره برگشت بستانکاری می‌خواهد و تأیید کاربر لازم است. */
+    data class NeedsCreditConfirmation(
+        val plan: ir.ramin00542.boxmaking.feature.invoices.domain.model
+            .CreditReversalPlan,
+    ) : SaveInvoiceResult
 }
 
 /**
@@ -85,6 +91,7 @@ class SaveInvoiceUseCase @Inject constructor(
     suspend operator fun invoke(
         invoice: Invoice,
         statusChoice: InvoiceStatus,
+        creditReversalConfirmed: Boolean = false,
     ): SaveInvoiceResult {
         val cleaned = invoice.copy(
             // رقم شماره لاتین ذخیره می‌شود تا شمارنده شماره سند درست کار کند.
@@ -161,8 +168,20 @@ class SaveInvoiceUseCase @Inject constructor(
             total = totals.total,
             status = deriveStatus(statusChoice, totals.total, cleaned.paidAmount),
         )
+        // سیاست بستانکاری: پیش از ذخیره برنامه برگشت خوانده می‌شود
+        // تا هشدار با مبلغ روشن به کاربر برسد و فقط با تأیید او
+        // ذخیره و برگشت با هم انجام شوند.
+        if (!creditReversalConfirmed) {
+            val plan = repository.creditReversalPlanForSave(ready)
+            if (plan.needsConfirmation) {
+                return SaveInvoiceResult.NeedsCreditConfirmation(plan)
+            }
+        }
         val saved = try {
-            repository.saveInvoice(ready)
+            repository.saveInvoice(ready, creditReversalConfirmed)
+        } catch (e: ir.ramin00542.boxmaking.feature.invoices.domain.model
+            .CreditReversalConfirmationRequired) {
+            return SaveInvoiceResult.NeedsCreditConfirmation(e.plan)
         } catch (e: SQLiteConstraintException) {
             return SaveInvoiceResult.Invalid(
                 mapOf("number" to "این شماره قبلاً برای سند دیگری ثبت شده است."),
@@ -181,7 +200,14 @@ class SaveInvoiceUseCase @Inject constructor(
 class DeleteInvoiceUseCase @Inject constructor(
     private val repository: InvoiceRepository,
 ) {
-    suspend operator fun invoke(invoice: Invoice) = repository.deleteInvoice(invoice)
+    /** برنامه برگشت بستانکاری حذف، برای هشدار پیش از حذف. */
+    suspend fun creditReversalPlan(invoice: Invoice) =
+        repository.creditReversalPlanForDelete(invoice)
+
+    suspend operator fun invoke(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean = false,
+    ) = repository.deleteInvoice(invoice, creditReversalConfirmed)
 }
 
 /** نتیجه ثبت پرداخت: یا موفق است یا پیام خطای فارسی دارد. */

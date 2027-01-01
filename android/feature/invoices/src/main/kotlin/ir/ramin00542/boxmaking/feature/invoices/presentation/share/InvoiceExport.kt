@@ -157,14 +157,9 @@ data class InvoiceTableRow(
  */
 fun invoiceTableRows(invoice: Invoice): List<InvoiceTableRow> =
     invoice.items.mapIndexed { index, item ->
-        val discount = try {
-            Math.multiplyExact(
-                item.quantity.toLong(),
-                item.unitDiscountAmount,
-            )
-        } catch (e: ArithmeticException) {
-            Long.MAX_VALUE
-        }
+        // تخفیف ردیف همان مبلغ گرد‌شده روی جمع ردیف است تا جدول
+        // مشتری دقیق بخواند: قیمت کل = مقدار × فی − تخفیف ردیف.
+        val discount = item.lineDiscountAmount
         InvoiceTableRow(
             number = index + 1,
             description = item.description,
@@ -295,8 +290,7 @@ fun invoiceCsvText(
         "تعداد",
         "واحد",
         "قیمت واحد ($unit)",
-        "تخفیف واحد ($unit)",
-        "فی پس از تخفیف ($unit)",
+        "تخفیف ردیف ($unit)",
         "جمع ردیف ($unit)",
     )
     invoice.items.forEachIndexed { index, item ->
@@ -306,8 +300,7 @@ fun invoiceCsvText(
             item.quantity.toString(),
             item.unit,
             money(item.unitPrice),
-            money(item.unitDiscountAmount),
-            money(item.netUnitPrice),
+            money(item.lineDiscountAmount),
             money(item.lineTotal),
         )
     }

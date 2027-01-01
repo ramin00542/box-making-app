@@ -129,10 +129,16 @@ internal fun saturatingMoneyMultiply(amount: Long, quantity: Int): Long =
 /**
  * ردیف کالا یا خدمت فاکتور با اتصال اختیاری به قالب برش.
  *
- * تخفیف واحد: در حالت مبلغ، [unitDiscountValue] تومان از فی کم می‌شود و
- * در حالت درصد، واحد یک‌صدم درصد است (۱۰ درصد یعنی 1000) و مبلغش روی فی
- * با گرد کردن نیم به بالا حساب می‌شود. فرمول ردیف:
- * تعداد × (فی − تخفیف واحد).
+ * تخفیف واحد: در حالت مبلغ، [unitDiscountValue] تومان از فی کم
+ * می‌شود. در حالت درصد، واحد یک‌صدم درصد است (۱۰ درصد یعنی 1000)
+ * و گردکردن روی جمع ردیف است، نه روی قیمت واحد: اول تعداد × فی،
+ * بعد درصد همان جمع با گرد کردن نیم به بالا کم می‌شود. فرمول ردیف:
+ * (تعداد × فی) − تخفیف ردیف.
+ *
+ * [storedLineTotal] جمع ذخیره‌شده ردیف فاکتور موجود است؛ فاکتور
+ * قبلی با قانون تازه بی‌صدا عوض نمی‌شود و جمع ذخیره‌شده‌اش در
+ * جزئیات و خروجی می‌ماند. سند تازه و ویرایش‌شده از فرم بدون آن
+ * ساخته می‌شود و با قانون تازه حساب و ذخیره می‌شود.
  */
 data class InvoiceItem(
     val id: Long = 0,
@@ -150,54 +156,107 @@ data class InvoiceItem(
      * یا هزینه خرید صفرِ ثبت‌شده، نه «نامشخص».
      */
     val purchaseUnitPrice: Long? = null,
+    /** جمع ذخیره‌شده ردیف موجود؛ null یعنی محاسبه تازه. */
+    val storedLineTotal: Long? = null,
 ) {
-    /** تخفیف هر واحد به تومان؛ درصد روی فی و نیم به بالا گرد می‌شود. */
-    val unitDiscountAmount: Long
-        get() = when (unitDiscountMode) {
-            UnitDiscountMode.AMOUNT -> unitDiscountValue.coerceIn(0, unitPrice.coerceAtLeast(0)) // سقف تخفیف فی است
-            UnitDiscountMode.PERCENT -> {
-                val basisPoints = unitDiscountValue.coerceIn(0, 10_000)
-                if (unitPrice <= 0 || basisPoints == 0L) {
-                    0
-                } else {
-                    ((BigInteger.valueOf(unitPrice) *
-                        BigInteger.valueOf(basisPoints) +
-                        BigInteger.valueOf(5_000)) /
-                        BigInteger.valueOf(10_000))
-                        .coerceAtMost(BigInteger.valueOf(Long.MAX_VALUE))
-                        .toLong()
+    /** جمع ردیف پیش از تخفیف: تعداد × فی، با اشباع سرریز. */
+    val grossLineTotal: Long
+        get() = saturatingMoneyMultiply(
+            unitPrice.coerceAtLeast(0),
+            quantity.coerceAtLeast(0),
+        )
+
+    /**
+     * تخفیف کل ردیف به تومان. حالت مبلغ: تخفیف واحد × تعداد.
+     * حالت درصد: درصد جمع ردیف با گرد کردن نیم به بالا روی همان
+     * جمع، نه روی فی. ردیف ذخیره‌شده تخفیفش از جمع ذخیره‌شده
+     * درمی‌آید تا خروجی فاکتور قبلی با جمعش بخواند.
+     */
+    val lineDiscountAmount: Long
+        get() {
+            storedLineTotal?.let { stored ->
+                return maxOf(
+                    0L,
+                    saturatingMoneySubtract(grossLineTotal, stored),
+                )
+            }
+            return when (unitDiscountMode) {
+                UnitDiscountMode.AMOUNT -> saturatingMoneyMultiply(
+                    unitDiscountValue.coerceIn(
+                        0,
+                        unitPrice.coerceAtLeast(0),
+                    ),
+                    quantity.coerceAtLeast(0),
+                )
+                UnitDiscountMode.PERCENT -> {
+                    val basisPoints =
+                        unitDiscountValue.coerceIn(0, 10_000)
+                    if (grossLineTotal <= 0 || basisPoints == 0L) {
+                        0
+                    } else {
+                        ((BigInteger.valueOf(grossLineTotal) *
+                            BigInteger.valueOf(basisPoints) +
+                            BigInteger.valueOf(5_000)) /
+                            BigInteger.valueOf(10_000))
+                            .coerceAtMost(
+                                BigInteger.valueOf(Long.MAX_VALUE),
+                            )
+                            .toLong()
+                    }
                 }
             }
         }
 
-    /** فی پس از تخفیف واحد؛ منفی نمی‌شود. */
+    /**
+     * تخفیف هر واحد به تومان برای نمایش؛ در حالت درصد از تخفیف
+     * ردیف تقسیم بر تعداد گرد می‌شود و مبنای جمع ردیف نیست.
+     */
+    val unitDiscountAmount: Long
+        get() = when (unitDiscountMode) {
+            UnitDiscountMode.AMOUNT ->
+                unitDiscountValue.coerceIn(0, unitPrice.coerceAtLeast(0))
+            UnitDiscountMode.PERCENT ->
+                if (quantity > 0) {
+                    (lineDiscountAmount + quantity / 2) / quantity
+                } else {
+                    0
+                }
+        }
+
+    /** فی پس از تخفیف واحد برای نمایش؛ منفی نمی‌شود. */
     val netUnitPrice: Long get() = maxOf(0L, unitPrice - unitDiscountAmount)
 
+    /** جمع ردیف: ذخیره‌شده قبلی، وگرنه جمع منهای تخفیف ردیف. */
     val lineTotal: Long
-        get() = try {
-            Math.multiplyExact(quantity.toLong(), netUnitPrice)
-        } catch (e: ArithmeticException) {
-            Long.MAX_VALUE
-        }
+        get() = storedLineTotal ?: maxOf(
+            0L,
+            saturatingMoneySubtract(grossLineTotal, lineDiscountAmount),
+        )
 
     /** قیمت خرید این ردیف ثبت شده است؟ */
     val hasPurchaseUnitPrice: Boolean get() = purchaseUnitPrice != null
 
     /**
-     * سود هر واحد به تومان: قیمت واحد پس از تخفیف واحد منهای قیمت
-     * خرید. قیمت خرید ثبت‌نشده null می‌دهد و سود منفی (خرید گران‌تر
-     * از فروش) همان منفی می‌ماند؛ تفریق اشباع می‌شود.
+     * سود هر واحد به تومان برای نمایش: فی پس از تخفیف منهای قیمت
+     * خرید. قیمت خرید ثبت‌نشده null می‌دهد و سود منفی همان منفی
+     * می‌ماند؛ سود دقیق کل ردیف [lineProfit] است.
      */
     val unitProfit: Long?
-        get() = purchaseUnitPrice?.let { saturatingMoneySubtract(netUnitPrice, it) }
+        get() = purchaseUnitPrice?.let {
+            saturatingMoneySubtract(netUnitPrice, it)
+        }
 
-    /** سود کل ردیف: سود واحد × تعداد، با اشباع سرریز؛ بدون قیمت خرید null. */
+    /** سود کل ردیف: جمع ردیف منهای هزینه خرید کل؛ بدون خرید null. */
     val lineProfit: Long?
-        get() = unitProfit?.let { saturatingMoneyMultiply(it, quantity) }
+        get() = purchaseLineCost?.let { cost ->
+            saturatingMoneySubtract(lineTotal, cost)
+        }
 
     /** هزینه خرید کل ردیف: قیمت خرید واحد × تعداد، با اشباع سرریز. */
     val purchaseLineCost: Long?
-        get() = purchaseUnitPrice?.let { saturatingMoneyMultiply(it, quantity) }
+        get() = purchaseUnitPrice?.let {
+            saturatingMoneyMultiply(it, quantity)
+        }
 }
 
 /**

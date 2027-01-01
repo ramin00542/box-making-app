@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- داده کارگاه روی گوشی است و در پشتیبان‌گیری خودکار اندروید می‌آید. -->
+    <!--
+      داده کارگاه در پشتیبان‌گیری خودکار اندروید می‌آید، ولی عکس‌های
+      قالب و رسید بیرون می‌مانند تا حجم زیادشان پشتیبان ابری داده‌ها
+      را بی‌صدا متوقف نکند. عکس‌ها با بازیابی پشتیبان ابری روی گوشی
+      تازه برنمی‌گردند؛ هشدارش در پروفایل برنامه هست.
+    -->
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <include domain="file" path="." />
+    <exclude domain="file" path="template-photos/" />
+    <exclude domain="file" path="invoice-receipts/" />
+    <exclude domain="file" path="expense-receipts/" />
 </full-backup-content>

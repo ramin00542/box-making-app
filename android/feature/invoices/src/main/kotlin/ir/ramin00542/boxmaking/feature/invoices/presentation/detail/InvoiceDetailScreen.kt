@@ -138,6 +138,9 @@ fun InvoiceDetailRoute(
         onSetDeliveryStatus = viewModel::onSetDeliveryStatus,
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onDelete = viewModel::onDelete,
+        onConfirmCreditReversal =
+            viewModel::confirmCreditReversalAndDelete,
+        onDismissCreditReversal = viewModel::dismissCreditReversal,
         settings = settings,
         onShareTextWithFileChange =
             viewModel::onShareTextWithFileChange,

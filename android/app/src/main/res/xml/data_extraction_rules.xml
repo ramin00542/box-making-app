@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!--
+      پشتیبان ابری: داده‌ها می‌آیند، عکس‌های قالب و رسید نمی‌آیند تا
+      حجم زیادشان پشتیبان داده‌ها را بی‌صدا متوقف نکند.
+      انتقال مستقیم گوشی به گوشی همه‌چیز از جمله عکس‌ها را می‌برد.
+    -->
     <cloud-backup>
         <include domain="database" path="." />
         <include domain="sharedpref" path="." />
         <include domain="file" path="." />
+        <exclude domain="file" path="template-photos/" />
+        <exclude domain="file" path="invoice-receipts/" />
+        <exclude domain="file" path="expense-receipts/" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />

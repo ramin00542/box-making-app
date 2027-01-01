@@ -27,7 +27,12 @@ internal class InvoiceSaveWriter(
     private val templateDao: CuttingTemplateDao,
 ) {
 
-    suspend fun saveInvoice(invoice: Invoice): Invoice? {
+    private val creditReversalWriter = CreditReversalWriter(invoiceDao)
+
+    suspend fun saveInvoice(
+        invoice: Invoice,
+        creditReversalConfirmed: Boolean = false,
+    ): Invoice? {
         // مشتری یا قالب حذف‌شده نباید ذخیره را با نقض کلید خارجی بخواباند:
         // اتصال ناموجود جدا می‌شود و نام مشتری روی سند snapshot می‌ماند تا
         // بعد از حذف مشتری، سند مالی بی‌نام نشود.
@@ -101,7 +106,16 @@ internal class InvoiceSaveWriter(
         // قدیمی دفتر همان‌جا ردیف دفتر می‌گیرند تا جمع دفتر همیشه با
         // پرداخت‌شده سند یکی باشد و مرگ پروسه وسط ذخیره، سند و دفتر
         // را از هم جدا نکند. پرداخت قبلی و مانده دست نمی‌خورند.
+        var reversalOnSelf = 0L
         val savedId = database.withTransaction {
+            // سیاست بستانکاری: تغییر مشتری یا کوچک‌شدن سند منبع،
+            // بستانکاری اعمال‌شده بی‌منبع را فقط با تأیید کاربر و با
+            // ثبت برگشت در دفتر برمی‌گرداند؛ بدون تأیید هیچ‌چیز
+            // ذخیره نمی‌شود.
+            val reversalPlan = creditReversalWriter.planForSave(toSave)
+            reversalOnSelf = reversalPlan.entries
+                .filter { it.invoiceId == toSave.id }
+                .sumOf { it.amount }
             // جمع دفتر داخل همان تراکنش خوانده می‌شود تا پرداخت
             // هم‌زمان یا تطبیق بازشدن دیتابیس دوباره شمرده نشود.
             val adjustments = paymentLedgerAdjustments(
@@ -159,6 +173,13 @@ internal class InvoiceSaveWriter(
                     ),
                 )
             }
+            // برگشت بستانکاری تأییدشده در همان تراکنش ثبت می‌شود تا
+            // ذخیره و برگشت از هم جدا نشوند.
+            creditReversalWriter.requireConfirmationOrApply(
+                plan = reversalPlan,
+                confirmed = creditReversalConfirmed,
+                now = now,
+            )
             // شمارنده شماره سند در همان تراکنش دست‌کم تا شماره
             // ذخیره‌شده جلو می‌رود تا حذف سند شماره‌اش را آزاد نکند.
             val counter = invoiceDao.counterValue(INVOICE_NUMBER_COUNTER_KEY)
@@ -187,7 +208,18 @@ internal class InvoiceSaveWriter(
             }
             id
         }
-        return if (savedId < 0) null else toSave.copy(id = savedId)
+        if (savedId < 0) return null
+        val savedPaid = toSave.paidAmount - reversalOnSelf
+        return toSave.copy(
+            id = savedId,
+            paidAmount = savedPaid,
+            status = if (reversalOnSelf > 0L) {
+                ir.ramin00542.boxmaking.feature.invoices.domain.model
+                    .deriveStatus(InvoiceStatus.ISSUED, toSave.total, savedPaid)
+            } else {
+                toSave.status
+            },
+        )
     }
 
     /**

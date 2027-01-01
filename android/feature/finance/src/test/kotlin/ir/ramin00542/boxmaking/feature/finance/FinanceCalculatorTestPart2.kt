@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.finance
 
+import ir.ramin00542.boxmaking.feature.finance.domain.model.previousRange
+
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.JalaliDate
 import ir.ramin00542.boxmaking.feature.finance.domain.model.BLADE_CATEGORY_NAME
@@ -293,9 +295,12 @@ class FinanceCalculatorTestPart2 {
                 ),
             ),
         )
+        // ماه کامل گذشته با ماه کامل قبلش سنجیده می‌شود.
         val comparison = FinanceCalculator.periodComparison(
             data,
             FinanceCalculator.monthRange(1405, 10, zone),
+            jalali(1405, 11, 15),
+            zone,
         )
         // فروش ۵۰۰ هزار به ۱ میلیون: ۱۰۰٪ رشد؛ خرج ۱۰۰ به ۳۰۰: ۲۰۰٪.
         assertEquals(100.0, comparison.salesChangePercent!!, 0.001)
@@ -312,9 +317,12 @@ class FinanceCalculatorTestPart2 {
             invoices = listOf(invoice(total = 1_000_000)),
             expenses = listOf(expense(amount = 300_000)),
         )
+        // ماه کامل گذشته با ماه کامل قبلش سنجیده می‌شود.
         val comparison = FinanceCalculator.periodComparison(
             data,
             FinanceCalculator.monthRange(1405, 10, zone),
+            jalali(1405, 11, 15),
+            zone,
         )
         assertNull(comparison.salesChangePercent)
         assertNull(comparison.expensesChangePercent)
