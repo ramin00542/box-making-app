@@ -85,6 +85,7 @@ import ir.ramin00542.boxmaking.feature.finance.presentation.detail.ExpenseDetail
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditRoute
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditViewModel
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListRoute
+import ir.ramin00542.boxmaking.feature.finance.presentation.workshop.WorkshopRoute
 import ir.ramin00542.boxmaking.feature.home.presentation.HomeRoute
 import ir.ramin00542.boxmaking.feature.settings.presentation.ProfileRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListRoute
@@ -280,6 +281,9 @@ internal fun BoxMakingApp() {
                                 onOpenInvoice = { id ->
                                     navigateSingle(Routes.invoiceDetail(id))
                                 },
+                                onOpenWorkshop = {
+                                    navigateSingle(Routes.WORKSHOP)
+                                },
                                 listState = financeListState,
                             )
                         }
@@ -396,6 +400,9 @@ internal fun BoxMakingApp() {
                 InvoiceEditRoute(onBack = { popBack() })
             }
 
+            page(Routes.WORKSHOP) {
+                WorkshopRoute(onBack = { popBack() })
+            }
             page(Routes.EXPENSE_NEW) {
                 ExpenseEditRoute(onBack = { popBack() })
             }

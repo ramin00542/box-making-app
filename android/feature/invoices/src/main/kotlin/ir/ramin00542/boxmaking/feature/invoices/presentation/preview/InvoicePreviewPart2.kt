@@ -54,6 +54,7 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.share.InvoiceShareS
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceDocumentTitle
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceMoneyNumberText
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoicePrintNotes
+import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceStampSignatureFooter
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTableRows
 import ir.ramin00542.boxmaking.feature.invoices.presentation.share.invoiceTotalsRows
 
@@ -186,6 +187,67 @@ internal fun DocumentTotalsTable(invoice: Invoice, currencyUnit: CurrencyUnit) {
     }
 }
 
+/**
+ * توضیح ثابت و مهر و امضا زیر برگه پیش‌نمایش، همان ترتیب و عنوان
+ * خروجی مشتری: توضیح ثابت تمام‌عرض و مهر و امضا کنار هم (مهر راست و
+ * امضا چپ)؛ فقط یکی باشد تمام‌عرض می‌آید. هیچ‌کدام تنظیم نشده باشد
+ * چیزی نشان داده نمی‌شود.
+ */
+@Composable
+internal fun DocumentStampSignatureFooter(settings: AppSettings) {
+    val entries = invoiceStampSignatureFooter(settings)
+    if (entries.isEmpty()) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(0.8.dp, DocumentPaper.Line)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        entries.firstOrNull { it.label == "توضیح ثابت" }?.let { entry ->
+            DocumentFooterEntry(entry.label, entry.text)
+        }
+        val stampSignature = entries.filter {
+            it.label == "مهر" || it.label == "امضا"
+        }
+        if (stampSignature.size == 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                stampSignature.forEach { entry ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        DocumentFooterEntry(entry.label, entry.text)
+                    }
+                }
+            }
+        } else {
+            stampSignature.forEach { entry ->
+                DocumentFooterEntry(entry.label, entry.text)
+            }
+        }
+    }
+}
+
+/** یک بخش ثابت زیر سند پیش‌نمایش: عنوان زیتونی و متن زیرش. */
+@Composable
+private fun DocumentFooterEntry(label: String, text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            color = DocumentPaper.Olive,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 12.5.sp,
+        )
+        Text(
+            text = text,
+            color = DocumentPaper.Ink,
+            fontSize = 12.sp,
+            lineHeight = 19.sp,
+        )
+    }
+}
+
 /** متن اشتراک‌گذاری سند؛ یادداشت داخلی در آن نیست. */
 fun invoiceShareText(
     invoice: Invoice,
@@ -243,6 +305,11 @@ fun invoiceShareText(
     invoicePrintNotes(invoice, settings)?.let { notes ->
         appendLine()
         appendLine("توضیحات: $notes")
+    }
+    // توضیح ثابت و مهر و امضا زیر سند و پیش از پانویس برنامه می‌آید.
+    invoiceStampSignatureFooter(settings).forEach { entry ->
+        appendLine()
+        appendLine("${entry.label}: ${entry.text}")
     }
     appendLine()
     appendLine(INVOICE_DOCUMENT_FOOTER)

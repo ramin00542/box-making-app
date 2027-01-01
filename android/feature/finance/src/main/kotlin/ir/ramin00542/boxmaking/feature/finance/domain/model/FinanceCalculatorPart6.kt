@@ -183,8 +183,12 @@ fun FinanceCalculator.reportText(
             jalaliDayText(plusDays(range.endMillis, -1, zone), zone),
     )
     builder.appendLine(
-        "فروش فاکتورهای صادرشده در دوره: " +
+        "فروش فاکتورهای صادرشده در دوره (پس از کسر برگشت): " +
             summary.sales.toMoneyText(unit),
+    )
+    builder.appendLine(
+        "برگشت از فروش در دوره: " +
+            summary.returnsToman.toMoneyText(unit),
     )
     builder.appendLine(
         "دریافتی ثبت‌شده در دوره: ${summary.received.toMoneyText(unit)}",

@@ -55,6 +55,13 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE id = :id")
     suspend fun getById(id: Long): CustomerEntity?
 
+    /** همه مشتری‌ها برای ساخت دفتر حساب و محاسبه مانده هنگام تسویه. */
+    @Query(
+        "SELECT * FROM customers " +
+            "ORDER BY isSample ASC, createdAt DESC, id DESC",
+    )
+    suspend fun getAll(): List<CustomerEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CustomerEntity): Long
 

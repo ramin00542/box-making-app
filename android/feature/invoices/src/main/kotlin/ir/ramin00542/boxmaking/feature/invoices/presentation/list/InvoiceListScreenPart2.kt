@@ -84,6 +84,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
@@ -139,6 +140,7 @@ internal fun InvoiceCard(
         ) {
             InvoiceStatusDot(status = invoice.status)
             InvoiceDeliveryDot(status = invoice.deliveryStatus)
+            InvoiceHandoverDot(status = invoice.handoverStatus)
             if (overdue) {
                 StatusDotLabel(
                     text = "سررسید گذشته",
@@ -430,6 +432,22 @@ internal fun InvoiceDeliveryDot(status: DeliveryStatus) {
             WorkshopColors.Ok
         } else {
             WorkshopColors.Muted
+        },
+    )
+}
+
+/**
+ * وضعیت تحویل سند با نقطه و برچسب روی کارت فهرست؛ پیشوند «تحویل»
+ * دارد تا با وضعیت ارسال اشتباه نشود.
+ */
+@Composable
+internal fun InvoiceHandoverDot(status: HandoverStatus) {
+    StatusDotLabel(
+        text = "تحویل: ${status.label}",
+        color = if (status == HandoverStatus.NOT_SENT) {
+            WorkshopColors.Muted
+        } else {
+            WorkshopColors.Ok
         },
     )
 }

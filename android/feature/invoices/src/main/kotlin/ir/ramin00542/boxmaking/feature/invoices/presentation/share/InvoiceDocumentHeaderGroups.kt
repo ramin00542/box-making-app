@@ -1,6 +1,9 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.share
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
@@ -60,7 +63,11 @@ internal fun invoiceDocumentHeaderGroup(
     }
     val headerLineCount =
         maxOf(wrappedWorkshopLines.size, metaLines.size, 1)
-    val hasLogoPlace = settings.workshopName.isNotBlank()
+    // لوگوی واقعی کارگاه اگر انتخاب شده باشد در سربرگ می‌آید؛ نبودنش
+    // یا خوانده‌نشدنش همان دایره حرف اول نام کارگاه را نگه می‌دارد.
+    val logoBitmap = decodeWorkshopLogo(settings.workshopLogoPath)
+    val hasLogoPlace = logoBitmap != null ||
+        settings.workshopName.isNotBlank()
     // سربرگ ردیف‌ردیف ساخته می‌شود تا نشانی بسیار بلند کارگاه در
     // PDF وسط صفحه بریده نشود و ادامه‌اش صفحه بعد بیاید.
     val headerRows = mutableListOf<DocRow>()
@@ -92,27 +99,55 @@ internal fun invoiceDocumentHeaderGroup(
                 CONTENT_WIDTH - 110f,
             ),
         )
-        // جای لوگوی کارگاه: دایره زیتونی با حرف اول نام کارگاه.
+        // جای لوگوی کارگاه: عکس لوگو اگر هست، وگرنه دایره زیتونی با
+        // حرف اول نام کارگاه.
         if (hasLogoPlace) {
             val centerX = PAGE_WIDTH - MARGIN - 28f
             val centerY = top + 23f
-            canvas.drawCircle(
-                centerX,
-                centerY,
-                15f,
-                fillPaint(Print.olive),
-            )
-            canvas.drawText(
-                settings.workshopName.trim().take(1),
-                centerX,
-                centerY + 6f,
-                paint(
-                    fonts.extraBold,
+            if (logoBitmap != null) {
+                val radius = 15f
+                canvas.save()
+                canvas.clipPath(
+                    Path().apply {
+                        addCircle(
+                            centerX,
+                            centerY,
+                            radius,
+                            Path.Direction.CW,
+                        )
+                    },
+                )
+                canvas.drawBitmap(
+                    logoBitmap,
+                    null,
+                    RectF(
+                        centerX - radius,
+                        centerY - radius,
+                        centerX + radius,
+                        centerY + radius,
+                    ),
+                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+                )
+                canvas.restore()
+            } else {
+                canvas.drawCircle(
+                    centerX,
+                    centerY,
                     15f,
-                    Print.onOlive,
-                    Paint.Align.CENTER,
-                ),
-            )
+                    fillPaint(Print.olive),
+                )
+                canvas.drawText(
+                    settings.workshopName.trim().take(1),
+                    centerX,
+                    centerY + 6f,
+                    paint(
+                        fonts.extraBold,
+                        15f,
+                        Print.onOlive,
+                        Paint.Align.CENTER,
+                    ),
+                )
+            }
         }
     }
     for (lineIndex in 0 until headerLineCount) {
@@ -264,4 +299,26 @@ internal fun invoiceDocumentCustomerGroup(
     }
     customerRows += spacerRow(4f)
     return DocGroup(customerRows)
+}
+
+/**
+ * خواندن عکس لوگوی کارگاه از حافظه داخلی برنامه با نمونه‌برداری
+ * کاهشی تا عکس بزرگ گوشی حافظه رندر سند را پر نکند؛ مسیر خالی یا
+ * فایل ناموجود و خراب null است و سربرگ به حرف اول نام برمی‌گردد.
+ */
+private fun decodeWorkshopLogo(path: String?): Bitmap? {
+    if (path.isNullOrBlank()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sampleSize = 1
+    while (bounds.outWidth / (sampleSize * 2) >= 256 ||
+        bounds.outHeight / (sampleSize * 2) >= 256
+    ) {
+        sampleSize *= 2
+    }
+    return BitmapFactory.decodeFile(
+        path,
+        BitmapFactory.Options().apply { inSampleSize = sampleSize },
+    )
 }

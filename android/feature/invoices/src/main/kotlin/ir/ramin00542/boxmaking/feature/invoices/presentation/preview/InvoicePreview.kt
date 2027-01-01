@@ -1,5 +1,7 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.preview
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,6 +47,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
+import ir.ramin00542.boxmaking.core.designsystem.component.loadWorkshopPhotoBitmap
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
@@ -215,6 +221,7 @@ fun InvoicePreviewDialog(
                         )
                     }
                 }
+                DocumentStampSignatureFooter(settings)
                 Text(
                     text = INVOICE_DOCUMENT_FOOTER,
                     color = DocumentPaper.Muted,
@@ -303,7 +310,29 @@ internal fun DocumentHeader(invoice: Invoice, settings: AppSettings) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1.2f),
                 ) {
-                    if (settings.workshopName.isNotBlank()) {
+                    // لوگوی واقعی کارگاه اگر انتخاب شده باشد در سربرگ
+                    // می‌آید؛ نبودنش یا خوانده‌نشدنش همان دایره حرف اول
+                    // نام کارگاه را نگه می‌دارد.
+                    val logoBitmapState = produceState<Bitmap?>(
+                        initialValue = null,
+                        settings.workshopLogoPath,
+                    ) {
+                        value = loadWorkshopPhotoBitmap(
+                            settings.workshopLogoPath,
+                            maxDimensionPx = 256,
+                        )
+                    }
+                    val logoBitmap = logoBitmapState.value
+                    if (logoBitmap != null) {
+                        Image(
+                            bitmap = logoBitmap.asImageBitmap(),
+                            contentDescription = "لوگوی کارگاه",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape),
+                        )
+                    } else if (settings.workshopName.isNotBlank()) {
                         // جای لوگوی کارگاه: دایره زیتونی با حرف اول نام.
                         Box(
                             modifier = Modifier

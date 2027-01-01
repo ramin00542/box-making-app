@@ -67,6 +67,14 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.getLong(KEY_MONTHLY_GOAL, 0L).coerceAtLeast(0L),
         shareInvoiceTextWithFile =
             preferences.getBoolean(KEY_SHARE_TEXT_WITH_FILE, false),
+        stampText = preferences.getString(KEY_STAMP_TEXT, "").orEmpty(),
+        signatureText =
+            preferences.getString(KEY_SIGNATURE_TEXT, "").orEmpty(),
+        invoiceFooterText =
+            preferences.getString(KEY_INVOICE_FOOTER_TEXT, "").orEmpty(),
+        // مسیر خالی یعنی لوگو ندارد؛ مقدار خراب قدیمی لوگوی خالی نمی‌سازد.
+        workshopLogoPath = preferences.getString(KEY_WORKSHOP_LOGO_PATH, null)
+            ?.takeIf { it.isNotBlank() },
     )
 
     override fun update(transform: (AppSettings) -> AppSettings) {
@@ -92,6 +100,13 @@ class SettingsRepositoryImpl @Inject constructor(
                     KEY_SHARE_TEXT_WITH_FILE,
                     next.shareInvoiceTextWithFile,
                 )
+                .putString(KEY_STAMP_TEXT, next.stampText)
+                .putString(KEY_SIGNATURE_TEXT, next.signatureText)
+                .putString(KEY_INVOICE_FOOTER_TEXT, next.invoiceFooterText)
+                .putString(
+                    KEY_WORKSHOP_LOGO_PATH,
+                    next.workshopLogoPath?.takeIf { it.isNotBlank() },
+                )
                 .apply()
             next
         }
@@ -112,6 +127,10 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_SHOW_WORKSHOP_CONTACT = "show_workshop_contact_on_invoice"
         const val KEY_MONTHLY_GOAL = "monthly_goal_toman"
         const val KEY_SHARE_TEXT_WITH_FILE = "share_invoice_text_with_file"
+        const val KEY_STAMP_TEXT = "stamp_text"
+        const val KEY_SIGNATURE_TEXT = "signature_text"
+        const val KEY_INVOICE_FOOTER_TEXT = "invoice_footer_text"
+        const val KEY_WORKSHOP_LOGO_PATH = "workshop_logo_path"
     }
 }
 

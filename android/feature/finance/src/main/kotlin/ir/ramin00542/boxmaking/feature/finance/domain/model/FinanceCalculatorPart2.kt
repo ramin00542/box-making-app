@@ -27,6 +27,10 @@ import java.time.temporal.ChronoUnit
  * - سود خالص دوره = فروش دوره − خرج‌های دوره − هزینه خرید
  *   شناخته‌شده فاکتورهای دوره؛ خرج وصل به فاکتور دارای قیمت خرید
  *   در سود دوره دوباره کم نمی‌شود تا هزینه خرید دوبار نیاید.
+ * - برگشت از فروش با تاریخ برگشت خودش شمرده می‌شود: جمع برگشت‌های
+ *   دوره از فروش دوره و در نتیجه از سود خالص همان دوره کم می‌شود و
+ *   جدا در ردیف «برگشت از فروش» دیده می‌شود. مبلغ برگشت منفیِ
+ *   خراب صفر حساب می‌شود تا فروش را بالا نبرد.
  * - سود فاکتور بدون قیمت خرید = جمع کل − خرج وصل‌شده. با قیمت
  *   خرید روی همه یا بخشی از ردیف‌ها، سود کلی = جمع کل − هزینه
  *   خرید شناخته‌شده و خرج وصل‌شده دوباره کم نمی‌شود؛ سود واقعی
@@ -210,7 +214,16 @@ object FinanceCalculator {
         val periodIssuedIds = periodIssued.mapTo(HashSet()) { it.id }
         // فروش دوره فروش جعبه است؛ مالیات و هزینه اضافی در جمع
         // فاکتور و مانده می‌مانند ولی در فروش و سود نمی‌آیند.
-        val sales = saturatingSum(periodIssued.map { it.boxSales })
+        val grossSales = saturatingSum(periodIssued.map { it.boxSales })
+        // برگشت از فروش همان دوره (با تاریخ برگشت) از فروش کم
+        // می‌شود؛ سود خالص پایین از همین فروش خالص ساخته می‌شود،
+        // پس برگشت سود را هم به همان اندازه پایین می‌آورد.
+        val returnsToman = saturatingSum(
+            data.returns
+                .filter { it.returnedAt in range }
+                .map { it.amountToman.coerceAtLeast(0L) },
+        )
+        val sales = saturatingSubtract(grossSales, returnsToman)
         // دریافتی واقعی دوره؛ اعمال بستانکاری پول تازه نیست.
         val received = saturatingSum(
             data.payments
@@ -254,6 +267,7 @@ object FinanceCalculator {
         )
         return FinanceSummary(
             sales = sales,
+            returnsToman = returnsToman,
             received = received,
             expenses = expenses,
             generalExpenses = general,
@@ -329,6 +343,8 @@ object FinanceCalculator {
                 changePercent(current.expenses, previous.expenses),
             receivedChangePercent =
                 changePercent(current.received, previous.received),
+            returnsChangePercent =
+                changePercent(current.returnsToman, previous.returnsToman),
         )
     }
 

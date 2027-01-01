@@ -12,6 +12,7 @@
         <exclude domain="file" path="template-photos/" />
         <exclude domain="file" path="invoice-receipts/" />
         <exclude domain="file" path="expense-receipts/" />
+        <exclude domain="file" path="workshop-logo/" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />

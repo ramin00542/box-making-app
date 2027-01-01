@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.CustomerCreditSummary
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
@@ -115,58 +116,65 @@ class SaveInvoiceUseCase @Inject constructor(
                 )
             },
         )
-        val errors = InvoiceValidator.validate(cleaned).toMutableMap()
         // ترکیب ناسازگار نوع و وضعیت و ارسال و پرداخت در مرز ذخیره
-        // بسته می‌شود؛ سند موجود برای تشخیص ترکیب قدیمی خوانده می‌شود
-        // تا ویرایش سند ناسازگار قدیمی بدون بدترکردنش قفل نشود.
+        // بسته می‌شود؛ سند موجود برای تشخیص ترکیب قدیمی خوانده می‌شود تا ویرایش
+        // سند ناسازگار قدیمی بدون بدترکردنش قفل نشود؛ وضعیت تحویل هم
+        // از همان سند موجود می‌ماند، چون فرم ویرایش انتخاب‌گر تحویل
+        // ندارد و ذخیره فرم نباید تحویل ثبت‌شده در جزئیات را پاک کند.
         val existing = if (cleaned.id == 0L) {
             null
         } else {
             repository.getInvoice(cleaned.id)
         }
+        val cleanedWithHandover = if (existing == null) {
+            cleaned
+        } else {
+            cleaned.copy(handoverStatus = existing.handoverStatus)
+        }
+        val errors = InvoiceValidator.validate(cleanedWithHandover).toMutableMap()
         // سررسید گذشته سند صادرشده با تاریخ‌های دست‌نخورده ویرایش را قفل نمی‌کند.
-        if (isUnchangedLegacyDueDate(cleaned.dueAt, cleaned.issuedAt, existing)) errors.remove("dueAt")
+        if (isUnchangedLegacyDueDate(cleanedWithHandover.dueAt, cleanedWithHandover.issuedAt, existing)) errors.remove("dueAt")
         invoiceCombinationErrors(
-            type = cleaned.type,
+            type = cleanedWithHandover.type,
             statusChoice = statusChoice,
-            deliveryStatus = cleaned.deliveryStatus,
-            paidAmount = cleaned.paidAmount,
+            deliveryStatus = cleanedWithHandover.deliveryStatus,
+            paidAmount = cleanedWithHandover.paidAmount,
             existing = existing,
         ).forEach { (field, message) ->
             if (field !in errors) errors[field] = message
         }
         if ("number" !in errors) {
-            val sameNumber = repository.findByNumber(cleaned.number)
-            if (sameNumber != null && sameNumber.id != cleaned.id) {
+            val sameNumber = repository.findByNumber(cleanedWithHandover.number)
+            if (sameNumber != null && sameNumber.id != cleanedWithHandover.id) {
                 errors["number"] = "این شماره قبلاً برای سند دیگری ثبت شده است."
             }
         }
         if (errors.isNotEmpty()) return SaveInvoiceResult.Invalid(errors)
 
         val totals = computeTotals(
-            cleaned.items,
-            cleaned.discount,
-            cleaned.paidAmount,
-            cleaned.surchargeBasisPoints,
-            cleaned.extraFee,
-            cleaned.vatEnabled,
-            cleaned.vatBasisPoints,
-            cleaned.extraCharges,
+            cleanedWithHandover.items,
+            cleanedWithHandover.discount,
+            cleanedWithHandover.paidAmount,
+            cleanedWithHandover.surchargeBasisPoints,
+            cleanedWithHandover.extraFee,
+            cleanedWithHandover.vatEnabled,
+            cleanedWithHandover.vatBasisPoints,
+            cleanedWithHandover.extraCharges,
         )
-        val ready = cleaned.copy(
+        val ready = cleanedWithHandover.copy(
             extraFee = totals.extraFee,
             extraFeeLabel = when {
-                cleaned.extraCharges.isEmpty() -> cleaned.extraFeeLabel
-                cleaned.extraCharges.size == 1 ->
-                    cleaned.extraCharges.first().title
-                !cleaned.extraFeeLabel.isNullOrBlank() -> cleaned.extraFeeLabel
+                cleanedWithHandover.extraCharges.isEmpty() -> cleanedWithHandover.extraFeeLabel
+                cleanedWithHandover.extraCharges.size == 1 ->
+                    cleanedWithHandover.extraCharges.first().title
+                !cleanedWithHandover.extraFeeLabel.isNullOrBlank() -> cleanedWithHandover.extraFeeLabel
                 else -> "هزینه‌های اضافی"
             },
             subtotal = totals.subtotal,
             surchargeAmount = totals.surchargeAmount,
             vatAmount = totals.vatAmount,
             total = totals.total,
-            status = deriveStatus(statusChoice, totals.total, cleaned.paidAmount),
+            status = deriveStatus(statusChoice, totals.total, cleanedWithHandover.paidAmount),
         )
         // سیاست بستانکاری: پیش از ذخیره برنامه برگشت خوانده می‌شود
         // تا هشدار با مبلغ روشن به کاربر برسد و فقط با تأیید او
@@ -394,6 +402,28 @@ class SetDeliveryStatusUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(id: Long, deliveryStatus: DeliveryStatus): Boolean =
         repository.setDeliveryStatus(id, deliveryStatus)
+}
+
+/**
+ * تغییر وضعیت تحویل سند از جزئیات فاکتور؛ معادل
+ * [SetDeliveryStatusUseCase] برای تحویل. سند تازه از Repository
+ * خوانده و فقط وضعیت تحویلش عوض و با همان مسیر ذخیره سند نوشته
+ * می‌شود تا ردیف‌ها و دفتر پرداخت و مبلغ‌ها دست نخورند. false یعنی
+ * سند پیدا نشد یا هنگام ذخیره حذف شده بود.
+ */
+class SetHandoverStatusUseCase @Inject constructor(
+    private val repository: InvoiceRepository,
+) {
+    suspend operator fun invoke(
+        id: Long,
+        handoverStatus: HandoverStatus,
+    ): Boolean {
+        val invoice = repository.getInvoice(id) ?: return false
+        if (invoice.handoverStatus == handoverStatus) return true
+        return repository.saveInvoice(
+            invoice.copy(handoverStatus = handoverStatus),
+        ) != null
+    }
 }
 
 /** ثبت یا حذف مسیر عکس رسید سند؛ انتخاب فایل در لایه رابط است. */

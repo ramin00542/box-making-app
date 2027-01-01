@@ -22,6 +22,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.INVOICE_LEDGER_DELETE_WARNING
 
 @Composable
 internal fun InvoiceDetailActionFab(
@@ -331,6 +332,9 @@ internal fun InvoiceDetailConfirmDialogs(
                             " هم با حذف این سند از بین می‌رود. ",
                     )
                 }
+                if (uiState.hasLedgerDocument) {
+                    append(INVOICE_LEDGER_DELETE_WARNING + " ")
+                }
                 append("با تأیید تو حذف و برگشت با هم انجام شود؟")
             },
             confirmText = "برگردان و حذف کن",
@@ -345,6 +349,11 @@ internal fun InvoiceDetailConfirmDialogs(
                 (if ((invoice?.paidAmount ?: 0L) > 0L) {
                     "پرداخت‌های ثبت‌شده‌اش هم از دفتر و گزارش مالی " +
                         "حذف می‌شود. "
+                } else {
+                    ""
+                }) +
+                (if (uiState.hasLedgerDocument) {
+                    INVOICE_LEDGER_DELETE_WARNING + " "
                 } else {
                     ""
                 }) +

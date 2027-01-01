@@ -55,4 +55,18 @@ class SettingsViewModel @Inject constructor(
 
     fun setMonthlyGoal(goalToman: Long) =
         settingsRepository.update { it.copy(monthlyGoalToman = goalToman) }
+
+    fun setStampText(text: String) =
+        settingsRepository.update { it.copy(stampText = text) }
+
+    fun setSignatureText(text: String) =
+        settingsRepository.update { it.copy(signatureText = text) }
+
+    fun setInvoiceFooterText(text: String) =
+        settingsRepository.update { it.copy(invoiceFooterText = text) }
+
+    fun setWorkshopLogoPath(path: String?) =
+        settingsRepository.update {
+            it.copy(workshopLogoPath = path?.takeIf { p -> p.isNotBlank() })
+        }
 }

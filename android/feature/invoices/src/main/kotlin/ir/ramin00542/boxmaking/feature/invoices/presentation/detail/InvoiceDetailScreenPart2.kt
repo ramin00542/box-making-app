@@ -34,6 +34,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
 import ir.ramin00542.boxmaking.feature.invoices.presentation.list.MoveInvoiceToFolderSheet
@@ -65,6 +66,7 @@ fun InvoiceDetailScreen(
     onIssueInvoice: () -> Unit = {},
     onRevertToProforma: () -> Unit = {},
     onSetDeliveryStatus: (DeliveryStatus) -> Unit = {},
+    onSetHandoverStatus: (HandoverStatus) -> Unit = {},
     onReceiptPhotoPathChange: (String?) -> Unit = {},
     settings: AppSettings,
     onShareTextWithFileChange: (Boolean) -> Unit = {},
@@ -172,6 +174,7 @@ fun InvoiceDetailScreen(
                 invoice = invoice,
                 isBusy = uiState.isBusy,
                 onSetDeliveryStatus = onSetDeliveryStatus,
+                onSetHandoverStatus = onSetHandoverStatus,
             )
             InvoiceDetailItemsSection(invoice = invoice)
             InvoiceDetailAmountsSection(invoice = invoice)
@@ -196,6 +199,10 @@ fun InvoiceDetailScreen(
                 onPaymentSectionPositioned = { paymentSectionY = it },
                 onMarkPaidClick = { showMarkPaidConfirm = true },
             )
+            // هشدار سند دفتر پیش از حذف، در خود جزئیات هم دیده می‌شود.
+            if (uiState.hasLedgerDocument) {
+                InvoiceDetailLedgerWarning()
+            }
             uiState.actionError?.let { actionError ->
                 Text(
                     text = actionError,

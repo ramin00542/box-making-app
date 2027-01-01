@@ -239,6 +239,26 @@ fun invoiceTotalsRows(invoice: Invoice): List<InvoiceTotalsRow> {
     return rows
 }
 
+/** یک بخش ثابت زیر سند خروجی: عنوان و متن تنظیم‌شده کارگاه. */
+data class InvoiceFooterEntry(val label: String, val text: String)
+
+/**
+ * بخش‌های ثابت زیر سند خروجی از تنظیمات، به ترتیب توضیح ثابت، مهر و
+ * امضا؛ متن خالی یا فقط فاصله بخشش را نمی‌آورد تا سند بدون تنظیم
+ * همان سند قبلی بماند. متن اشتراک، عکس، PDF، پیش‌نمایش و فایل اکسل
+ * همه از همین فهرست می‌خوانند تا ترتیب و عنوان‌ها یکی باشد.
+ */
+fun invoiceStampSignatureFooter(
+    settings: AppSettings,
+): List<InvoiceFooterEntry> = listOf(
+    InvoiceFooterEntry("توضیح ثابت", settings.invoiceFooterText),
+    InvoiceFooterEntry("مهر", settings.stampText),
+    InvoiceFooterEntry("امضا", settings.signatureText),
+).mapNotNull { entry ->
+    entry.text.trim().takeIf { it.isNotEmpty() }
+        ?.let { entry.copy(text = it) }
+}
+
 /** توضیحات چاپی مؤثر سند؛ یادداشت داخلی هرگز در خروجی نمی‌آید. */
 fun invoicePrintNotes(invoice: Invoice, settings: AppSettings): String? =
     invoice.printNotes?.takeIf { it.isNotBlank() }
@@ -357,6 +377,11 @@ fun invoiceCsvText(
     invoicePrintNotes(invoice, settings)?.let { notes ->
         rows.add(emptyList())
         rows += listOf("توضیحات", notes)
+    }
+    // توضیح ثابت و مهر و امضا زیر سند اکسل هم می‌آید، مثل متن و عکس.
+    invoiceStampSignatureFooter(settings).forEach { entry ->
+        rows.add(emptyList())
+        rows += listOf(entry.label, entry.text)
     }
 
     return buildString {

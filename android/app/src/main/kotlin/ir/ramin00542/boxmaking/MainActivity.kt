@@ -85,6 +85,7 @@ import ir.ramin00542.boxmaking.feature.finance.presentation.detail.ExpenseDetail
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditRoute
 import ir.ramin00542.boxmaking.feature.finance.presentation.edit.ExpenseEditViewModel
 import ir.ramin00542.boxmaking.feature.finance.presentation.list.FinanceListRoute
+import ir.ramin00542.boxmaking.feature.finance.presentation.workshop.WorkshopRoute
 import ir.ramin00542.boxmaking.feature.home.presentation.HomeRoute
 import ir.ramin00542.boxmaking.feature.settings.presentation.ProfileRoute
 import ir.ramin00542.boxmaking.feature.templates.presentation.list.TemplateListRoute
@@ -123,6 +124,7 @@ internal object Routes {
     fun customerEdit(id: Long): String = "customers/$id/edit"
     fun invoiceNew(customerId: Long = 0): String = "invoices/new?customerId=$customerId"
     const val EXPENSE_NEW = "finance/new"
+    const val WORKSHOP = "workshop"
     const val EXPENSE_DETAIL =
         "finance/{${ExpenseDetailViewModel.ARG_EXPENSE_ID}}"
     const val EXPENSE_EDIT =

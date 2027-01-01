@@ -84,6 +84,23 @@ enum class DeliveryStatus(val value: String, val label: String) {
     }
 }
 
+/**
+ * وضعیت تحویل سند به مشتری، جدا از وضعیت ارسال سفارش
+ * ([DeliveryStatus]): سند یا هنوز تحویل نشده، یا ارسال شده، یا حضوری
+ * تحویل داده شده است. مقدار ذخیره‌شده در دیتابیس [value] است.
+ */
+enum class HandoverStatus(val value: String, val label: String) {
+    NOT_SENT("not_sent", "ارسال نشده"),
+    SENT("sent", "ارسال شده"),
+    IN_PERSON("in_person", "حضوری"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): HandoverStatus =
+            entries.firstOrNull { it.value == value } ?: NOT_SENT
+    }
+}
+
 /** حالت تخفیف واحد هر ردیف: مبلغ ثابت یا درصد از فی. */
 enum class UnitDiscountMode(val value: String, val label: String) {
     AMOUNT("amount", "مبلغ"),
@@ -351,6 +368,8 @@ data class Invoice(
     /** مبلغ درصد اضافه به تومان صحیح. */
     val surchargeAmount: Long = 0,
     val deliveryStatus: DeliveryStatus = DeliveryStatus.NOT_SENT,
+    /** وضعیت تحویل سند به مشتری؛ پیش‌فرض هنوز تحویل نشده است. */
+    val handoverStatus: HandoverStatus = HandoverStatus.NOT_SENT,
     /** مسیر عکس رسید؛ null یعنی عکس ندارد. */
     val receiptPhotoPath: String? = null,
     /** زمان تأیید صدور؛ برای پیش‌فاکتور و پیش‌نویس null است. */

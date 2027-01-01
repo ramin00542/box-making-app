@@ -81,6 +81,10 @@ fun SettingsRoute(
         onShowWorkshopContactOnInvoiceChange =
             viewModel::setShowWorkshopContactOnInvoice,
         onMonthlyGoalChange = viewModel::setMonthlyGoal,
+        onStampTextChange = viewModel::setStampText,
+        onSignatureTextChange = viewModel::setSignatureText,
+        onInvoiceFooterTextChange = viewModel::setInvoiceFooterText,
+        onWorkshopLogoPathChange = viewModel::setWorkshopLogoPath,
         scrollState = scrollState,
     )
 }
@@ -111,6 +115,10 @@ fun ProfileRoute(
         onShowWorkshopContactOnInvoiceChange =
             viewModel::setShowWorkshopContactOnInvoice,
         onMonthlyGoalChange = viewModel::setMonthlyGoal,
+        onStampTextChange = viewModel::setStampText,
+        onSignatureTextChange = viewModel::setSignatureText,
+        onInvoiceFooterTextChange = viewModel::setInvoiceFooterText,
+        onWorkshopLogoPathChange = viewModel::setWorkshopLogoPath,
         profileMode = true,
         onBack = onBack,
         scrollState = scrollState,
@@ -132,6 +140,10 @@ fun SettingsScreen(
     onWorkshopAddressChange: (String) -> Unit = {},
     onShowWorkshopContactOnInvoiceChange: (Boolean) -> Unit = {},
     onMonthlyGoalChange: (Long) -> Unit = {},
+    onStampTextChange: (String) -> Unit = {},
+    onSignatureTextChange: (String) -> Unit = {},
+    onInvoiceFooterTextChange: (String) -> Unit = {},
+    onWorkshopLogoPathChange: (String?) -> Unit = {},
     profileMode: Boolean = false,
     onBack: (() -> Unit)? = null,
     scrollState: ScrollState? = null,
@@ -345,6 +357,13 @@ fun SettingsScreen(
                     )
                 }
             }
+            InvoiceStampSettingsSection(
+                settings = settings,
+                onStampTextChange = onStampTextChange,
+                onSignatureTextChange = onSignatureTextChange,
+                onInvoiceFooterTextChange = onInvoiceFooterTextChange,
+                onWorkshopLogoPathChange = onWorkshopLogoPathChange,
+            )
             FormSection(title = "ظاهر و پول") {
                 WorkshopSegmentedSelector(
                     label = "تم برنامه",

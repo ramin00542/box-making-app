@@ -29,9 +29,16 @@ enum class FinancePeriod(val label: String) {
     CUSTOM("بازه دلخواه"),
 }
 
-/** خلاصه دوره: فروش، دریافتی، خرج، سود خالص و مانده طلب. */
+/**
+ * خلاصه دوره: فروش، دریافتی، خرج، سود خالص و مانده طلب.
+ * [sales] فروش خالص دوره است، یعنی فروش فاکتورهای صادرشده منهای
+ * [returnsToman] برگشت‌های همان دوره؛ سود خالص هم از همین فروش
+ * خالص حساب می‌شود.
+ */
 data class FinanceSummary(
     val sales: Long = 0,
+    /** جمع برگشت از فروش دوره؛ از فروش و سود خالص دوره کم شده است. */
+    val returnsToman: Long = 0,
     val received: Long = 0,
     val expenses: Long = 0,
     val generalExpenses: Long = 0,
@@ -68,6 +75,8 @@ data class FinancePeriodComparison(
     val salesChangePercent: Double?,
     val expensesChangePercent: Double?,
     val receivedChangePercent: Double?,
+    /** تغییر برگشت از فروش دوره نسبت به دوره قبل؛ افزایشش خوب نیست. */
+    val returnsChangePercent: Double? = null,
 )
 
 /**

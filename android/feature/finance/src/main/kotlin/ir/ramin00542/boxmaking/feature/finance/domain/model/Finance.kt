@@ -275,6 +275,13 @@ data class FinanceData(
     val invoices: List<FinanceInvoice> = emptyList(),
     val items: List<FinanceInvoiceItem> = emptyList(),
     val payments: List<FinancePayment> = emptyList(),
+    /**
+     * برگشت‌های از فروش؛ جدول sales_returns. مدل [SalesReturn]
+     * همان مدل بخش کارگاه است و مبلغش amountToman و تاریخ
+     * برگشتش returnedAt است؛ برگشت هر دوره از فروش و سود خالص
+     * همان دوره کم می‌شود، نه دوره صدور فاکتور اصلی.
+     */
+    val returns: List<SalesReturn> = emptyList(),
     val customerOptions: List<FinanceLinkOption> = emptyList(),
     val templateOptions: List<FinanceLinkOption> = emptyList(),
     val invoiceOptions: List<FinanceLinkOption> = emptyList(),

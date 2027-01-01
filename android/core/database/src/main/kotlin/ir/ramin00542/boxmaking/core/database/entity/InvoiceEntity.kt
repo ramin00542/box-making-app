@@ -80,6 +80,8 @@ data class InvoiceEntity(
     val printNotes: String? = null,
     /** پوشه فاکتور؛ null یعنی بدون پوشه. */
     val folderId: Long? = null,
+    /** وضعیت تحویل سفارش: not_sent یا sent؛ جدا از وضعیت ارسال سند. */
+    @ColumnInfo(defaultValue = "'not_sent'") val handoverStatus: String = "not_sent",
 )
 
 /**

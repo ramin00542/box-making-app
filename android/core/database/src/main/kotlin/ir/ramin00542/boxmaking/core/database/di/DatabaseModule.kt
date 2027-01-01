@@ -18,6 +18,8 @@ import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceFolderDao
+import ir.ramin00542.boxmaking.core.database.dao.LedgerDao
+import ir.ramin00542.boxmaking.core.database.dao.WorkshopDao
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_2_3
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_3_4
@@ -28,6 +30,7 @@ import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_6_7
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_7_8
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_8_9
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_9_10
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_10_11
 import javax.inject.Singleton
 
 @Module
@@ -53,6 +56,7 @@ object DatabaseModule {
                 MIGRATION_7_8,
                 MIGRATION_8_9,
                 MIGRATION_9_10,
+                MIGRATION_10_11,
             )
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -152,4 +156,12 @@ object DatabaseModule {
     @Provides
     fun provideCustomOptionDao(database: BoxMakingDatabase): CustomOptionDao =
         database.customOptionDao()
+
+    @Provides
+    fun provideWorkshopDao(database: BoxMakingDatabase): WorkshopDao =
+        database.workshopDao()
+
+    @Provides
+    fun provideLedgerDao(database: BoxMakingDatabase): LedgerDao =
+        database.ledgerDao()
 }

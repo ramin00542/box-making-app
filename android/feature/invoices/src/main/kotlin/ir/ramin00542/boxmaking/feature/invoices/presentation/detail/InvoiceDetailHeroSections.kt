@@ -24,6 +24,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalWorkshopName
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
@@ -187,6 +188,7 @@ internal fun InvoiceDetailDocumentSection(
     invoice: Invoice,
     isBusy: Boolean,
     onSetDeliveryStatus: (DeliveryStatus) -> Unit,
+    onSetHandoverStatus: (HandoverStatus) -> Unit = {},
 ) {
     FormSection(title = "مشخصات سند") {
         val workshopName = LocalWorkshopName.current
@@ -249,6 +251,22 @@ internal fun InvoiceDetailDocumentSection(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        // وضعیت تحویل سند به مشتری، کنار وضعیت ارسال و با هر سه
+        // گزینه روشن؛ انتخاب همان لحظه ذخیره می‌شود.
+        WorkshopSegmentedSelector(
+            label = "وضعیت تحویل",
+            options = HandoverStatus.entries.map { it.label },
+            selectedIndex =
+                HandoverStatus.entries.indexOf(invoice.handoverStatus),
+            enabled = !isBusy,
+            helper = "تحویل سند به مشتری؛ ارسال شده یا حضوری",
+            onSelectIndex = { index ->
+                val target = HandoverStatus.entries[index]
+                if (target != invoice.handoverStatus) {
+                    onSetHandoverStatus(target)
+                }
+            },
+        )
         if (!invoice.printNotes.isNullOrBlank()) {
             KpiRow(label = "توضیحات چاپی", value = invoice.printNotes)
         }

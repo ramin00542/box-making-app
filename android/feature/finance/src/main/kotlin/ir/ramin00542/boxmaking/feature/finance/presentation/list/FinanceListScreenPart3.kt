@@ -363,6 +363,10 @@ internal fun KpiSection(uiState: FinanceUiState) {
         comparison.receivedChangePercent,
         increaseIsGood = true,
     )
+    val returnsStatus = trendStatus(
+        comparison.returnsChangePercent,
+        increaseIsGood = false,
+    )
     Column(
         modifier = Modifier.testTag(FinanceListTestTags.SUMMARY),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -372,7 +376,7 @@ internal fun KpiSection(uiState: FinanceUiState) {
             title = "خلاصه ${uiState.range.label}",
             subtitle = "تغییر هر عدد نسبت به " +
                 comparison.previousRange.label +
-                " است؛ فروش و سود بدون مالیات و هزینه اضافی است؛ " +
+                " است؛ فروش و سود پس از کسر برگشت و بدون مالیات و هزینه اضافی است؛ " +
                 "درصد سود خالص از فروش: " +
                 FinanceCalculator.formatProfitPercent(
                     summary.profitPercentBasisPoints,
@@ -397,6 +401,13 @@ internal fun KpiSection(uiState: FinanceUiState) {
                     changePercent = comparison.salesChangePercent,
                     statusLabel = salesStatus.first,
                     statusPositive = salesStatus.second,
+                ),
+                KpiMetric(
+                    label = "برگشت از فروش",
+                    valueToman = summary.returnsToman,
+                    changePercent = comparison.returnsChangePercent,
+                    statusLabel = returnsStatus.first,
+                    statusPositive = returnsStatus.second,
                 ),
                 KpiMetric(
                     label = "کل خرج‌ها",

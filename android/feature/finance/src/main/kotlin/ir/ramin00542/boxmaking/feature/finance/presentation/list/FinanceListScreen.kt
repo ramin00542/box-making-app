@@ -152,6 +152,7 @@ fun FinanceListRoute(
     onAddExpense: () -> Unit,
     onOpenExpense: (Long) -> Unit,
     onOpenInvoice: (Long) -> Unit,
+    onOpenWorkshop: () -> Unit = {},
     listState: LazyListState? = null,
     viewModel: FinanceListViewModel = hiltViewModel(),
 ) {
@@ -166,6 +167,7 @@ fun FinanceListRoute(
         onAddExpense = onAddExpense,
         onOpenExpense = onOpenExpense,
         onOpenInvoice = onOpenInvoice,
+        onOpenWorkshop = onOpenWorkshop,
         onPeriodChange = viewModel::onPeriodChange,
         onCustomFromChange = viewModel::onCustomFromChange,
         onCustomToChange = viewModel::onCustomToChange,

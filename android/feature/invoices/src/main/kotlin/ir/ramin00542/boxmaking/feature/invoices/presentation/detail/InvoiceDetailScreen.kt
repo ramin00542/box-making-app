@@ -137,6 +137,7 @@ fun InvoiceDetailRoute(
         onIssueInvoice = viewModel::onIssueInvoice,
         onRevertToProforma = viewModel::onRevertToProforma,
         onSetDeliveryStatus = viewModel::onSetDeliveryStatus,
+        onSetHandoverStatus = viewModel::onSetHandoverStatus,
         onReceiptPhotoPathChange = viewModel::onReceiptPhotoPathChange,
         onDelete = viewModel::onDelete,
         onConfirmCreditReversal =

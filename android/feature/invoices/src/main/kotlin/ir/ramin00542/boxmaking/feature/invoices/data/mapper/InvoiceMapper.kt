@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoiceExtraChargeEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceExtraCharge
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
@@ -49,6 +50,7 @@ fun InvoiceEntity.toDomain(
     surchargeBasisPoints = surchargeBasisPoints,
     surchargeAmount = surchargeAmount,
     deliveryStatus = DeliveryStatus.fromValue(deliveryStatus),
+    handoverStatus = HandoverStatus.fromValue(handoverStatus),
     receiptPhotoPath = receiptPhotoPath,
     issuedConfirmedAt = issuedConfirmedAt,
     payments = payments,
@@ -94,6 +96,7 @@ fun Invoice.toEntity(): InvoiceEntity = InvoiceEntity(
     surchargeBasisPoints = surchargeBasisPoints,
     surchargeAmount = surchargeAmount,
     deliveryStatus = deliveryStatus.value,
+    handoverStatus = handoverStatus.value,
     receiptPhotoPath = receiptPhotoPath,
     issuedConfirmedAt = issuedConfirmedAt,
     lastPaymentType = lastPaymentType?.value,

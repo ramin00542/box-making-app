@@ -221,6 +221,162 @@ internal fun invoiceDocumentSummaryGroups(
         )
     }
 
+    // ---- توضیح ثابت و مهر و امضا زیر سند، پیش از پانویس برنامه؛
+    // متن بلند قطعه‌قطعه رسم می‌شود تا در PDF بریده نشود.
+    val footerEntries = invoiceStampSignatureFooter(settings)
+    if (footerEntries.isNotEmpty()) {
+        val footerTextPaint = paint(fonts.regular, 12f, Print.ink)
+        val footerLabelPaint = paint(fonts.extraBold, 12.5f, Print.olive)
+        groups += DocGroup(
+            listOf(
+                spacerRow(14f),
+                DocRow(10f) { canvas, top ->
+                    canvas.drawLine(
+                        MARGIN,
+                        top,
+                        PAGE_WIDTH - MARGIN,
+                        top,
+                        linePaint(1.1f),
+                    )
+                },
+            ),
+        )
+        // توضیح ثابت تمام‌عرض زیر سند.
+        footerEntries.firstOrNull { it.label == "توضیح ثابت" }
+            ?.let { entry ->
+                val lines = wrapText(
+                    entry.text,
+                    footerTextPaint,
+                    CONTENT_WIDTH,
+                )
+                val rows = mutableListOf<DocRow>()
+                lines.chunked(30).forEachIndexed { chunkIndex, chunk ->
+                    val chunkHeight = chunk.size * 18f +
+                        if (chunkIndex == 0) 22f else 0f
+                    rows += DocRow(chunkHeight) { canvas, top ->
+                        var baseline = top + 14f
+                        if (chunkIndex == 0) {
+                            canvas.drawText(
+                                entry.label,
+                                PAGE_WIDTH - MARGIN,
+                                baseline,
+                                footerLabelPaint,
+                            )
+                            baseline += 22f
+                        }
+                        chunk.forEach { line ->
+                            if (line.isNotEmpty()) {
+                                canvas.drawText(
+                                    line,
+                                    PAGE_WIDTH - MARGIN,
+                                    baseline,
+                                    footerTextPaint,
+                                )
+                            }
+                            baseline += 18f
+                        }
+                    }
+                }
+                groups += DocGroup(rows, keepTogether = false)
+            }
+        // مهر و امضا کنار هم: مهر راست و امضا چپ، هر کدام در ستون
+        // خودش؛ فقط یکی باشد تمام‌عرض می‌آید تا جای خالی نماند.
+        val stampSignature = footerEntries.filter {
+            it.label == "مهر" || it.label == "امضا"
+        }
+        if (stampSignature.size == 2) {
+            val columnWidth = (CONTENT_WIDTH - 24f) / 2
+            val columns = stampSignature.map { entry ->
+                entry to wrapText(entry.text, footerTextPaint, columnWidth)
+            }
+            val lineCount = columns.maxOf { it.second.size }
+            val rows = mutableListOf<DocRow>()
+            rows += spacerRow(10f)
+            (0 until lineCount).chunked(30)
+                .forEachIndexed { chunkIndex, indices ->
+                    val chunkHeight = indices.size * 18f +
+                        if (chunkIndex == 0) 22f else 0f
+                    rows += DocRow(chunkHeight) { canvas, top ->
+                        var baseline = top + 14f
+                        if (chunkIndex == 0) {
+                            columns.forEachIndexed { columnIndex, (entry, _) ->
+                                val rightEdge = if (columnIndex == 0) {
+                                    PAGE_WIDTH - MARGIN
+                                } else {
+                                    MARGIN + columnWidth
+                                }
+                                canvas.drawText(
+                                    entry.label,
+                                    rightEdge,
+                                    baseline,
+                                    footerLabelPaint,
+                                )
+                            }
+                            baseline += 22f
+                        }
+                        indices.forEach { lineIndex ->
+                            columns.forEachIndexed { columnIndex, (_, lines) ->
+                                val line = lines.getOrNull(lineIndex)
+                                if (!line.isNullOrEmpty()) {
+                                    val rightEdge = if (columnIndex == 0) {
+                                        PAGE_WIDTH - MARGIN
+                                    } else {
+                                        MARGIN + columnWidth
+                                    }
+                                    canvas.drawText(
+                                        line,
+                                        rightEdge,
+                                        baseline,
+                                        footerTextPaint,
+                                    )
+                                }
+                            }
+                            baseline += 18f
+                        }
+                    }
+                }
+            groups += DocGroup(rows, keepTogether = false)
+        } else {
+            stampSignature.forEach { entry ->
+                val lines = wrapText(
+                    entry.text,
+                    footerTextPaint,
+                    CONTENT_WIDTH,
+                )
+                val rows = mutableListOf<DocRow>()
+                rows += spacerRow(10f)
+                lines.chunked(30).forEachIndexed { chunkIndex, chunk ->
+                    val chunkHeight = chunk.size * 18f +
+                        if (chunkIndex == 0) 22f else 0f
+                    rows += DocRow(chunkHeight) { canvas, top ->
+                        var baseline = top + 14f
+                        if (chunkIndex == 0) {
+                            canvas.drawText(
+                                entry.label,
+                                PAGE_WIDTH - MARGIN,
+                                baseline,
+                                footerLabelPaint,
+                            )
+                            baseline += 22f
+                        }
+                        chunk.forEach { line ->
+                            if (line.isNotEmpty()) {
+                                canvas.drawText(
+                                    line,
+                                    PAGE_WIDTH - MARGIN,
+                                    baseline,
+                                    footerTextPaint,
+                                )
+                            }
+                            baseline += 18f
+                        }
+                    }
+                }
+                groups += DocGroup(rows, keepTogether = false)
+            }
+        }
+    }
+
     // ---- پانویس خود برنامه
     val footerPaint = paint(
         fonts.regular,

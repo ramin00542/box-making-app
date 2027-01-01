@@ -10,6 +10,7 @@ import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.designsystem.component.deleteWorkshopPhotoFile
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.HandoverStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
@@ -28,9 +29,11 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentResu
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RecordPaymentUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RevertInvoiceToProformaUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetDeliveryStatusUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetHandoverStatusUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetInvoiceStatusUseCase
-import ir.ramin00542.boxmaking.feature.finance.domain.model.InvoiceProfit
 import ir.ramin00542.boxmaking.feature.finance.domain.usecase.ObserveInvoiceProfitUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceLedgerDocumentsUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.invoiceHasLedgerDocument
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.SetReceiptPhotoPathUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,31 +46,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-data class InvoiceDetailUiState(
-    val isLoading: Boolean = true,
-    val invoice: Invoice? = null,
-    val paymentText: String = "",
-    val paymentType: PaymentType = PaymentType.CASH,
-    val checkNumber: String = "",
-    val checkDueAtMillis: Long? = null,
-    val paymentError: String? = null,
-    val checkNumberError: String? = null,
-    val checkDueError: String? = null,
-    val paymentDone: Boolean = false,
-    /** بستانکاری با تأیید کاربر اعمال شد؛ پیامش جدا از پرداخت عادی است. */
-    val creditDone: Boolean = false,
-    /** خطای کارهای سند (صدور، برگرداندن، ارسال، عکس) برای نمایش در صفحه. */
-    val actionError: String? = null,
-    val isDeleted: Boolean = false,
-    /** برنامه برگشت بستانکاری حذف منتظر تأیید کاربر. */
-    val pendingCreditReversal:
-        ir.ramin00542.boxmaking.feature.invoices.domain.model
-            .CreditReversalPlan? = null,
-    /** سود این فاکتور از حساب کارگاه؛ پیش‌فاکتور و لغوشده null است. */
-    val profit: InvoiceProfit? = null,
-    val isBusy: Boolean = false,
-)
 
 @HiltViewModel
 class InvoiceDetailViewModel @Inject constructor(
@@ -82,12 +60,14 @@ class InvoiceDetailViewModel @Inject constructor(
     private val issueInvoice: IssueInvoiceUseCase,
     private val revertToProforma: RevertInvoiceToProformaUseCase,
     private val setDeliveryStatus: SetDeliveryStatusUseCase,
+    private val setHandoverStatus: SetHandoverStatusUseCase,
     private val setReceiptPhotoPath: SetReceiptPhotoPathUseCase,
     private val deleteInvoice: DeleteInvoiceUseCase,
     observeInvoiceFolders: ObserveInvoiceFoldersUseCase,
     private val moveInvoiceToFolder: MoveInvoiceToFolderUseCase,
     private val createInvoiceFolder: CreateInvoiceFolderUseCase,
     observeInvoiceProfit: ObserveInvoiceProfitUseCase,
+    observeLedgerDocuments: ObserveInvoiceLedgerDocumentsUseCase,
     private val settingsRepository: SettingsRepository,
     private val application: Application,
 ) : ViewModel() {
@@ -145,9 +125,24 @@ class InvoiceDetailViewModel @Inject constructor(
     val uiState: StateFlow<InvoiceDetailUiState> = combine(
         observeInvoice(invoiceId),
         observeInvoiceProfit(invoiceId),
+        // سند دفتر داشتن فاکتور برای هشدار پیش از حذف؛ حذف را نمی‌بندد.
+        observeLedgerDocuments(),
         local,
-    ) { invoice, profit, localState ->
-        localState.copy(isLoading = false, invoice = invoice, profit = profit)
+    ) { invoice, profit, ledgerDocuments, localState ->
+        localState.copy(
+            isLoading = false,
+            invoice = invoice,
+            profit = profit,
+            hasLedgerDocument = invoiceHasLedgerDocument(
+                invoiceId = invoiceId,
+                customerName = invoice?.customerLabel
+                    ?: invoice?.customerName,
+                salesReturnInvoiceIds =
+                    ledgerDocuments.salesReturnInvoiceIds,
+                manualLedgerPersonNames =
+                    ledgerDocuments.manualLedgerPersonNames,
+            ),
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -402,6 +397,12 @@ class InvoiceDetailViewModel @Inject constructor(
     fun onSetDeliveryStatus(status: DeliveryStatus) {
         runAction("تغییر وضعیت ارسال انجام نشد؛ سند پیش‌نویس یا لغوشده ارسال‌شده نمی‌شود.") {
             setDeliveryStatus(invoiceId, status)
+        }
+    }
+
+    fun onSetHandoverStatus(status: HandoverStatus) {
+        runAction("تغییر وضعیت تحویل انجام نشد.") {
+            setHandoverStatus(invoiceId, status)
         }
     }
 

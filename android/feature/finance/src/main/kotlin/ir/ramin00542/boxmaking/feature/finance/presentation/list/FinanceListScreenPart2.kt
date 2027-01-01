@@ -55,6 +55,7 @@ fun FinanceListScreen(
     onAddExpense: () -> Unit,
     onOpenExpense: (Long) -> Unit,
     onOpenInvoice: (Long) -> Unit = {},
+    onOpenWorkshop: () -> Unit = {},
     onPeriodChange: (FinancePeriod) -> Unit = {},
     onCustomFromChange: (Long?) -> Unit = {},
     onCustomToChange: (Long?) -> Unit = {},
@@ -203,6 +204,15 @@ fun FinanceListScreen(
                 item(key = "summary-extra") {
                     SummaryExtraCard(uiState = uiState)
                 }
+                item(key = "workshop-entry") {
+                    PrimaryPillButton(
+                        text = "تأمین‌کننده و خرید و موجودی مواد و برگشت از فروش",
+                        onClick = onOpenWorkshop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                    )
+                }
                 item(key = "chart") {
                     MonthlyChart(points = uiState.monthlyPoints)
                 }
@@ -287,6 +297,21 @@ fun FinanceListScreen(
                             onClick = { onOpenInvoice(profit.invoiceId) },
                         )
                     }
+                }
+                // گزارش‌های برتر کنار کارت‌های سود موجود؛ هیچ بخشی
+                // حذف نشده و داده همان customerProfits و
+                // templateProfits وضعیت صفحه است.
+                item(key = "top-customers") {
+                    TopCustomersCard(
+                        customerProfits = uiState.customerProfits,
+                        unit = unit,
+                    )
+                }
+                item(key = "top-templates") {
+                    TopTemplatesCard(
+                        templateProfits = uiState.templateProfits,
+                        unit = unit,
+                    )
                 }
                 if (uiState.customerProfits.isNotEmpty()) {
                     item(key = "customer-profit-title") {

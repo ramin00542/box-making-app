@@ -1,8 +1,10 @@
 package ir.ramin00542.boxmaking.feature.finance.data.repository
 
 import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
+import ir.ramin00542.boxmaking.core.database.dao.WorkshopDao
 import ir.ramin00542.boxmaking.core.database.entity.DEFAULT_EXPENSE_CATEGORIES
 import ir.ramin00542.boxmaking.core.database.entity.ExpenseCategoryEntity
+import ir.ramin00542.boxmaking.core.database.entity.SalesReturnEntity
 import ir.ramin00542.boxmaking.feature.finance.data.mapper.toDomain
 import ir.ramin00542.boxmaking.feature.finance.data.mapper.toEntity
 import ir.ramin00542.boxmaking.feature.finance.data.mapper.toFinanceInvoice
@@ -13,6 +15,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpenseCategory
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
+import ir.ramin00542.boxmaking.feature.finance.domain.model.SalesReturn
 import ir.ramin00542.boxmaking.feature.finance.domain.repository.FinanceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -21,8 +24,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import ir.ramin00542.boxmaking.feature.finance.domain.model.recurringInstanceForCurrentMonth
 
+/**
+ * پیاده‌سازی داده حساب کارگاه.
+ *
+ * برگشت از فروش از [WorkshopDao.observeReturns] خوانده می‌شود؛
+ * قرارداد با تیم دیتابیس:
+ * `WorkshopDao` در `core.database.dao` با متد
+ * `observeReturns(): Flow<List<SalesReturnEntity>>` و
+ * `SalesReturnEntity` در `core.database.entity` از جدول
+ * `sales_returns` با `amount: Long` (تومان) و
+ * `returnedAt: Long` (میلی‌ثانیه epoch)؛ بقیه فیلدهای entity
+ * هم به همان مدل [SalesReturn] بخش کارگاه نگاشت می‌شود.
+ */
 class FinanceRepositoryImpl @Inject constructor(
     private val dao: FinanceDao,
+    private val workshopDao: WorkshopDao,
 ) : FinanceRepository {
 
     override fun observeData(): Flow<FinanceData> = combine(
@@ -33,6 +49,7 @@ class FinanceRepositoryImpl @Inject constructor(
         dao.observeInvoicePayments(),
         dao.observeCustomers(),
         dao.observeTemplates(),
+        workshopDao.observeReturns(),
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val expenses = values[0] as List<ir.ramin00542.boxmaking.core.database.entity.ExpenseEntity>
@@ -54,6 +71,8 @@ class FinanceRepositoryImpl @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val templates =
             values[6] as List<ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity>
+        @Suppress("UNCHECKED_CAST")
+        val returns = values[7] as List<SalesReturnEntity>
 
         val customerLabels = customers.associate { customer ->
             customer.id to if (customer.brand.isNullOrBlank()) {
@@ -72,6 +91,19 @@ class FinanceRepositoryImpl @Inject constructor(
             },
             items = items.map { it.toFinanceItem() },
             payments = payments.map { it.toFinancePayment() },
+            returns = returns.map { entity ->
+                SalesReturn(
+                    id = entity.id,
+                    invoiceId = entity.invoiceId,
+                    invoiceNumber = entity.invoiceNumber,
+                    customerName = entity.customerName,
+                    amountToman = entity.amount,
+                    returnedAt = entity.returnedAt,
+                    reason = entity.reason,
+                    materialId = entity.materialId,
+                    restockQuantity = entity.restockQuantity,
+                )
+            },
             customerOptions = customers.map { it.toLinkOption() },
             templateOptions = templates.map { it.toLinkOption() },
             invoiceOptions = invoices.map { invoice ->

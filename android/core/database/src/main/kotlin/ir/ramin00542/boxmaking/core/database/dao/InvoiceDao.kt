@@ -198,6 +198,18 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoice_payments ORDER BY paidAt ASC, id ASC")
     fun observeAllPayments(): Flow<List<InvoicePaymentEntity>>
 
+    /** همه سندها بدون فیلتر برای دفتر حساب شخص‌محور. */
+    @Query("SELECT * FROM invoices ORDER BY createdAt DESC, id DESC")
+    fun observeAllInvoices(): Flow<List<InvoiceEntity>>
+
+    /** همه سندها برای محاسبه مانده دفتر هنگام تسویه. */
+    @Query("SELECT * FROM invoices ORDER BY createdAt DESC, id DESC")
+    suspend fun getAllInvoices(): List<InvoiceEntity>
+
+    /** دفتر پرداخت همه سندها برای محاسبه مانده دفتر هنگام تسویه. */
+    @Query("SELECT * FROM invoice_payments ORDER BY paidAt ASC, id ASC")
+    suspend fun getAllPayments(): List<InvoicePaymentEntity>
+
     @Insert
     suspend fun insertPayment(entity: InvoicePaymentEntity): Long
 

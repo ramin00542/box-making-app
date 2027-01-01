@@ -8,6 +8,8 @@ import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceFolderDao
+import ir.ramin00542.boxmaking.core.database.dao.LedgerDao
+import ir.ramin00542.boxmaking.core.database.dao.WorkshopDao
 import ir.ramin00542.boxmaking.core.database.entity.CustomOptionEntity
 import ir.ramin00542.boxmaking.core.database.entity.CustomerEntity
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
@@ -19,6 +21,13 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoiceExtraChargeEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceFolderEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
+import ir.ramin00542.boxmaking.core.database.entity.LedgerEntryEntity
+import ir.ramin00542.boxmaking.core.database.entity.MaterialEntity
+import ir.ramin00542.boxmaking.core.database.entity.PurchaseInvoiceEntity
+import ir.ramin00542.boxmaking.core.database.entity.PurchaseItemEntity
+import ir.ramin00542.boxmaking.core.database.entity.SalesReturnEntity
+import ir.ramin00542.boxmaking.core.database.entity.SupplierEntity
+import ir.ramin00542.boxmaking.core.database.entity.SupplierPaymentEntity
 
 /**
  * دیتابیس محلی برنامه. هر ماژول تازه موجودیت خودش را اینجا اضافه می‌کند و
@@ -38,8 +47,15 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
         ExpenseCategoryEntity::class,
         CustomOptionEntity::class,
         InvoiceFolderEntity::class,
+        SupplierEntity::class,
+        MaterialEntity::class,
+        PurchaseInvoiceEntity::class,
+        PurchaseItemEntity::class,
+        SupplierPaymentEntity::class,
+        SalesReturnEntity::class,
+        LedgerEntryEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {
@@ -49,6 +65,8 @@ abstract class BoxMakingDatabase : RoomDatabase() {
     abstract fun invoiceFolderDao(): InvoiceFolderDao
     abstract fun financeDao(): FinanceDao
     abstract fun customOptionDao(): CustomOptionDao
+    abstract fun workshopDao(): WorkshopDao
+    abstract fun ledgerDao(): LedgerDao
 
     companion object {
         const val NAME = "box-making.db"
