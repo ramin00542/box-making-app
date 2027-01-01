@@ -37,8 +37,37 @@ tasks.register("checkFileSizes") {
     }
 }
 
+// نام تست واحد ناموفق در حاشیه‌نویسی GitHub دیده شود تا بدون لاگ کامل
+// هم علت قرمز شدن ساخت روشن باشد.
+tasks.register("reportUnitTestFailures") {
+    group = "verification"
+    description = "نام تست‌های واحد ناموفق را گزارش می‌کند"
+    doLast {
+        val failures = mutableListOf<String>()
+        fileTree(rootDir) {
+            include("**/build/test-results/**/TEST-*.xml")
+        }.forEach { file ->
+            val text = file.readText()
+            Regex(
+                "<testcase name=\"([^\"]+)\" classname=\"([^\"]+)\"[^>]*>" +
+                    "\\s*<(?:failure|error) message=\"([^\"]*)\"",
+            ).findAll(text).forEach { match ->
+                failures += "${match.groupValues[2]}.${match.groupValues[1]}: " +
+                    match.groupValues[3].take(300)
+            }
+        }
+        failures.forEach { failure ->
+            println("::error title=Unit test failed::$failure")
+        }
+    }
+}
+
 subprojects {
     tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
         dependsOn(rootProject.tasks.named("checkFileSizes"))
+        finalizedBy(rootProject.tasks.named("reportUnitTestFailures"))
+    }
+    tasks.matching { it.name == "test" }.configureEach {
+        finalizedBy(rootProject.tasks.named("reportUnitTestFailures"))
     }
 }
