@@ -62,6 +62,38 @@ tasks.register("reportUnitTestFailures") {
     }
 }
 
+// نام تست ابزاری ناموفق هم در حاشیه‌نویسی GitHub دیده شود؛ گزارش XML
+// تست‌های روی شبیه‌ساز در outputs/androidTest-results نوشته می‌شود.
+tasks.register("reportInstrumentedTestFailures") {
+    group = "verification"
+    description = "نام تست‌های ابزاری ناموفق را گزارش می‌کند"
+    doLast {
+        val failures = mutableListOf<String>()
+        fileTree(rootDir) {
+            include("**/build/outputs/androidTest-results/**/TEST-*.xml")
+        }.forEach { file ->
+            val text = file.readText()
+            Regex(
+                "<testcase[^>]*name=\"([^\"]+)\"[^>]*classname=\"([^\"]+)\"[^>]*>" +
+                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?",
+            ).findAll(text).forEach { match ->
+                failures += "${match.groupValues[2]}.${match.groupValues[1]}: " +
+                    match.groupValues[3].take(300)
+            }
+            Regex(
+                "<testcase[^>]*classname=\"([^\"]+)\"[^>]*name=\"([^\"]+)\"[^>]*>" +
+                    "\\s*<(?:failure|error)(?: message=\"([^\"]*)\")?",
+            ).findAll(text).forEach { match ->
+                failures += "${match.groupValues[1]}.${match.groupValues[2]}: " +
+                    match.groupValues[3].take(300)
+            }
+        }
+        failures.distinct().forEach { failure ->
+            println("::error title=Instrumented test failed::$failure")
+        }
+    }
+}
+
 subprojects {
     tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
         dependsOn(rootProject.tasks.named("checkFileSizes"))
@@ -69,5 +101,8 @@ subprojects {
     }
     tasks.matching { it.name == "test" }.configureEach {
         finalizedBy(rootProject.tasks.named("reportUnitTestFailures"))
+    }
+    tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+        finalizedBy(rootProject.tasks.named("reportInstrumentedTestFailures"))
     }
 }
