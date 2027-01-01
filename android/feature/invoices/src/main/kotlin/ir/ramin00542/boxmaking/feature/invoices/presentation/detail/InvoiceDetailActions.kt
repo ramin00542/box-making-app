@@ -26,12 +26,10 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.canAcceptPayment
 internal fun InvoiceDetailActionFab(
     invoice: Invoice,
     uiState: InvoiceDetailUiState,
-    customerInfo: InvoiceCustomerExportInfo,
     onShareClick: () -> Unit,
     onPreviewClick: () -> Unit,
     onPaymentClick: () -> Unit,
     onMarkPaidClick: () -> Unit,
-    onApplyCreditClick: () -> Unit,
     onEdit: () -> Unit,
     onSetDeliveryStatus: (DeliveryStatus) -> Unit,
     onIssueClick: () -> Unit,
@@ -50,8 +48,8 @@ internal fun InvoiceDetailActionFab(
         !hasPayments &&
         (invoice.issuedConfirmedAt != null ||
             invoice.status != InvoiceStatus.DRAFT)
-    val availableCreditForFab =
-        customerInfo.availableCreditToman ?: 0L
+    // اعمال بستانکاری فقط دکمه بدنه بخش «بستانکاری مشتری» است تا یک
+    // اقدام دو جا تکرار نشود؛ شرط نمایشش همان شرط قبلی شناور است.
     ExpandableActionFab(
         contentDescription = "اقدام‌های فاکتور",
         actions = buildList {
@@ -93,20 +91,6 @@ internal fun InvoiceDetailActionFab(
                         icon = Icons.Filled.Check,
                         enabled = !uiState.isBusy,
                         onClick = { onMarkPaidClick() },
-                    ),
-                )
-            }
-            if (availableCreditForFab > 0 &&
-                invoice.remaining > 0 &&
-                invoice.customerId != null &&
-                invoice.canAcceptPayment()
-            ) {
-                add(
-                    ExpandableFabAction(
-                        label = "اعمال بستانکاری مشتری",
-                        icon = Icons.Filled.Check,
-                        enabled = !uiState.isBusy,
-                        onClick = { onApplyCreditClick() },
                     ),
                 )
             }

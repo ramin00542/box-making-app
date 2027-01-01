@@ -462,3 +462,32 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         )
     }
 }
+
+/**
+ * مهاجرت نسخه ۹ به ۱۰: پوشه‌بندی فاکتورها. جدول `invoice_folders`
+ * با نام یکتا ساخته و ستون nullable `folderId` با کلید خارجی
+ * SET NULL به فاکتورها اضافه می‌شود؛ فاکتور قبلی بدون پوشه می‌ماند
+ * و حذف پوشه هیچ فاکتوری را حذف نمی‌کند. حذف مخرب ممنوع است.
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `invoice_folders` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_invoice_folders_name` ON `invoice_folders` (`name`)",
+        )
+        db.execSQL(
+            "ALTER TABLE `invoices` ADD COLUMN `folderId` INTEGER " +
+                "REFERENCES `invoice_folders`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE SET NULL",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_invoices_folderId` " +
+                "ON `invoices` (`folderId`)",
+        )
+    }
+}

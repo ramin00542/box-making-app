@@ -290,6 +290,7 @@ internal fun MonthlyGoalDialog(
             }
             WorkshopTextField(
                 label = "مبلغ هدف (${unit.label})",
+                isMoney = true,
                 value = goalText,
                 error = goalCheck?.error ?: error,
                 helper = "مثلاً هدف سود خالص همین ماه شمسی را بنویس.",

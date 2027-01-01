@@ -4,6 +4,7 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.nearestValidRialAmounts
+import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.overpaymentExcessToman
 import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.paymentButtonState
 import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.rialMultipleOfTenError
 import org.junit.Assert.assertEquals
@@ -13,6 +14,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaymentRecordStateTest {
+
+    @Test
+    fun `overpayment excess is payment minus remaining at least zero`() {
+        // کمتر از مانده و دقیقاً مانده اضافه‌ای ندارد.
+        assertEquals(0L, overpaymentExcessToman(400_000L, 1_000_000L))
+        assertEquals(0L, overpaymentExcessToman(1_000_000L, 1_000_000L))
+        assertEquals(0L, overpaymentExcessToman(0L, 1_000_000L))
+        // بیشتر از مانده: دقیقاً همان اضافه بستانکاری مشتری می‌شود.
+        assertEquals(250_000L, overpaymentExcessToman(1_250_000L, 1_000_000L))
+        // مانده صفر یعنی همه پرداخت اضافه است.
+        assertEquals(500_000L, overpaymentExcessToman(500_000L, 0L))
+    }
 
     @Test
     fun `nearest valid rial amounts are the multiples of ten around`() {

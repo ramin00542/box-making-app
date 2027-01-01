@@ -6,6 +6,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
@@ -181,4 +182,34 @@ interface InvoiceRepository {
 
     /** مشتری تازه با نام تنها می‌سازد؛ نام خالی null برمی‌گرداند. */
     suspend fun addQuickCustomer(name: String): InvoiceCustomerOption?
+
+    /** همه پوشه‌های فاکتور با شمار فاکتور هر پوشه، به ترتیب ساخت. */
+    fun observeInvoiceFolders(): Flow<List<InvoiceFolder>> =
+        flowOf(emptyList())
+
+    /**
+     * ساخت پوشه با نام دلخواه؛ null یعنی ساخته شد و متن یعنی خطای
+     * روشن فارسی (نام خالی یا تکراری) و چیزی ساخته نشده است.
+     */
+    suspend fun createInvoiceFolder(name: String): String? =
+        "ساخت پوشه در این نسخه انجام نشد."
+
+    /** تغییر نام پوشه؛ قرارداد خطا مثل [createInvoiceFolder] است. */
+    suspend fun renameInvoiceFolder(id: Long, name: String): String? =
+        "تغییر نام پوشه در این نسخه انجام نشد."
+
+    /**
+     * حذف پوشه؛ فاکتورهای داخلش حذف نمی‌شوند و بدون پوشه می‌شوند.
+     * false یعنی پوشه پیدا نشد.
+     */
+    suspend fun deleteInvoiceFolder(id: Long): Boolean = false
+
+    /**
+     * انتقال فاکتور به پوشه یا بیرون آوردن از پوشه با [folderId]
+     * خالی. false یعنی فاکتور یا پوشه پیدا نشد و انتقالی انجام نشد.
+     */
+    suspend fun moveInvoiceToFolder(
+        invoiceId: Long,
+        folderId: Long?,
+    ): Boolean = false
 }

@@ -42,7 +42,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
@@ -134,14 +133,14 @@ fun InvoicePreviewDialog(
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
-            CollapsibleChrome {
+            // سربرگ پیش‌نمایش ثابت بالای سند است و جمع نمی‌شود؛
+            // سند زیر آن اسکرول می‌شود و بریده نمی‌شود.
             CurvedHeader(
                 pill = true,
                 title = "پیش‌نمایش ${invoice.type.label}",
                 subtitle = "همان چیزی که مشتری می‌بیند",
                 onBack = onDismiss,
             )
-            }
             Spacer(modifier = Modifier.height(14.dp))
             Box(modifier = Modifier.weight(1f)) {
             Column(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
@@ -136,8 +136,13 @@ fun TemplateEditScreen(
         )
     }
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست
+    // و محتوا زیر آن بریده نمی‌شود.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         CurvedHeader(
             title = if (uiState.isNew) "قالب برش تازه" else "ویرایش قالب",
             subtitle = "مشخصات، ابعاد و محل نگهداری قالب",
@@ -148,11 +153,12 @@ fun TemplateEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
 
         if (uiState.isLoading) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
@@ -163,7 +169,8 @@ fun TemplateEditScreen(
         if (uiState.notFound) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .height(420.dp)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -179,8 +186,7 @@ fun TemplateEditScreen(
         }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(
                     horizontal = WorkshopSpacing.ScreenHorizontal,
                     vertical = WorkshopSizes.SectionGap,

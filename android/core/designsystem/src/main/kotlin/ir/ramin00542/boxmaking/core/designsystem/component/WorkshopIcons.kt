@@ -127,4 +127,15 @@ object WorkshopIcons {
         moveTo(12f, 11.5f)
         lineTo(12f, 20.5f)
     }
+
+    /** پوشه فاکتورها. */
+    val Folder: ImageVector = lineIcon("WorkshopFolder") {
+        moveTo(3.5f, 6.5f)
+        lineTo(9f, 6.5f)
+        lineTo(11f, 9f)
+        lineTo(20.5f, 9f)
+        lineTo(20.5f, 18.5f)
+        lineTo(3.5f, 18.5f)
+        close()
+    }
 }

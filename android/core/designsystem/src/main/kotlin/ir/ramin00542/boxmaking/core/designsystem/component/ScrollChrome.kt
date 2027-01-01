@@ -51,6 +51,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -229,7 +233,8 @@ fun FloatingSaveButton(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (!errorText.isNullOrBlank()) {
@@ -256,8 +261,10 @@ fun FloatingSaveButton(
             state = state,
             onClick = onClick,
             enabled = enabled,
+            // قرص شناور جمع‌وجور پایین چپ مثل دکمه +، نه نوار
+            // پهن چسبیده روی محتوا؛ متن ذخیره کامل دیده می‌شود.
             modifier = Modifier
-                .fillMaxWidth()
+                .widthIn(min = 168.dp)
                 .shadow(14.dp, RoundedCornerShape(50), clip = false),
         )
     }
@@ -269,211 +276,4 @@ fun FloatingSaveButton(
  * آن و فاصله امن؛ آخرین کارت فرم و دکمه‌های انتخاب عکسش کامل
  * بالای دکمه ذخیره دیده می‌شوند و زیر آن نمی‌افتند.
  */
-val FloatingSaveBottomPadding = 148.dp
-
-/** یک اقدام دکمه شناور بازشونده جزئیات. */
-data class ExpandableFabAction(
-    val label: String,
-    val icon: ImageVector,
-    val onClick: () -> Unit,
-    val enabled: Boolean = true,
-    val isDanger: Boolean = false,
-    val isPrimary: Boolean = false,
-)
-
-/**
- * دکمه شناور بازشونده مشترک جزئیات مشتری و فاکتور، سمت چپ پایین صفحه:
- * یک بار زدن همه اقدام‌ها را به صورت قرص‌های نوشته‌دار بالای دکمه باز
- * می‌کند و دوباره زدن (یا برگشت یا زدن هر اقدام) آن را می‌بندد. هیچ
- * اقدامی حذف نمی‌شود؛ فهرست اقدام‌ها اگر بلند باشد خودش اسکرول می‌شود
- * و از صفحه بیرون نمی‌زند. روی محتوا شناور است و قاب سیاه ندارد؛
- * صفحه باید پدینگ پایین کافی داشته باشد تا آخرین محتوا زیر آن نرود.
- * در راست‌چین، سمت چپ فیزیکی یعنی BottomEnd.
- */
-@Composable
-fun ExpandableActionFab(
-    actions: List<ExpandableFabAction>,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    BackHandler(enabled = expanded) { expanded = false }
-    if (actions.isEmpty()) return
-    Box(modifier = modifier.fillMaxSize()) {
-        if (expanded) {
-            // لمس بیرون اقدام‌ها فقط آن‌ها را می‌بندد و به محتوا نمی‌رسد
-            // تا کلیک اتفاقی روی کارت زیر آن ثبت نشود. پوشش شفاف است و
-            // نوار یا پرده سیاه روی صفحه نمی‌اندازد.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics {
-                        role = Role.Button
-                        this.contentDescription = "بستن اقدام‌ها"
-                    }
-                    .clickable { expanded = false },
-            )
-        }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    start = WorkshopSizes.ScreenPadding,
-                    end = WorkshopSizes.ScreenPadding,
-                    bottom = 14.dp,
-                ),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(
-                    animationSpec = WorkshopMotion.sectionSpec(),
-                    expandFrom = Alignment.Bottom,
-                ) + fadeIn(animationSpec = WorkshopMotion.sectionSpec()),
-                exit = shrinkVertically(
-                    animationSpec = WorkshopMotion.sectionSpec(),
-                    shrinkTowards = Alignment.Bottom,
-                ) + fadeOut(animationSpec = WorkshopMotion.sectionSpec()),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 430.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    actions.forEach { action ->
-                        ExpandableFabActionPill(
-                            action = action,
-                            onClick = {
-                                expanded = false
-                                action.onClick()
-                            },
-                        )
-                    }
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .shadow(14.dp, CircleShape, clip = false)
-                    .clip(CircleShape)
-                    .background(WorkshopColors.KraftGradient)
-                    .border(0.75.dp, WorkshopColors.GlassBorder, CircleShape)
-                    .semantics {
-                        role = Role.Button
-                        this.contentDescription = contentDescription
-                        stateDescription =
-                            if (expanded) "اقدام‌ها باز است" else "اقدام‌ها بسته است"
-                    }
-                    .clickable(enabled = enabled) { expanded = !expanded },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (expanded) {
-                        Icons.Filled.Close
-                    } else {
-                        Icons.Filled.Add
-                    },
-                    contentDescription = null,
-                    tint = WorkshopColors.OnKraft,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .rotate(if (expanded) 90f else 0f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpandableFabActionPill(
-    action: ExpandableFabAction,
-    onClick: () -> Unit,
-) {
-    val container = when {
-        action.isPrimary -> WorkshopColors.Kraft
-        action.isDanger -> WorkshopColors.DangerSoft
-        else -> WorkshopColors.Surface
-    }
-    val content = when {
-        action.isPrimary -> WorkshopColors.OnKraft
-        action.isDanger -> WorkshopColors.Danger
-        else -> WorkshopColors.Ink
-    }
-    Row(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 168.dp)
-            .shadow(10.dp, RoundedCornerShape(50), clip = false)
-            .clip(RoundedCornerShape(50))
-            .background(container)
-            .border(
-                1.dp,
-                if (action.isPrimary) Color.Transparent else WorkshopColors.Line,
-                RoundedCornerShape(50),
-            )
-            .semantics {
-                role = Role.Button
-                contentDescription = action.label
-            }
-            .clickable(enabled = action.enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(21.dp),
-        )
-        Text(
-            text = action.label,
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.width(2.dp))
-    }
-}
-
-/**
- * دکمه آیکونی کوچک کارت‌های فهرست با هدف لمسی ۴۸؛ برای ویرایش و حذف
- * کارت مشتری و مانند آن تا در همه فهرست‌ها یکدست باشد.
- */
-@Composable
-fun WorkshopCardIconButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = WorkshopColors.Muted,
-    enabled: Boolean = true,
-) {
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = description
-            }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-/** فاصله امن پایین محتوا زیر دکمه شناور بازشونده. */
-val ExpandableFabBottomPadding = 92.dp
+val FloatingSaveBottomPadding = 132.dp

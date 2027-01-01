@@ -382,6 +382,8 @@ data class Invoice(
      * همین فهرست می‌کند.
      */
     val extraCharges: List<InvoiceExtraCharge> = emptyList(),
+    /** پوشه فاکتور؛ null یعنی بدون پوشه. */
+    val folderId: Long? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {

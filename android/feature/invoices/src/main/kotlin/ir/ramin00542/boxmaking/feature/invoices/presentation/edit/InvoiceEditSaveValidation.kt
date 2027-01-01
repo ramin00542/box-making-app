@@ -207,6 +207,8 @@ internal fun prepareInvoiceForSave(
         deliveryStatus = state.deliveryStatus,
         receiptPhotoPath = state.receiptPhotoPath,
         issuedConfirmedAt = existing?.issuedConfirmedAt,
+        // ویرایش سند پوشه‌اش را عوض نمی‌کند؛ انتقال از فهرست است.
+        folderId = existing?.folderId,
         isSample = existing?.isSample ?: false,
         items = items,
         createdAt = existing?.createdAt ?: 0,

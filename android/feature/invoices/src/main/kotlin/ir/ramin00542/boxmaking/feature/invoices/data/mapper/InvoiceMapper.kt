@@ -69,6 +69,7 @@ fun InvoiceEntity.toDomain(
     vatAmount = vatAmount,
     printNotes = printNotes,
     extraCharges = extraCharges,
+    folderId = folderId,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -113,6 +114,7 @@ fun Invoice.toEntity(): InvoiceEntity = InvoiceEntity(
     vatBasisPoints = vatBasisPoints,
     vatAmount = vatAmount,
     printNotes = printNotes,
+    folderId = folderId,
 )
 
 fun InvoiceItemEntity.toDomain(): InvoiceItem = InvoiceItem(

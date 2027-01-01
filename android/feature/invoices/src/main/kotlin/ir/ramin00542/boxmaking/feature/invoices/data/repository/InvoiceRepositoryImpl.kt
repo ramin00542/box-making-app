@@ -18,6 +18,7 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerExportInfo
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceCustomerOption
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceTemplateOption
@@ -48,6 +49,8 @@ class InvoiceRepositoryImpl @Inject constructor(
         customerDao = customerDao,
         templateDao = templateDao,
     )
+
+    private val folderWriter = InvoiceFolderWriter(database, database.invoiceFolderDao())
 
     override fun observeInvoices(
         query: String,
@@ -479,4 +482,15 @@ class InvoiceRepositoryImpl @Inject constructor(
         )
         return InvoiceCustomerOption(id = id, name = cleaned, brand = null)
     }
+
+    override fun observeInvoiceFolders(): Flow<List<InvoiceFolder>> =
+        folderWriter.observeFolders()
+    override suspend fun createInvoiceFolder(name: String): String? =
+        folderWriter.createFolder(name)
+    override suspend fun renameInvoiceFolder(id: Long, name: String): String? =
+        folderWriter.renameFolder(id, name)
+    override suspend fun deleteInvoiceFolder(id: Long): Boolean =
+        folderWriter.deleteFolder(id)
+    override suspend fun moveInvoiceToFolder(invoiceId: Long, folderId: Long?): Boolean =
+        folderWriter.moveInvoice(invoiceId, folderId)
 }

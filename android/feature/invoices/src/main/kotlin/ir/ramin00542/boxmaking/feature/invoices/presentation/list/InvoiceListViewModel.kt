@@ -6,10 +6,19 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolderSelection
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.countWithoutFolder
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.filterByFolderSelection
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceType
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.CreateInvoiceFolderUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.DeleteInvoiceFolderUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.MoveInvoiceToFolderUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoiceFoldersUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveInvoicesUseCase
+import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.RenameInvoiceFolderUseCase
 import ir.ramin00542.boxmaking.feature.invoices.domain.usecase.ObserveOpenRemainingUseCase
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class InvoiceListUiState(
     val isLoading: Boolean = true,
@@ -27,6 +37,15 @@ data class InvoiceListUiState(
     val openRemaining: Long = 0,
     /** کل داده بدون جستجو و فیلتر؛ مبنای دکمه + شناور است. */
     val hasAnyData: Boolean = false,
+    /** همه پوشه‌ها با شمار فاکتور هر پوشه. */
+    val folders: List<InvoiceFolder> = emptyList(),
+    /** نمای پوشه فعلی: همه، بدون پوشه یا یک پوشه مشخص. */
+    val folderSelection: InvoiceFolderSelection =
+        InvoiceFolderSelection.All,
+    /** شمار همه فاکتورها بدون جستجو و فیلتر، برای چیپ «همه فاکتورها». */
+    val totalInvoiceCount: Int = 0,
+    /** شمار فاکتورهای بدون پوشه، برای چیپ «بدون پوشه». */
+    val noFolderInvoiceCount: Int = 0,
 )
 
 private data class InvoiceFilter(
@@ -80,6 +99,11 @@ class InvoiceListViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     observeInvoices: ObserveInvoicesUseCase,
     observeOpenRemaining: ObserveOpenRemainingUseCase,
+    observeInvoiceFolders: ObserveInvoiceFoldersUseCase,
+    private val createInvoiceFolder: CreateInvoiceFolderUseCase,
+    private val renameInvoiceFolder: RenameInvoiceFolderUseCase,
+    private val deleteInvoiceFolder: DeleteInvoiceFolderUseCase,
+    private val moveInvoiceToFolder: MoveInvoiceToFolderUseCase,
 ) : ViewModel() {
 
     // جستجو و فیلترها در SavedStateHandle می‌مانند تا مرگ پروسه در
@@ -121,6 +145,11 @@ class InvoiceListViewModel @Inject constructor(
     private val _quickFilter = MutableStateFlow(restoredQuick)
     val quickFilter: StateFlow<InvoiceQuickFilter> = _quickFilter.asStateFlow()
 
+    // نمای پوشه هم در SavedStateHandle می‌ماند تا مرگ پروسه کاربر را
+    // بی‌صدا از داخل پوشه بیرون نیندازد.
+    private val folderSelection =
+        MutableStateFlow(restoredFolderSelection(savedStateHandle))
+
     val uiState: StateFlow<InvoiceListUiState> = combine(
         filter.flatMapLatest { current ->
             observeInvoices(current.query, current.status, current.type)
@@ -128,7 +157,21 @@ class InvoiceListViewModel @Inject constructor(
         observeOpenRemaining(),
         filter,
         observeInvoices("", null, null),
-    ) { invoices, openRemaining, current, all ->
+        combine(observeInvoiceFolders(), folderSelection) { folders, sel ->
+            folders to sel
+        },
+    ) { invoices, openRemaining, current, all, folderState ->
+        val (folders, selection) = folderState
+        // پوشه حذف‌شده نمای فهرست را قفل نمی‌کند؛ به همه برمی‌گردد.
+        val effectiveSelection = when (selection) {
+            is InvoiceFolderSelection.Folder ->
+                if (folders.any { it.id == selection.folderId }) {
+                    selection
+                } else {
+                    InvoiceFolderSelection.All
+                }
+            else -> selection
+        }
         InvoiceListUiState(
             isLoading = false,
             // فیلتر وضعیت ارسال و فیلتر سریع روی همان فهرست خوانده‌شده
@@ -143,9 +186,14 @@ class InvoiceListViewModel @Inject constructor(
                         }
                     }
                 }
-                .filterByQuickFilter(current.quickFilter),
+                .filterByQuickFilter(current.quickFilter)
+                .filterByFolderSelection(effectiveSelection),
             openRemaining = openRemaining,
             hasAnyData = all.isNotEmpty(),
+            folders = folders,
+            folderSelection = effectiveSelection,
+            totalInvoiceCount = all.size,
+            noFolderInvoiceCount = all.countWithoutFolder(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -183,11 +231,65 @@ class InvoiceListViewModel @Inject constructor(
         filter.value = filter.value.copy(quickFilter = quickFilter)
     }
 
+    fun onFolderSelectionChange(selection: InvoiceFolderSelection) {
+        savedStateHandle[KEY_FOLDER] = when (selection) {
+            InvoiceFolderSelection.All -> "all"
+            InvoiceFolderSelection.NoFolder -> "none"
+            is InvoiceFolderSelection.Folder -> selection.folderId.toString()
+        }
+        folderSelection.value = selection
+    }
+
+    /** ساخت پوشه؛ نتیجه null یعنی ساخته شد، متن یعنی خطای فارسی. */
+    fun onCreateFolder(name: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch { onResult(createInvoiceFolder(name)) }
+    }
+
+    /** تغییر نام پوشه؛ قرارداد نتیجه مثل ساخت پوشه است. */
+    fun onRenameFolder(id: Long, name: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch { onResult(renameInvoiceFolder(id, name)) }
+    }
+
+    /** حذف پوشه؛ فاکتورهای داخلش بدون پوشه می‌شوند. */
+    fun onDeleteFolder(id: Long, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val deleted = deleteInvoiceFolder(id)
+            if (deleted) {
+                onFolderSelectionChange(InvoiceFolderSelection.All)
+            }
+            onResult(deleted)
+        }
+    }
+
+    /** انتقال فاکتور به پوشه یا بیرون آوردن از پوشه با شناسه خالی. */
+    fun onMoveInvoiceToFolder(
+        invoiceId: Long,
+        folderId: Long?,
+        onResult: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onResult(moveInvoiceToFolder(invoiceId, folderId))
+        }
+    }
+
     private companion object {
         const val KEY_QUERY = "invoice_list_query"
         const val KEY_STATUS = "invoice_list_status"
         const val KEY_TYPE = "invoice_list_type"
         const val KEY_DELIVERY = "invoice_list_delivery"
         const val KEY_QUICK = "invoice_list_quick"
+        const val KEY_FOLDER = "invoice_list_folder"
     }
 }
+
+/** نمای پوشه ذخیره‌شده؛ مقدار ناشناخته یعنی همه فاکتورها. */
+private fun restoredFolderSelection(
+    savedStateHandle: SavedStateHandle,
+): InvoiceFolderSelection =
+    when (val saved = savedStateHandle.get<String>("invoice_list_folder")) {
+        null, "all" -> InvoiceFolderSelection.All
+        "none" -> InvoiceFolderSelection.NoFolder
+        else -> saved.toLongOrNull()?.let {
+            InvoiceFolderSelection.Folder(it)
+        } ?: InvoiceFolderSelection.All
+    }

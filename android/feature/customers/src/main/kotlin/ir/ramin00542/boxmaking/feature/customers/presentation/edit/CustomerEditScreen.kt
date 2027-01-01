@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -39,7 +40,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
@@ -139,8 +139,13 @@ fun CustomerEditScreen(
         )
     }
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست
+    // و محتوا زیر آن بریده نمی‌شود.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         CurvedHeader(
             title = if (uiState.isNew) "مشتری تازه" else "ویرایش مشتری",
             subtitle = "نام، برند و راه‌های تماس",
@@ -151,9 +156,8 @@ fun CustomerEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
             return@Column
@@ -161,7 +165,8 @@ fun CustomerEditScreen(
         if (uiState.notFound) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .height(420.dp)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -177,8 +182,7 @@ fun CustomerEditScreen(
         }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(
                     horizontal = WorkshopSpacing.ScreenHorizontal,
                     vertical = WorkshopSizes.SectionGap,

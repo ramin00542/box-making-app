@@ -268,6 +268,7 @@ internal fun InvoiceRowEditor(
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
                     label = "قیمت خرید واحد ($currencyLabel)",
+                    isMoney = true,
                     value = row.purchaseUnitPrice,
                     helper = "خالی یعنی ثبت نشده؛ سود نامشخص می‌ماند",
                     placeholder = "۷۰۰۰",
@@ -280,6 +281,7 @@ internal fun InvoiceRowEditor(
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
                     label = "قیمت فروش واحد ($currencyLabel) *",
+                    isMoney = true,
                     value = row.unitPrice,
                     placeholder = "۸۵۰۰",
                     keyboardType = KeyboardType.Number,
@@ -412,6 +414,7 @@ internal fun InvoiceRowEditor(
                 UnitDiscountMode.AMOUNT -> "تخفیف هر واحد ($currencyLabel)"
                 UnitDiscountMode.PERCENT -> "درصد تخفیف هر واحد (٪)"
             },
+            isMoney = row.unitDiscountMode == UnitDiscountMode.AMOUNT,
             value = row.unitDiscountText,
             helper = when (row.unitDiscountMode) {
                 UnitDiscountMode.AMOUNT ->

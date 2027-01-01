@@ -248,6 +248,8 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 accentColorArgb = settings.accentColorArgb,
                 currencyUnit = settings.currencyUnit,
+                showAmountInWords = settings.showAmountInWords,
+                amountWordsUnit = settings.amountWordsUnit,
                 workshopName = settings.workshopName,
             ) {
                 WorkshopBackground {

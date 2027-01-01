@@ -121,6 +121,7 @@ internal fun ExpenseQuickCard(
         Spacer(modifier = Modifier.height(14.dp))
         WorkshopTextField(
             label = "مبلغ (${uiState.currencyUnit.label}) *",
+            isMoney = true,
             value = uiState.amountText,
             error = amountError
                 ?: uiState.fieldErrors["amount"],

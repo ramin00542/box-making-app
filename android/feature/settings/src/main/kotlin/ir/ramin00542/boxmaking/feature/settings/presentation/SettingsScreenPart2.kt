@@ -216,3 +216,68 @@ internal fun SettingsStatusDot(text: String, color: Color) {
         )
     }
 }
+
+/**
+ * تنظیم حروف مبلغ در بخش پول: کلید نوشتن مبلغ به حروف زیر مبلغ‌ها و
+ * انتخاب واحد حروف (تومان/ریال) جدا از واحد پول برنامه؛ همان کلید و
+ * انتخاب‌گر بخش‌های دیگر تنظیمات تا ظاهر صفحه یکی بماند.
+ */
+@Composable
+internal fun AmountWordsSettings(
+    settings: AppSettings,
+    onShowAmountInWordsChange: (Boolean) -> Unit,
+    onAmountWordsUnitChange: (CurrencyUnit) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(WorkshopColors.Surface2)
+            .toggleable(
+                value = settings.showAmountInWords,
+                role = Role.Switch,
+            ) { onShowAmountInWordsChange(it) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "نوشتن مبلغ به حروف زیر مبلغ‌ها",
+                style = MaterialTheme.typography.labelLarge,
+                color = WorkshopColors.Ink,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp),
+            )
+            Switch(
+                checked = settings.showAmountInWords,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = WorkshopColors.OnKraft,
+                    checkedTrackColor = WorkshopColors.Kraft,
+                    checkedBorderColor = WorkshopColors.Kraft,
+                    uncheckedThumbColor = WorkshopColors.Muted,
+                    uncheckedTrackColor = WorkshopColors.Surface2,
+                    uncheckedBorderColor = WorkshopColors.Line,
+                ),
+            )
+        }
+        Text(
+            text = "مثل «۵۰ میلیون و ۵۲۰ هزار تومان» زیر مبلغ نوشته می‌شود",
+            style = MaterialTheme.typography.bodySmall,
+            color = WorkshopColors.Muted,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+        )
+    }
+    WorkshopSegmentedSelector(
+        label = "حروف مبلغ به",
+        selectedIndex = CurrencyUnit.entries.indexOf(settings.amountWordsUnit),
+        options = CurrencyUnit.entries.map { it.label },
+        helper = "واحد نوشته‌شدن مبلغ به حروف، جدا از واحد پول برنامه",
+        onSelectIndex = { index ->
+            onAmountWordsUnitChange(CurrencyUnit.entries[index])
+        },
+    )
+}

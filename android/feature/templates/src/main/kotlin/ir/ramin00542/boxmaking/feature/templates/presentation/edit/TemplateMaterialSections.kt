@@ -72,7 +72,7 @@ fun TemplateCellophaneSection(
         WorkshopSegmentedSelector(
             label = "سلفون",
             options = listOf("دارد", "ندارد"),
-            // ‎-1 یعنی هنوز انتخاب نشده و نشان سبز بیرون قاب است.
+            // ‎-1 یعنی هنوز انتخاب نشده و هیچ نشانی دیده نمی‌شود.
             selectedIndex = when (uiState.hasCellophane) {
                 true -> 0
                 false -> 1

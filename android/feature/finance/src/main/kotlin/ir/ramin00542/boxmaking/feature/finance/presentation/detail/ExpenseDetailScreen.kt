@@ -48,7 +48,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WORKSHOP_RECEIPT_PHOT
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -108,8 +107,13 @@ fun ExpenseDetailScreen(
     }
     val expense = uiState.expense
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست
+    // و محتوا زیر آن بریده نمی‌شود.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         CurvedHeader(
             pill = true,
             title = expense?.title ?: "خرج",
@@ -120,15 +124,14 @@ fun ExpenseDetailScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
             return@Column
         }
         if (expense == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = "این خرج پیدا نشد؛ شاید حذف شده باشد.",
                     color = WorkshopColors.Muted,
@@ -138,8 +141,7 @@ fun ExpenseDetailScreen(
         }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {

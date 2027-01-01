@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
+import ir.ramin00542.boxmaking.core.database.dao.InvoiceFolderDao
 import ir.ramin00542.boxmaking.core.database.entity.CustomOptionEntity
 import ir.ramin00542.boxmaking.core.database.entity.CustomerEntity
 import ir.ramin00542.boxmaking.core.database.entity.CuttingTemplateEntity
@@ -15,6 +16,7 @@ import ir.ramin00542.boxmaking.core.database.entity.ExpenseCategoryEntity
 import ir.ramin00542.boxmaking.core.database.entity.ExpenseEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceExtraChargeEntity
+import ir.ramin00542.boxmaking.core.database.entity.InvoiceFolderEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoiceItemEntity
 import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
 
@@ -35,14 +37,16 @@ import ir.ramin00542.boxmaking.core.database.entity.InvoicePaymentEntity
         ExpenseEntity::class,
         ExpenseCategoryEntity::class,
         CustomOptionEntity::class,
+        InvoiceFolderEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class BoxMakingDatabase : RoomDatabase() {
     abstract fun cuttingTemplateDao(): CuttingTemplateDao
     abstract fun customerDao(): CustomerDao
     abstract fun invoiceDao(): InvoiceDao
+    abstract fun invoiceFolderDao(): InvoiceFolderDao
     abstract fun financeDao(): FinanceDao
     abstract fun customOptionDao(): CustomOptionDao
 

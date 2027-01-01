@@ -239,6 +239,7 @@ fun AmountSlider(
                 text = 0L.toMoneyText(unit),
                 style = MaterialTheme.typography.bodySmall,
                 color = WorkshopColors.Muted,
+                textAlign = TextAlign.Right,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -249,7 +250,7 @@ fun AmountSlider(
                 color = WorkshopColors.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
+                textAlign = TextAlign.Left,
                 modifier = Modifier.weight(1f),
             )
         }

@@ -47,7 +47,7 @@ internal fun KpiPanel(
             .background(WorkshopColors.Surface2)
             .border(1.dp, WorkshopColors.Line, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
 }
@@ -69,17 +69,19 @@ internal fun KpiRow(
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            textAlign = TextAlign.Right,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = valueColor,
             fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.End,
+            // لبه چپ ثابت برای همه مقدارها، فارسی و لاتین.
+            textAlign = TextAlign.Left,
             modifier = Modifier.weight(2f),
         )
     }
@@ -101,7 +103,8 @@ internal fun KpiRow(
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            textAlign = TextAlign.Right,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -121,7 +124,7 @@ internal fun KpiRow(
  */
 @Composable
 internal fun KpiGrid(items: List<Pair<String, String>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,15 +137,15 @@ internal fun KpiGrid(items: List<Pair<String, String>>) {
                             style = MaterialTheme.typography.bodySmall,
                             color = WorkshopColors.Muted,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = value,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = WorkshopColors.Ink,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

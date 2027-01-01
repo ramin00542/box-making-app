@@ -7,6 +7,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.donutShares
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.goalFilledSegments
 import ir.ramin00542.boxmaking.core.designsystem.component.goalFraction
+import ir.ramin00542.boxmaking.core.designsystem.component.kpiAmountFontSizeSp
 import ir.ramin00542.boxmaking.core.designsystem.component.kpiChangeText
 import ir.ramin00542.boxmaking.core.designsystem.component.persianPercentText
 import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
@@ -62,6 +63,47 @@ class FinanceWidgetsTest {
         assertEquals("—", kpiChangeText(null))
         assertEquals("—", kpiChangeText(Double.NaN))
         assertEquals("۴۵٪", persianPercentText(45.04))
+    }
+
+    @Test
+    fun kpiAmountFontSizeKeepsFullAmountInColumn() {
+        // ستون مقدار در عرض پایه ۳۹۰ حدود ۱۳۱dp است؛ مبلغ نه‌رقمی
+        // تومان با متن اصلی ۱۴ کامل جا می‌شود.
+        assertEquals(
+            14,
+            kpiAmountFontSizeSp(
+                displayValues = listOf(123_456_789L, 45_000_000L),
+                unit = CurrencyUnit.TOMAN,
+                columnWidthDp = 131f,
+            ),
+        )
+        // مبلغ ده‌رقمی و زیان منفی نه‌رقمی یک پله کوچک‌تر می‌شوند تا
+        // هیچ رقمی و واحد پول بریده نشود.
+        assertEquals(
+            12,
+            kpiAmountFontSizeSp(
+                displayValues = listOf(1_234_567_890L),
+                unit = CurrencyUnit.TOMAN,
+                columnWidthDp = 131f,
+            ),
+        )
+        assertEquals(
+            13,
+            kpiAmountFontSizeSp(
+                displayValues = listOf(-123_456_789L),
+                unit = CurrencyUnit.TOMAN,
+                columnWidthDp = 131f,
+            ),
+        )
+        // ستون باریک گوشی کوچک: آخرین پله هم مبلغ را کامل نگه می‌دارد.
+        assertEquals(
+            11,
+            kpiAmountFontSizeSp(
+                displayValues = listOf(123_456_789L),
+                unit = CurrencyUnit.TOMAN,
+                columnWidthDp = 103f,
+            ),
+        )
     }
 
     @Test

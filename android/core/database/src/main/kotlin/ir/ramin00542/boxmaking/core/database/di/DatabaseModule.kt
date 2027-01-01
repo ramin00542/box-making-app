@@ -17,6 +17,7 @@ import ir.ramin00542.boxmaking.core.database.dao.CustomerDao
 import ir.ramin00542.boxmaking.core.database.dao.FinanceDao
 import ir.ramin00542.boxmaking.core.database.dao.CuttingTemplateDao
 import ir.ramin00542.boxmaking.core.database.dao.InvoiceDao
+import ir.ramin00542.boxmaking.core.database.dao.InvoiceFolderDao
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_1_2
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_2_3
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_3_4
@@ -26,6 +27,7 @@ import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_5_6
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_6_7
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_7_8
 import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_8_9
+import ir.ramin00542.boxmaking.core.database.migration.MIGRATION_9_10
 import javax.inject.Singleton
 
 @Module
@@ -50,6 +52,7 @@ object DatabaseModule {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
+                MIGRATION_9_10,
             )
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -136,6 +139,11 @@ object DatabaseModule {
     @Provides
     fun provideInvoiceDao(database: BoxMakingDatabase): InvoiceDao =
         database.invoiceDao()
+
+    @Provides
+    fun provideInvoiceFolderDao(
+        database: BoxMakingDatabase,
+    ): InvoiceFolderDao = database.invoiceFolderDao()
 
     @Provides
     fun provideFinanceDao(database: BoxMakingDatabase): FinanceDao =

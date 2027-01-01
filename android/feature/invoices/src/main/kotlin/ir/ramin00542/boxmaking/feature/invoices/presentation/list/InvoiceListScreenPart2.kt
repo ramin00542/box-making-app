@@ -100,7 +100,12 @@ import ir.ramin00542.boxmaking.feature.invoices.domain.model.paidPercentInt
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
+internal fun InvoiceCard(
+    item: InvoiceListItem,
+    folderName: String? = null,
+    onMoveToFolder: () -> Unit = {},
+    onClick: () -> Unit,
+) {
     val invoice = item.invoice
     var stagesExpanded by rememberSaveable(invoice.id) { mutableStateOf(false) }
     val overdue = invoice.isOverdue(System.currentTimeMillis())
@@ -237,6 +242,10 @@ internal fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(WorkshopSpacing.ContentGap))
+        InvoiceFolderCardRow(
+            folderName = folderName,
+            onMoveClick = onMoveToFolder,
+        )
         InvoiceStagesToggle(
             expanded = stagesExpanded,
             onToggle = { stagesExpanded = !stagesExpanded },

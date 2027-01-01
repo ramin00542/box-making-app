@@ -122,7 +122,12 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.core.common.amountInWords
+import ir.ramin00542.boxmaking.core.common.parseMoneyInput
 import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalAmountWordsUnit
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalShowAmountInWords
 import java.util.Date
 import kotlinx.coroutines.launch
 
@@ -191,6 +196,8 @@ fun WorkshopTextField(
     imeAction: ImeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     autoCorrectEnabled: Boolean = true,
+    /** فیلد مبلغ است؛ مبلغ به حروف زیرش نوشته می‌شود (تنظیمات کاربر). */
+    isMoney: Boolean = false,
 ) {
     Column(modifier = modifier) {
         Text(
@@ -263,6 +270,34 @@ fun WorkshopTextField(
                 disabledBorderColor = WorkshopColors.Line,
             ),
         )
+        // مبلغ به حروف زیر فیلد مبلغ، با واحدی که کاربر در تنظیمات
+        // انتخاب کرده؛ ورودی با واحد جاری خوانده و به تومان برگردانده
+        // می‌شود. مبلغ نامعتبر یا خالی حروف ندارد و خطای خودش را دارد.
+        val showAmountWords = LocalShowAmountInWords.current
+        val inputUnit = LocalCurrencyUnit.current
+        val wordsUnit = LocalAmountWordsUnit.current
+        val amountToman = if (isMoney && showAmountWords) {
+            try {
+                parseMoneyInput(value, inputUnit)
+            } catch (e: NumberFormatException) {
+                null
+            }
+        } else {
+            null
+        }
+        if (amountToman != null) {
+            Text(
+                text = amountInWords(amountToman, wordsUnit),
+                style = MaterialTheme.typography.bodySmall,
+                color = WorkshopColors.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
+            )
+        }
         // جای ثابت یک خط برای راهنما/خطا تا فرم با آمدن خطا نپرد و
         // فیلدهای کنار هم هم‌ارتفاع بمانند.
         // رزرو زیر فیلد فقط وقتی راهنما یا خطا هست؛ وگرنه فضای

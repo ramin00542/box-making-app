@@ -358,21 +358,39 @@ fun WorkshopSegmentedSelector(
         ) {
             val gap = 4.dp
             val itemWidth = (maxWidth - gap * (options.size - 1)) / options.size
-            val physicalIndex = (options.size - 1) - selectedIndex
+            // انتخاب‌نشده (مثل سلفون قالب‌های قبلی با selectedIndex
+            // منفی) هیچ نشانی ندارد؛ قبلاً نشان بیرون قاب می‌نشست و
+            // یک لبه باریک رنگ تأکید از راست قاب دیده می‌شد.
+            val hasSelection = selectedIndex in options.indices
+            val physicalIndex = if (hasSelection) {
+                (options.size - 1) - selectedIndex
+            } else {
+                0
+            }
             val indicatorOffset by animateDpAsState(
                 targetValue = (itemWidth + gap) * physicalIndex,
                 animationSpec = WorkshopMotion.selectorSpring(),
                 label = "segmentedIndicator",
             )
-            Box(
-                modifier = Modifier
-                    .align(AbsoluteAlignment.TopLeft)
-                    .absoluteOffset(x = indicatorOffset)
-                    .width(itemWidth)
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(50))
-                    .background(WorkshopColors.KraftGradient),
-            )
+            if (hasSelection) {
+                Box(
+                    modifier = Modifier
+                        .align(AbsoluteAlignment.TopLeft)
+                        // فنر هنگام لغزش کمی جلو می‌زند؛ نشان در هر
+                        // لحظه کامل داخل قاب می‌ماند و از لبه بیرون
+                        // نمی‌زند.
+                        .absoluteOffset(
+                            x = indicatorOffset.coerceIn(
+                                0.dp,
+                                maxWidth - itemWidth,
+                            ),
+                        )
+                        .width(itemWidth)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(50))
+                        .background(WorkshopColors.KraftGradient),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(gap),

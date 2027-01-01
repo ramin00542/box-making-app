@@ -39,7 +39,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopPhotoField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
 import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
@@ -97,8 +96,13 @@ fun ExpenseEditScreen(
     )
     val previewAmountToman = amountCheck.amountToman
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست
+    // و محتوا زیر آن بریده نمی‌شود.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         CurvedHeader(
             pill = true,
             title = if (uiState.isNew) "خرج تازه" else "ویرایش خرج",
@@ -109,16 +113,15 @@ fun ExpenseEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
             return@Column
         }
         if (uiState.notFound) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxWidth().height(420.dp).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -148,8 +151,7 @@ fun ExpenseEditScreen(
             .ifBlank { uiState.categoryName }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {

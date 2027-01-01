@@ -39,6 +39,7 @@ internal fun TemplateEditStorageSection(
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
                     label = "هزینه ساخت (${uiState.currencyUnit.label})",
+                    isMoney = true,
                     value = uiState.madeCost,
                     error = uiState.fieldErrors["madeCost"],
                     keyboardType = KeyboardType.Number,

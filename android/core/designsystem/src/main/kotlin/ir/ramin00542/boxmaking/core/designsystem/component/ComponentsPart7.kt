@@ -383,7 +383,8 @@ fun WorkshopListScaffold(
             }
             }
           }
-            Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+            // فاصله‌ای از سربرگ جمع‌شده نمی‌ماند؛ محتوای هر تب
+            // پدینگ بالای خودش را دارد.
             content()
         }
         if (hasData) {

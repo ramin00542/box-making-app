@@ -137,6 +137,7 @@ internal fun InvoiceDetailPaymentSection(
                 paymentCheckError ?: uiState.paymentError
             WorkshopTextField(
                 label = "ثبت پرداخت تازه (${LocalCurrencyUnit.current.label})",
+                isMoney = true,
                 value = uiState.paymentText,
                 error = paymentAmountError,
                 helper = "مانده فعلی ${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}؛ " +
@@ -197,9 +198,9 @@ internal fun InvoiceDetailPaymentSection(
                 0L,
                 invoice.remaining - sliderPaymentToman,
             )
-            val excessAfterPayment = maxOf(
-                0L,
-                sliderPaymentToman - invoice.remaining,
+            val excessAfterPayment = overpaymentExcessToman(
+                sliderPaymentToman,
+                invoice.remaining,
             )
             val creditAfterPayment =
                 (customerInfo.availableCreditToman ?: 0L) +
@@ -231,6 +232,22 @@ internal fun InvoiceDetailPaymentSection(
                         fontWeight = FontWeight.ExtraBold,
                         style = MaterialTheme.typography.titleMedium,
                     )
+                }
+                if (excessAfterPayment > 0) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "اضافه به بستانکاری مشتری",
+                            color = WorkshopColors.Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        RollingMoneyText(
+                            amountToman = excessAfterPayment,
+                            unit = paymentCurrencyUnit,
+                            color = WorkshopColors.Ok,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

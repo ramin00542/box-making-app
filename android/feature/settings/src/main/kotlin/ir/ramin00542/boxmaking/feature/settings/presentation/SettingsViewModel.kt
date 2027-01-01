@@ -32,6 +32,12 @@ class SettingsViewModel @Inject constructor(
     fun setCurrencyUnit(unit: CurrencyUnit) =
         settingsRepository.update { it.copy(currencyUnit = unit) }
 
+    fun setShowAmountInWords(show: Boolean) =
+        settingsRepository.update { it.copy(showAmountInWords = show) }
+
+    fun setAmountWordsUnit(unit: CurrencyUnit) =
+        settingsRepository.update { it.copy(amountWordsUnit = unit) }
+
     fun setDefaultBladeType(blade: BladeType?) =
         settingsRepository.update { it.copy(defaultBladeType = blade) }
 

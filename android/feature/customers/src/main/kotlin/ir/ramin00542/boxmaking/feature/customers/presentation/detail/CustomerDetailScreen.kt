@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -46,7 +47,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableActionFab
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabAction
@@ -118,8 +118,13 @@ fun CustomerDetailScreen(
     BackHandler(enabled = uiState.isBusy) { }
 
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست
+    // و محتوا زیر آن بریده نمی‌شود.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         CurvedHeader(
             title = customer?.name ?: "مشتری",
             subtitle = customer?.brand ?: "مشخصات و حساب مشتری",
@@ -130,16 +135,15 @@ fun CustomerDetailScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
 
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
             return@Column
         }
         if (customer == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 Text(text = "این مشتری پیدا نشد.", color = WorkshopColors.Muted)
             }
             return@Column
@@ -147,8 +151,7 @@ fun CustomerDetailScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(
                     horizontal = WorkshopSpacing.ScreenHorizontal,
                     vertical = WorkshopSizes.SectionGap,

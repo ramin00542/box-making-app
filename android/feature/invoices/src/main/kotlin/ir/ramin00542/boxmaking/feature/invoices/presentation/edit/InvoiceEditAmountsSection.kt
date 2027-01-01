@@ -61,6 +61,7 @@ internal fun InvoiceEditAmountsSection(
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
                     label = "تخفیف",
+                    isMoney = true,
                     value = uiState.discount,
                     error = uiState.fieldErrors["discount"],
                     helper = "رقم فارسی و جداکننده هم قبول است",
@@ -109,6 +110,7 @@ internal fun InvoiceEditAmountsSection(
                     Box(modifier = Modifier.weight(1f)) {
                         WorkshopTextField(
                             label = "مبلغ (${uiState.currencyUnit.label})",
+                            isMoney = true,
                             value = charge.amount,
                             placeholder = "۰",
                             keyboardType = KeyboardType.Number,
@@ -185,6 +187,7 @@ internal fun InvoiceEditAmountsSection(
             Box(modifier = Modifier.weight(1f)) {
                 WorkshopTextField(
                     label = "پرداخت‌شده تا حالا",
+                    isMoney = true,
                     value = uiState.paidAmount,
                     error = uiState.fieldErrors["paidAmount"],
                     helper = "بیشتر از جمع کل هم می‌شود؛ اضافه‌اش " +

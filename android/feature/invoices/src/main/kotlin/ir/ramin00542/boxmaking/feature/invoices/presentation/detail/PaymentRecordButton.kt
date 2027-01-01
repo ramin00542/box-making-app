@@ -38,6 +38,14 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.PaymentType
 
 /**
+ * مبلغ اضافه‌پرداخت همین پرداخت به تومان: پرداخت منهای مانده،
+ * حداقل صفر. همین مبلغ بستانکاری مشتری می‌شود و هنگام تایپ و
+ * اسلایدر زنده کنار مانده و درصد دیده می‌شود.
+ */
+fun overpaymentExcessToman(paymentToman: Long, remainingToman: Long): Long =
+    maxOf(0L, paymentToman - maxOf(0L, remainingToman))
+
+/**
  * نزدیک‌ترین مبلغ‌های ریالی درست (مضرب ۱۰) دو طرف [rialValue]؛
  * پایین و بالا. برای مبلغ کمتر از ۱۰، پایین صفر است و پیشنهاد
  * معتبر فقط بالاست. سرریز بالا اشباع می‌شود.

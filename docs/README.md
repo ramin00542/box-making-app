@@ -12,3 +12,8 @@
 | [BUGS.md](BUGS.md) | باگ‌ها، علت و نتیجه رفع |
 | [TESTING.md](TESTING.md) | روش تست قبل از تحویل هر قدم |
 | [GITHUB-AND-SKILLS.md](GITHUB-AND-SKILLS.md) | مخزن گیت‌هاب و اسکیل‌های مورد استفاده |
+| [ANDROID.md](ANDROID.md) | معماری و ماژول‌های اپ اندروید، دیتابیس و ساخت APK |
+| [../DESIGN.md](../DESIGN.md) | مشخصات عددی و الزام‌آور طراحی (قبل از هر تغییر رابط خوانده شود) |
+| [RELEASE_NOTES.md](RELEASE_NOTES.md) | یادداشت هر نسخه؛ متن انتشار GitHub Releases از اینجا می‌آید |
+| [CODE-REVIEW-2027-01-01.md](CODE-REVIEW-2027-01-01.md) | وضعیت گزارش بررسی کد ۲۰۲۷-۰۱-۰۱ و مشکلات باقی‌مانده |
+| [REPO-AUDIT-2027-01-01.md](REPO-AUDIT-2027-01-01.md) | ممیزی کل مخزن: یافته‌ها، کهنگی اسناد و فایل‌های مرده |

@@ -84,6 +84,7 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolderSelection
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
@@ -128,6 +129,11 @@ fun InvoiceListRoute(
         onTypeFilterChange = viewModel::onTypeFilterChange,
         onDeliveryFilterChange = viewModel::onDeliveryFilterChange,
         onQuickFilterChange = viewModel::onQuickFilterChange,
+        onFolderSelectionChange = viewModel::onFolderSelectionChange,
+        onCreateFolder = viewModel::onCreateFolder,
+        onRenameFolder = viewModel::onRenameFolder,
+        onDeleteFolder = viewModel::onDeleteFolder,
+        onMoveInvoiceToFolder = viewModel::onMoveInvoiceToFolder,
         onAddInvoice = onAddInvoice,
         onOpenInvoice = onOpenInvoice,
         listState = listState,
@@ -152,6 +158,13 @@ fun InvoiceListScreen(
     onDeliveryFilterChange: (DeliveryStatus?) -> Unit = {},
     quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
     onQuickFilterChange: (InvoiceQuickFilter) -> Unit = {},
+    onFolderSelectionChange: (InvoiceFolderSelection) -> Unit = {},
+    onCreateFolder: (String, (String?) -> Unit) -> Unit = { _, r -> r(null) },
+    onRenameFolder: (Long, String, (String?) -> Unit) -> Unit =
+        { _, _, r -> r(null) },
+    onDeleteFolder: (Long, (Boolean) -> Unit) -> Unit = { _, r -> r(false) },
+    onMoveInvoiceToFolder: (Long, Long?, (Boolean) -> Unit) -> Unit =
+        { _, _, r -> r(false) },
     listState: LazyListState? = null,
 ) {
     // برگشت با جستجوی فعال اول جستجو را پاک می‌کند؛ خروج از برنامه
@@ -159,10 +172,24 @@ fun InvoiceListScreen(
     BackHandler(enabled = isActiveTab && searchQuery.isNotBlank()) {
         onSearchQueryChange("")
     }
+    // برگشت از داخل پوشه اول به همه فاکتورها برمی‌گردد.
+    BackHandler(
+        enabled = isActiveTab && searchQuery.isBlank() &&
+            uiState.folderSelection != InvoiceFolderSelection.All,
+    ) {
+        onFolderSelectionChange(InvoiceFolderSelection.All)
+    }
+    var moveTarget by androidx.compose.runtime.remember {
+        mutableStateOf<InvoiceListItem?>(null)
+    }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val hasActiveFilter = searchQuery.isNotBlank() ||
         statusFilter != null || typeFilter != null || deliveryFilter != null ||
         quickFilter != InvoiceQuickFilter.ALL
+    val selectedFolder = (uiState.folderSelection as?
+        InvoiceFolderSelection.Folder)?.let { selected ->
+        uiState.folders.firstOrNull { it.id == selected.folderId }
+    }
 
     WorkshopListScaffold(
         title = "فاکتورها",
@@ -179,6 +206,18 @@ fun InvoiceListScreen(
         isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.hasAnyData,
         extra = {
+            // پوشه‌ها بالای فهرست‌اند تا فاکتورهای هر مشتری مرتب دیده شوند.
+            InvoiceFolderSection(
+                folders = uiState.folders,
+                selection = uiState.folderSelection,
+                totalInvoiceCount = uiState.totalInvoiceCount,
+                noFolderInvoiceCount = uiState.noFolderInvoiceCount,
+                onSelect = onFolderSelectionChange,
+                onCreateFolder = onCreateFolder,
+                onRenameFolder = onRenameFolder,
+                onDeleteFolder = onDeleteFolder,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             if (!uiState.isLoading) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -319,35 +358,62 @@ fun InvoiceListScreen(
             ) {
                 EmptyState(
                     icon = Icons.Filled.ShoppingCart,
-                    title = if (hasActiveFilter) {
-                        "چیزی پیدا نشد"
-                    } else {
-                        "هنوز فاکتوری صادر نشده"
+                    title = when {
+                        hasActiveFilter -> "چیزی پیدا نشد"
+                        selectedFolder != null -> "این پوشه خالی است"
+                        uiState.folderSelection ==
+                            InvoiceFolderSelection.NoFolder &&
+                            uiState.hasAnyData -> "فاکتور بدون پوشه نیست"
+                        else -> "هنوز فاکتوری صادر نشده"
                     },
-                    message = if (hasActiveFilter) {
-                        "شماره، مشتری یا شرح دیگری را امتحان کن، یا فیلترها را بردار."
-                    } else {
-                        "با دکمه «فاکتور تازه» اولین سند را صادر کن."
+                    message = when {
+                        hasActiveFilter ->
+                            "شماره، مشتری یا شرح دیگری را امتحان کن، یا فیلترها را بردار."
+                        selectedFolder != null ->
+                            "فاکتوری داخل پوشه «${selectedFolder.name}» نیست؛ " +
+                                "از «همه فاکتورها» روی کارت فاکتور «انتقال به پوشه» را بزن."
+                        uiState.folderSelection ==
+                            InvoiceFolderSelection.NoFolder &&
+                            uiState.hasAnyData ->
+                            "همه فاکتورها داخل پوشه‌اند؛ از «همه فاکتورها» آن‌ها را ببین."
+                        else -> "با دکمه «فاکتور تازه» اولین سند را صادر کن."
                     },
                     // در جستجوی بی‌نتیجه دکمه افزودن شناور هست و
                     // دکمه دوم نمی‌آید؛ به‌جایش فیلترها پاک می‌شود.
-                    actionLabel = if (hasActiveFilter) {
-                        "برداشتن فیلترها"
-                    } else {
-                        "فاکتور تازه"
+                    actionLabel = when {
+                        hasActiveFilter -> "برداشتن فیلترها"
+                        uiState.folderSelection !=
+                            InvoiceFolderSelection.All &&
+                            uiState.hasAnyData -> "همه فاکتورها"
+                        else -> "فاکتور تازه"
                     },
-                    onAction = if (hasActiveFilter) {
-                        {
-                            onSearchQueryChange("")
-                            onStatusFilterChange(null)
-                            onTypeFilterChange(null)
-                            onDeliveryFilterChange(null)
-                            onQuickFilterChange(InvoiceQuickFilter.ALL)
+                    onAction = when {
+                        hasActiveFilter -> {
+                            {
+                                onSearchQueryChange("")
+                                onStatusFilterChange(null)
+                                onTypeFilterChange(null)
+                                onDeliveryFilterChange(null)
+                                onQuickFilterChange(InvoiceQuickFilter.ALL)
+                            }
                         }
-                    } else {
-                        onAddInvoice
+                        uiState.folderSelection !=
+                            InvoiceFolderSelection.All &&
+                            uiState.hasAnyData -> {
+                            {
+                                onFolderSelectionChange(
+                                    InvoiceFolderSelection.All,
+                                )
+                            }
+                        }
+                        else -> onAddInvoice
                     },
-                    actionTestTag = if (hasActiveFilter) {
+                    actionTestTag = if (
+                        hasActiveFilter ||
+                        uiState.folderSelection !=
+                            InvoiceFolderSelection.All &&
+                        uiState.hasAnyData
+                    ) {
                         null
                     } else {
                         InvoiceListTestTags.ADD_BUTTON
@@ -367,11 +433,39 @@ fun InvoiceListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
-                item { MinimalSectionLabel(text = "همه سندها") }
+                item {
+                    MinimalSectionLabel(
+                        text = when {
+                            selectedFolder != null ->
+                                "سندهای پوشه «${selectedFolder.name}»"
+                            uiState.folderSelection ==
+                                InvoiceFolderSelection.NoFolder ->
+                                "سندهای بدون پوشه"
+                            else -> "همه سندها"
+                        },
+                    )
+                }
                 items(uiState.invoices, key = { it.invoice.id }) { item ->
-                    InvoiceCard(item = item, onClick = { onOpenInvoice(item.invoice.id) })
+                    InvoiceCard(
+                        item = item,
+                        folderName = uiState.folders.firstOrNull {
+                            it.id == item.invoice.folderId
+                        }?.name,
+                        onMoveToFolder = { moveTarget = item },
+                        onClick = { onOpenInvoice(item.invoice.id) },
+                    )
                 }
             }
         }
+    }
+    moveTarget?.let { target ->
+        MoveInvoiceToFolderSheet(
+            item = target,
+            folders = uiState.folders,
+            onMove = { folderId, onResult ->
+                onMoveInvoiceToFolder(target.invoice.id, folderId, onResult)
+            },
+            onDismiss = { moveTarget = null },
+        )
     }
 }

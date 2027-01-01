@@ -198,6 +198,12 @@ object WorkshopColors {
 /** واحد پول انتخابی کاربر برای نمایش مبلغ‌ها در همه صفحه‌ها. */
 val LocalCurrencyUnit = staticCompositionLocalOf { CurrencyUnit.TOMAN }
 
+/** نوشتن مبلغ به حروف زیر فیلدهای مبلغ؛ از تنظیمات کاربر می‌آید. */
+val LocalShowAmountInWords = staticCompositionLocalOf { true }
+
+/** واحد حروف مبلغ (تومان یا ریال)؛ از تنظیمات کاربر می‌آید. */
+val LocalAmountWordsUnit = staticCompositionLocalOf { CurrencyUnit.TOMAN }
+
 /** نام کارگاه از تنظیمات، برای سربرگ فاکتور و صفحه تنظیمات. */
 val LocalWorkshopName = staticCompositionLocalOf { "" }
 
@@ -328,16 +334,16 @@ private fun appTypography(fontFamily: FontFamily): Typography {
     displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
     displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
     headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
-    headlineSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
+    headlineSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 25.sp),
     labelSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 16.sp),
-    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 25.sp),
-    titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 23.sp),
+    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 25.sp),
+    titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 23.sp),
+    titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 21.sp),
     titleSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 21.sp),
+    bodyLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 13.5.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 19.sp),
     bodySmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 19.sp),
-    labelLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, lineHeight = 19.sp),
     labelMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 18.sp),
     )
 }
@@ -352,6 +358,8 @@ fun BoxMakingTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accentColorArgb: Long = DEFAULT_ACCENT_ARGB,
     currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
+    showAmountInWords: Boolean = true,
+    amountWordsUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     workshopName: String = "",
     content: @Composable () -> Unit,
 ) {
@@ -375,6 +383,8 @@ fun BoxMakingTheme(
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalCurrencyUnit provides currencyUnit,
+        LocalShowAmountInWords provides showAmountInWords,
+        LocalAmountWordsUnit provides amountWordsUnit,
         LocalWorkshopName provides workshopName,
     ) {
         MaterialTheme(

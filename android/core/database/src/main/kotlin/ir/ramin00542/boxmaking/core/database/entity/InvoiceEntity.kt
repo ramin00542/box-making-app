@@ -15,12 +15,20 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["number"], unique = true),
         Index(value = ["customerId"]),
+        Index(value = ["folderId"]),
     ],
     foreignKeys = [
         ForeignKey(
             entity = CustomerEntity::class,
             parentColumns = ["id"],
             childColumns = ["customerId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+        // حذف پوشه فاکتور را حذف نمی‌کند؛ فقط از پوشه بیرون می‌آید.
+        ForeignKey(
+            entity = InvoiceFolderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["folderId"],
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
@@ -70,6 +78,8 @@ data class InvoiceEntity(
     @ColumnInfo(defaultValue = "0") val vatAmount: Long = 0,
     /** توضیحات چاپی؛ ستون notes یادداشت داخلی است و چاپ نمی‌شود. */
     val printNotes: String? = null,
+    /** پوشه فاکتور؛ null یعنی بدون پوشه. */
+    val folderId: Long? = null,
 )
 
 /**

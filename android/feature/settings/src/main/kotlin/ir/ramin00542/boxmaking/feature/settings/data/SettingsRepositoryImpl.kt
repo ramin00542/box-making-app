@@ -46,6 +46,12 @@ class SettingsRepositoryImpl @Inject constructor(
         currencyUnit = CurrencyUnit.fromValue(
             preferences.getString(KEY_CURRENCY, null),
         ),
+        // نبودن کلید یعنی کاربر موجود: حروف مبلغ روشن و با تومان.
+        showAmountInWords =
+            preferences.getBoolean(KEY_SHOW_AMOUNT_IN_WORDS, true),
+        amountWordsUnit = CurrencyUnit.fromValue(
+            preferences.getString(KEY_AMOUNT_WORDS_UNIT, null),
+        ),
         defaultBladeType = BladeType.fromValue(
             preferences.getString(KEY_DEFAULT_BLADE, null),
         ),
@@ -71,6 +77,8 @@ class SettingsRepositoryImpl @Inject constructor(
                 .putString(KEY_THEME, next.themeMode.value)
                 .putLong(KEY_ACCENT_COLOR, normalizeAccentArgb(next.accentColorArgb))
                 .putString(KEY_CURRENCY, next.currencyUnit.value)
+                .putBoolean(KEY_SHOW_AMOUNT_IN_WORDS, next.showAmountInWords)
+                .putString(KEY_AMOUNT_WORDS_UNIT, next.amountWordsUnit.value)
                 .putString(KEY_DEFAULT_BLADE, next.defaultBladeType?.value)
                 .putString(KEY_DEFAULT_INVOICE_NOTES, next.defaultInvoiceNotes)
                 .putString(KEY_WORKSHOP_PHONE, next.workshopPhone)
@@ -95,6 +103,8 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_THEME = "theme_mode"
         const val KEY_ACCENT_COLOR = "accent_color_argb"
         const val KEY_CURRENCY = "currency_unit"
+        const val KEY_SHOW_AMOUNT_IN_WORDS = "show_amount_in_words"
+        const val KEY_AMOUNT_WORDS_UNIT = "amount_words_unit"
         const val KEY_DEFAULT_BLADE = "default_blade_type"
         const val KEY_DEFAULT_INVOICE_NOTES = "default_invoice_notes"
         const val KEY_WORKSHOP_PHONE = "workshop_phone"

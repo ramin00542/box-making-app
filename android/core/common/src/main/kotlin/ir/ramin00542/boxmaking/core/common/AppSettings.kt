@@ -55,6 +55,16 @@ data class AppSettings(
      */
     val accentColorArgb: Long = DEFAULT_ACCENT_ARGB,
     val currencyUnit: CurrencyUnit = CurrencyUnit.TOMAN,
+    /**
+     * نوشتن مبلغ به حروف زیر مبلغ‌ها (مثل «۵۰ میلیون و ۵۲۰ هزار
+     * تومان»)؛ پیش‌فرض روشن است تا کاربر موجود هم آن را ببیند.
+     */
+    val showAmountInWords: Boolean = true,
+    /**
+     * واحد حروف مبلغ، جدا از واحد نمایش و ورودی پول؛ پیش‌فرض تومان
+     * است حتی اگر واحد پول برنامه ریال باشد.
+     */
+    val amountWordsUnit: CurrencyUnit = CurrencyUnit.TOMAN,
     val defaultBladeType: BladeType? = null,
     /** توضیحات پیش‌فرضی که در سند تازه از اول نوشته شده است. */
     val defaultInvoiceNotes: String = "",

@@ -53,7 +53,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSegmentedSelector
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
@@ -73,6 +72,8 @@ fun SettingsRoute(
         onThemeModeChange = viewModel::setThemeMode,
         onAccentColorChange = viewModel::setAccentColor,
         onCurrencyUnitChange = viewModel::setCurrencyUnit,
+        onShowAmountInWordsChange = viewModel::setShowAmountInWords,
+        onAmountWordsUnitChange = viewModel::setAmountWordsUnit,
         onDefaultBladeTypeChange = viewModel::setDefaultBladeType,
         onDefaultInvoiceNotesChange = viewModel::setDefaultInvoiceNotes,
         onWorkshopPhoneChange = viewModel::setWorkshopPhone,
@@ -101,6 +102,8 @@ fun ProfileRoute(
         onThemeModeChange = viewModel::setThemeMode,
         onAccentColorChange = viewModel::setAccentColor,
         onCurrencyUnitChange = viewModel::setCurrencyUnit,
+        onShowAmountInWordsChange = viewModel::setShowAmountInWords,
+        onAmountWordsUnitChange = viewModel::setAmountWordsUnit,
         onDefaultBladeTypeChange = viewModel::setDefaultBladeType,
         onDefaultInvoiceNotesChange = viewModel::setDefaultInvoiceNotes,
         onWorkshopPhoneChange = viewModel::setWorkshopPhone,
@@ -121,6 +124,8 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onAccentColorChange: (Long) -> Unit = {},
     onCurrencyUnitChange: (CurrencyUnit) -> Unit,
+    onShowAmountInWordsChange: (Boolean) -> Unit = {},
+    onAmountWordsUnitChange: (CurrencyUnit) -> Unit = {},
     onDefaultBladeTypeChange: (BladeType?) -> Unit,
     onDefaultInvoiceNotesChange: (String) -> Unit = {},
     onWorkshopPhoneChange: (String) -> Unit = {},
@@ -158,8 +163,12 @@ fun SettingsScreen(
     }
     var monthlyGoalError by rememberSaveable(settings.currencyUnit) { mutableStateOf<String?>(null) }
     ScrollChromeContainer {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState ?: rememberScrollState()),
+    ) {
         CurvedHeader(
             title = if (profileMode) "پروفایل" else "تنظیمات",
             subtitle = if (profileMode) {
@@ -174,11 +183,9 @@ fun SettingsScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
-        }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(scrollState ?: rememberScrollState())
+                .fillMaxWidth()
                 .padding(
                     horizontal = WorkshopSpacing.ScreenHorizontal,
                     vertical = WorkshopSizes.SectionGap,
@@ -361,10 +368,16 @@ fun SettingsScreen(
                         onCurrencyUnitChange(CurrencyUnit.entries[index])
                     },
                 )
+                AmountWordsSettings(
+                    settings = settings,
+                    onShowAmountInWordsChange = onShowAmountInWordsChange,
+                    onAmountWordsUnitChange = onAmountWordsUnitChange,
+                )
             }
             FormSection(title = "هدف ماهانه") {
                 WorkshopTextField(
                     label = "هدف سود خالص ماه جاری (${settings.currencyUnit.label})",
+                    isMoney = true,
                     value = monthlyGoalText,
                     placeholder = "خالی یعنی هدف تنظیم نشده است",
                     helper = "در حساب کارگاه و خانه برای پیشرفت هدف همین ماه دیده می‌شود",

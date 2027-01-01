@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpandableFabBottomPadding
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
@@ -105,8 +105,12 @@ fun InvoiceDetailScreen(
 
     ScrollChromeContainer {
     Box(modifier = Modifier.fillMaxSize()) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        CollapsibleChrome {
+    // سربرگ جزو محتوای اسکرول‌شونده است؛ نوار ثابت بالای صفحه نیست.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(detailScrollState),
+    ) {
         CurvedHeader(
             pill = true,
             title = invoice?.let { "${it.type.label} ${it.number.toPersianDigits()}" }
@@ -119,16 +123,15 @@ fun InvoiceDetailScreen(
             ),
             action = invoice?.let { { InvoiceStatusChip(status = it.status) } },
         )
-        }
 
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
             }
             return@Column
         }
         if (invoice == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
                 Text(text = "این فاکتور پیدا نشد.", color = WorkshopColors.Muted)
             }
             return@Column
@@ -136,8 +139,7 @@ fun InvoiceDetailScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(detailScrollState)
+                .fillMaxWidth()
                 .padding(
                     start = WorkshopSpacing.ScreenHorizontal,
                     end = WorkshopSpacing.ScreenHorizontal,
@@ -210,7 +212,6 @@ fun InvoiceDetailScreen(
             InvoiceDetailActionFab(
                 invoice = invoice,
                 uiState = uiState,
-                customerInfo = customerInfo,
                 onShareClick = { showShareSheet = true },
                 onPreviewClick = { showPreview = true },
                 onPaymentClick = {
@@ -219,7 +220,6 @@ fun InvoiceDetailScreen(
                     }
                 },
                 onMarkPaidClick = { showMarkPaidConfirm = true },
-                onApplyCreditClick = { showApplyCreditConfirm = true },
                 onEdit = onEdit,
                 onSetDeliveryStatus = onSetDeliveryStatus,
                 onIssueClick = { showIssueConfirm = true },

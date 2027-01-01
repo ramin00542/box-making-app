@@ -348,13 +348,14 @@ fun DetailRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 11.dp),
+                .padding(vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = WorkshopColors.Muted,
+                textAlign = TextAlign.Right,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // برچسب وزن می‌گیرد تا مبلغ فشرده و بریده نشود.
@@ -366,8 +367,10 @@ fun DetailRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Ink,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
+                // لبه چپ ثابت در همه ردیف‌ها؛ تراز فیزیکی تا متن
+                // لاتین و فارسی هر دو به یک لبه بچسبند و وسط نمانند.
+                textAlign = TextAlign.Left,
+                modifier = Modifier.weight(1.2f),
             )
         }
     }
@@ -386,20 +389,26 @@ fun DetailRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 11.dp),
+                .padding(vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = WorkshopColors.Muted,
+                textAlign = TextAlign.Right,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(modifier = Modifier.width(16.dp))
-            value()
+            Box(
+                modifier = Modifier.weight(1.2f),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                value()
+            }
         }
     }
 }

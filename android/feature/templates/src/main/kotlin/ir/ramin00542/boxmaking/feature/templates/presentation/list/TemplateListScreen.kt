@@ -414,15 +414,16 @@ internal fun CompactInfoItem(label: String, value: String, modifier: Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Muted,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
+            // مقدار مهم بریده نمی‌شود؛ دوخطی می‌شود.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
