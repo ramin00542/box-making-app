@@ -60,7 +60,7 @@ class CustomerListScreenTest {
         composeRule.onNodeWithText("فروشگاه نمونه").assertIsDisplayed()
         // کارت تازه: شاخص‌های برند/موبایل/قالب‌ها/مانده و وضعیت نقطه‌ای.
         composeRule.onNodeWithText("برند نمونه").assertIsDisplayed()
-        composeRule.onNodeWithText("۳ قالب برش").assertIsDisplayed()
+        composeRule.onNodeWithText("۳ قالب").assertIsDisplayed()
         composeRule.onNodeWithText("مانده حساب").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("مانده دارد").assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).assertIsDisplayed()
