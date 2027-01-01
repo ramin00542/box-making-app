@@ -91,6 +91,7 @@ import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -184,6 +185,10 @@ internal fun ChartMetricCell(
                     amountToman.toMoneyText(unit)
             },
         )
+        AmountWordsCaption(
+            amountToman = amountToman,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
+        )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = kpiChangeText(changePercent),
@@ -227,6 +232,7 @@ internal fun CategoryDonutSection(uiState: FinanceUiState) {
             "هر دسته کنار راهنمای رنگی آن است.",
         totalLabel = "کل خرج‌های دوره",
         totalValueLabel = uiState.summary.expenses.toMoneyText(unit),
+        totalAmountToman = uiState.summary.expenses,
         slices = uiState.categoryShares.map { share ->
             DonutSlice(
                 label = share.categoryName,
@@ -289,6 +295,8 @@ internal fun ProfitHeader(
             )
         }
     }
+    // حروف سود ناخالص سربرگ کارت، هم‌لبه چپ مبلغ.
+    AmountWordsCaption(amountToman = profit)
     Spacer(modifier = Modifier.height(8.dp))
 }
 
@@ -391,6 +399,10 @@ internal fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
             ),
             color = WorkshopColors.Danger,
             fontWeight = FontWeight.ExtraBold,
+        )
+        AmountWordsCaption(
+            amountToman = expense.amount,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
         )
         Spacer(modifier = Modifier.height(8.dp))
         DetailRow(

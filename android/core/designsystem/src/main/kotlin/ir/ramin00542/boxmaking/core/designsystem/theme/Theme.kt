@@ -253,6 +253,28 @@ object WorkshopSizes {
     val PrimaryButtonHeight = 52.dp
     val SearchHeight = 48.dp
     val SectionGap = 10.dp
+
+    /**
+     * سربرگ فشرده تب‌های اصلی: یک ردیف ۴۸dp بدون پدینگ عمودی اضافه؛
+     * عنوان و زیرعنوان کنار هم در همان ردیف‌اند و دایره پروفایل و
+     * جستجو با هدف لمسی ۴۸ داخلش جا می‌شوند. سربرگ فرم و جزئیات
+     * همان [HeaderHeight] قبلی می‌ماند.
+     */
+    val CompactHeaderHeight = 48.dp
+
+    /**
+     * ارتفاع چیپ و دکمه قرصی فشرده بالای فهرست تب‌ها (پوشه، فیلتر
+     * سریع، ستاره‌دارها، دوره و فیلتر حساب کارگاه)؛ حداقل هدف لمسی
+     * ۴۴dp طراحی است و از دکمه فرعی ۴۸dp کوتاه‌تر است تا کارت اول
+     * بالاتر دیده شود.
+     */
+    val CompactChipHeight = 44.dp
+
+    /** چیپ خلاصه غیرقابل‌لمس (مانده کل و شمار سند)؛ لمسی نیست. */
+    val CompactSummaryChipHeight = 34.dp
+
+    /** فاصله ردیف‌های کادر بالای تب‌ها؛ از فاصله بخش‌ها تنگ‌تر است. */
+    val CompactChromeGap: Dp = WorkshopSpacing.SmallGap
     val CardGap: Dp = WorkshopSpacing.CardGap
 
     /** شعاع کارت‌های تخت ذغالی نمونه؛ خیلی گرد و بدون سایه سنگین. */

@@ -253,9 +253,8 @@ fun WorkshopListScaffold(
                     (WorkshopSizes.ScreenPadding + 4.dp).toPx()
                 }
                 val searchTopPx = with(density) {
-                    (WorkshopSizes.HeaderVerticalPadding +
-                        (WorkshopSizes.HeaderHeight -
-                            WorkshopSizes.SearchHeight) / 2).toPx()
+                    ((WorkshopSizes.CompactHeaderHeight -
+                        WorkshopSizes.SearchHeight) / 2).toPx()
                 }
                 val searchBottomPx = searchTopPx +
                     with(density) { WorkshopSizes.SearchHeight.toPx() }
@@ -297,25 +296,18 @@ fun WorkshopListScaffold(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // ارتفاع ثابت سربرگ: با رفتن عنوان هنگام بازشدن
-                    // جستجو، ردیف به ارتفاع کادر جستجو (۵۰) نمی‌افتد و
-                    // صفحه ۶dp نمی‌پرد.
-                    .heightIn(
-                        min = WorkshopSizes.HeaderHeight +
-                            WorkshopSizes.HeaderVerticalPadding * 2,
-                    )
-                    .padding(
-                        horizontal = WorkshopSizes.ScreenPadding,
-                        vertical = WorkshopSizes.HeaderVerticalPadding,
-                    )
-                    // سربرگ تخت روی پس‌زمینه، بدون قرص کروم.
-                    .padding(horizontal = 0.dp),
+                    // سربرگ فشرده یک‌ردیفه تب‌ها: ارتفاع ثابت ۴۸dp
+                    // بدون پدینگ عمودی اضافه؛ با بازشدن جستجو ردیف
+                    // نمی‌پرد چون کادر جستجو هم همان ۴۸dp است.
+                    .heightIn(min = WorkshopSizes.CompactHeaderHeight)
+                    .padding(horizontal = WorkshopSizes.ScreenPadding),
             ) {
                 val headerTravelPx = with(density) { (maxWidth * 0.9f).toPx() }
                 if (!searchExpanded || searchProgress < 0.99f) {
                     CurvedHeader(
                         title = title,
                         subtitle = subtitle,
+                        compact = true,
                         modifier = Modifier
                             .graphicsLayer {
                                 translationX = -searchProgress * headerTravelPx
@@ -374,7 +366,7 @@ fun WorkshopListScaffold(
                 )
             }
             if (extra != null) {
-                Spacer(modifier = Modifier.height(WorkshopSizes.SectionGap))
+                Spacer(modifier = Modifier.height(WorkshopSizes.CompactChromeGap))
                 Column(
                     modifier = Modifier.padding(
                         horizontal = WorkshopSizes.ScreenPadding,

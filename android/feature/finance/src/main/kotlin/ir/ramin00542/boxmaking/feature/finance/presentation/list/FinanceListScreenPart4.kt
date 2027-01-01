@@ -91,6 +91,7 @@ import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -202,6 +203,7 @@ internal fun MonthlyGoalSection(
             message = "سود خالص ماه جاری شمسی تا امروز $achievedText است؛ " +
                 "برای همین ماه هدف بگذار تا پیشرفتت را با نوار و درصد ببینی.",
             onEditGoal = onEditGoal,
+            messageAmountToman = goal.currentMonthNetProfitToman,
         )
         return
     }
@@ -229,6 +231,12 @@ internal fun MonthlyGoalSection(
                 "سود خالص ماه جاری شمسی تا امروز $achievedText است."
         },
         onEditGoal = onEditGoal,
+        remainingAmountToman = if (goal.isReached) {
+            goal.goalToman
+        } else {
+            goal.remainingToman
+        },
+        messageAmountToman = goal.currentMonthNetProfitToman,
     )
 }
 
@@ -373,6 +381,10 @@ internal fun MonthlyGoalDialog(
                             unit = unit,
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleMedium,
+                        )
+                        AmountWordsCaption(
+                            amountToman = preview.remainingToman,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
                         )
                     } else {
                         Text(

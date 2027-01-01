@@ -169,7 +169,7 @@ internal fun InvoiceCard(
                 label = "ردیف‌ها",
                 value = "${item.itemCount.toPersianText()} ردیف",
             )
-            KpiRow(label = "جمع کل") {
+            KpiRow(label = "جمع کل", amountToman = invoice.total) {
                 RollingMoneyText(
                     amountToman = invoice.total,
                     unit = LocalCurrencyUnit.current,
@@ -177,7 +177,17 @@ internal fun InvoiceCard(
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
-            KpiRow(label = "مانده") {
+            KpiRow(
+                label = "مانده",
+                // زیر «تسویه‌شده» حروف صفر نمی‌آید.
+                amountToman = if (
+                    invoice.status == InvoiceStatus.PAID
+                ) {
+                    null
+                } else {
+                    invoice.remaining
+                },
+            ) {
                 if (invoice.status == InvoiceStatus.PAID) {
                     Text(
                         text = "تسویه‌شده",

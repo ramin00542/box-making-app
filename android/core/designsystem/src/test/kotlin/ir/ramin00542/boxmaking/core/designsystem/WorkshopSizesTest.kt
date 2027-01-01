@@ -24,6 +24,16 @@ class WorkshopSizesTest {
         )
         assertEquals(144.dp, WorkshopSizes.ListBottomPadding)
         assertEquals(48.dp, WorkshopSizes.HeaderActionHeight)
+        // کادر فشرده بالای تب‌ها: سربرگ یک‌ردیفه، چیپ لمسی حداقل
+        // ۴۴dp و چیپ خلاصه غیرلمسی کوتاه‌تر از آن.
+        assertEquals(48.dp, WorkshopSizes.CompactHeaderHeight)
+        assertEquals(44.dp, WorkshopSizes.CompactChipHeight)
+        assertEquals(34.dp, WorkshopSizes.CompactSummaryChipHeight)
+        assertEquals(8.dp, WorkshopSizes.CompactChromeGap)
+        assertTrue(
+            WorkshopSizes.CompactSummaryChipHeight <
+                WorkshopSizes.CompactChipHeight,
+        )
     }
 
     @Test

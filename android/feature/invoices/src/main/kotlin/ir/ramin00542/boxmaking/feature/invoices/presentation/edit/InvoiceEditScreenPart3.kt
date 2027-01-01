@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
+import ir.ramin00542.boxmaking.core.common.displayMoneyValueToTomanOrNull
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
+import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
@@ -152,6 +155,9 @@ internal fun InvoiceRowEditor(
             },
             purchaseUnitPrice = purchasePrice,
         )
+    // مبلغ‌های زنده ردیف با واحد نمایشی فرم‌اند؛ حروف از تومان
+    // دقیقشان می‌آید.
+    val formUnit = LocalCurrencyUnit.current
     val lineTotal = previewItem.lineTotal
     val unitProfit = previewItem.unitProfit
     val lineProfit = previewItem.lineProfit
@@ -341,6 +347,11 @@ internal fun InvoiceRowEditor(
                             },
                             fontWeight = FontWeight.ExtraBold,
                         )
+                        AmountWordsCaption(
+                            amountToman = unitProfit
+                                .displayMoneyValueToTomanOrNull(formUnit),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
+                        )
                         Text(
                             text = "سود کل ردیف",
                             style = MaterialTheme.typography.bodySmall,
@@ -357,6 +368,11 @@ internal fun InvoiceRowEditor(
                                 WorkshopColors.Ok
                             },
                             fontWeight = FontWeight.ExtraBold,
+                        )
+                        AmountWordsCaption(
+                            amountToman = lineProfit
+                                .displayMoneyValueToTomanOrNull(formUnit),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
                         )
                     }
                 }
@@ -449,6 +465,11 @@ internal fun InvoiceRowEditor(
                     unitLabel = currencyLabel,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.ExtraBold,
+                )
+                AmountWordsCaption(
+                    amountToman = lineTotal
+                        .displayMoneyValueToTomanOrNull(formUnit),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Right,
                 )
             }
             if (canRemove) {

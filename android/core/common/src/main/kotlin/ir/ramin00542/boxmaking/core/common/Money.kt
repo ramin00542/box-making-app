@@ -67,6 +67,17 @@ fun parseMoneyInput(raw: String, unit: CurrencyUnit): Long? {
 }
 
 /** مبلغ ذخیره‌شده (تومان) به مقدار نمایشی واحد انتخابی؛ سرریز اشباع می‌شود. */
+/**
+ * مقدار نمایشی با واحد انتخابی به تومان ذخیره‌شده، فقط وقتی تبدیل
+ * دقیق است؛ مبلغ ریالی غیرمضرب ۱۰ تومان صحیح ندارد و null می‌شود تا
+ * مبلغ به حروف زیر جمع زنده فرم عدد نادرست نشان ندهد.
+ */
+fun Long.displayMoneyValueToTomanOrNull(unit: CurrencyUnit): Long? =
+    when (unit) {
+        CurrencyUnit.TOMAN -> this
+        CurrencyUnit.RIAL -> if (this % 10L == 0L) this / 10 else null
+    }
+
 fun Long.toDisplayMoneyValue(unit: CurrencyUnit): Long =
     if (unit == CurrencyUnit.RIAL) {
         try {

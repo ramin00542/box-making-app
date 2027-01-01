@@ -24,6 +24,7 @@ import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
@@ -232,6 +233,10 @@ internal fun InvoiceDetailPaymentSection(
                         fontWeight = FontWeight.ExtraBold,
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    AmountWordsCaption(
+                        amountToman = remainingAfterPayment,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Right,
+                    )
                 }
                 if (excessAfterPayment > 0) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -246,6 +251,10 @@ internal fun InvoiceDetailPaymentSection(
                             color = WorkshopColors.Ok,
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleMedium,
+                        )
+                        AmountWordsCaption(
+                            amountToman = excessAfterPayment,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
                         )
                     }
                 }
@@ -303,6 +312,12 @@ internal fun InvoiceDetailPaymentSection(
                             "تو اعمال می‌شود.",
                         color = WorkshopColors.Ink,
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                    // حروف بستانکاری قابل اعمال بعد از پرداخت،
+                    // مبلغ اصلی همین پیام.
+                    AmountWordsCaption(
+                        amountToman = creditAfterPayment,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Right,
                     )
                 }
             }

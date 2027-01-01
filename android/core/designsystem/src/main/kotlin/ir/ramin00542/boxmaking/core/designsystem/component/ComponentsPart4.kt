@@ -444,9 +444,20 @@ fun SummaryChip(
     text: String,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    // نسخه فشرده خط خلاصه بالای فهرست؛ چیپ لمسی نیست.
+    dense: Boolean = false,
 ) {
     Box(
         modifier = modifier
+            .then(
+                if (dense) {
+                    Modifier.heightIn(
+                        min = WorkshopSizes.CompactSummaryChipHeight,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.Kraft else WorkshopColors.Surface,
@@ -459,7 +470,11 @@ fun SummaryChip(
                     Modifier.border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
                 },
             )
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(
+                horizontal = if (dense) 12.dp else 16.dp,
+                vertical = if (dense) 6.dp else 9.dp,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,

@@ -91,6 +91,7 @@ import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -152,10 +153,9 @@ internal fun CalendarEntryRow(
         FinanceCalendarEntryKind.CHECK_OUTGOING ->
             "سررسید چک پرداختی" to WorkshopColors.Warn
     }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(WorkshopColors.Surface2)
             .border(1.dp, WorkshopColors.Line.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
@@ -170,42 +170,50 @@ internal fun CalendarEntryRow(
                 }
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(9.dp)
-                .clip(RoundedCornerShape(50))
-                .background(color),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = entry.title,
-                color = WorkshopColors.Ink,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                .fillMaxWidth()
+                .heightIn(min = 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(color),
             )
-            Text(
-                text = label + (entry.checkNumber?.let {
-                    " · شماره چک ${it.toPersianDigits()}"
-                } ?: ""),
-                color = WorkshopColors.Muted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.title,
+                    color = WorkshopColors.Ink,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = label + (entry.checkNumber?.let {
+                        " · شماره چک ${it.toPersianDigits()}"
+                    } ?: ""),
+                    color = WorkshopColors.Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            RollingMoneyText(
+                amountToman = entry.amountToman,
+                unit = unit,
+                color = color,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        RollingMoneyText(
-            amountToman = entry.amountToman,
-            unit = unit,
-            color = color,
-            fontWeight = FontWeight.ExtraBold,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        // حروف مبلغ ردیف تقویم، هم‌لبه چپ مبلغ.
+        AmountWordsCaption(amountToman = entry.amountToman)
     }
 }
 
@@ -303,6 +311,7 @@ internal fun UpcomingPaymentRow(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
+        AmountWordsCaption(amountToman = payment.amountToman)
         Spacer(modifier = Modifier.height(9.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusChip(

@@ -165,8 +165,8 @@ internal fun StarredFilterChip(
                 color = if (selected) WorkshopColors.Kraft else WorkshopColors.Line,
                 shape = RoundedCornerShape(50),
             )
-            // هدف لمسی چیپ حداقل ۴۸dp است.
-            .heightIn(min = 48.dp)
+            // چیپ فشرده کادر بالا؛ هدف لمسی حداقل ۴۴dp می‌ماند.
+            .heightIn(min = WorkshopSizes.CompactChipHeight)
             .toggleable(
                 value = selected,
                 role = Role.Checkbox,

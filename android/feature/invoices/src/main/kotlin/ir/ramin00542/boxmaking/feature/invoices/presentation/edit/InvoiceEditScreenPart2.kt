@@ -167,6 +167,8 @@ fun InvoiceEditScreen(
                 }
                 append("با تأیید تو ذخیره و برگشت با هم انجام شود؟")
             },
+            amountToman = plan.reversalAmount.takeIf { it > 0L }
+                ?: plan.availableCreditLost.takeIf { it > 0L },
             confirmText = "برگردان و ذخیره کن",
             onConfirm = onConfirmCreditReversal,
             onDismiss = onDismissCreditReversal,

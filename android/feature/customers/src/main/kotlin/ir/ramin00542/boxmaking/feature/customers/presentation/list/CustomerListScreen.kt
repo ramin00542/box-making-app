@@ -135,6 +135,18 @@ fun CustomerListScreen(
         // می‌شود، نه هم‌زمان دکمه + شناور.
         hasData = !uiState.isLoading && uiState.hasAnyData &&
             uiState.customers.isNotEmpty(),
+        extra = {
+            // متن وضعیت کوچک در کادر بالاست و با اسکرول جمع می‌شود؛
+            // ردیف جدا بالای کارت اول نمی‌گیرد.
+            Text(
+                text = "همه مشتری‌ها",
+                style = MaterialTheme.typography.labelMedium,
+                color = WorkshopColors.Muted,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
     ) {
         when {
             uiState.isLoading -> Box(
@@ -180,7 +192,6 @@ fun CustomerListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
-                item { MinimalSectionLabel(text = "همه مشتری‌ها") }
                 items(uiState.customers, key = { it.customer.id }) { item ->
                     CustomerCard(
                         item = item,
@@ -212,6 +223,8 @@ fun CustomerListScreen(
         ConfirmDialog(
             title = "حذف «${customer.name}»؟",
             message = customerDeleteMessage(balance, credit, LocalCurrencyUnit.current, deleteSecondConfirm),
+            amountToman = kotlin.math.abs(balance).takeIf { it > 0L }
+                ?: credit.takeIf { it > 0L },
             confirmText = if (deleteSecondConfirm) "با وجود مانده حذف کن" else "حذف کن",
             onConfirm = {
                 if (customerNeedsSecondDeleteConfirm(balance, credit) && !deleteSecondConfirm) {
@@ -299,6 +312,7 @@ private fun CustomerCard(
                 value = (if (isCreditor) -item.balance else item.balance)
                     .toCompactMoneyText(LocalCurrencyUnit.current),
                 valueColor = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
+                amountToman = if (isCreditor) -item.balance else item.balance,
             )
             if (item.availableCredit > 0) {
                 KpiRow(
@@ -306,6 +320,7 @@ private fun CustomerCard(
                     value = item.availableCredit
                         .toCompactMoneyText(LocalCurrencyUnit.current),
                     valueColor = WorkshopColors.Ok,
+                    amountToman = item.availableCredit,
                 )
             }
         }

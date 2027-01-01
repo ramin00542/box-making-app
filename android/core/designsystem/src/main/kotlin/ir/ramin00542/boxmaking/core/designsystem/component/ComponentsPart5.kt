@@ -152,6 +152,8 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissText: String = "نه، نگه دار",
+    /** مبلغ اصلی متن تأیید؛ حروفش زیر متن می‌آید، با همان تنظیمات. */
+    amountToman: Long? = null,
     /** اقدام تأییدی حذف قرمز تیره است؛ تأیید خنثی لیمویی می‌شود. */
     confirmIsDanger: Boolean = true,
 ) {
@@ -185,6 +187,13 @@ fun ConfirmDialog(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
             )
+            if (amountToman != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                AmountWordsCaption(
+                    amountToman = amountToman,
+                    textAlign = TextAlign.Right,
+                )
+            }
             Spacer(modifier = Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

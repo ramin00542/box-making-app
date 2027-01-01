@@ -91,6 +91,7 @@ import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
@@ -436,6 +437,10 @@ internal fun CalendarTotalChip(
             color = color,
             fontWeight = FontWeight.ExtraBold,
             style = MaterialTheme.typography.bodyMedium,
+        )
+        AmountWordsCaption(
+            amountToman = amountToman,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Right,
         )
     }
 }

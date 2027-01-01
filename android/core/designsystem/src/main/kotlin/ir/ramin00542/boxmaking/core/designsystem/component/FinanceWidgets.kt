@@ -317,6 +317,8 @@ fun SettlementRingCard(
                         color = WorkshopColors.Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    // برچسب وزن پر و مقدار و حروفش هم‌لبه چپ، مثل
+                    // ردیف‌های جزئیات؛ مقدار وسط نمی‌نشیند.
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -326,13 +328,20 @@ fun SettlementRingCard(
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
                         )
-                        RollingMoneyText(
-                            amountToman = paidToman,
-                            unit = unit,
-                            color = WorkshopColors.Ok,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1.4f),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            RollingMoneyText(
+                                amountToman = paidToman,
+                                unit = unit,
+                                color = WorkshopColors.Ok,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            AmountWordsCaption(amountToman = paidToman)
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -343,17 +352,26 @@ fun SettlementRingCard(
                             color = WorkshopColors.Muted,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
                         )
-                        RollingMoneyText(
-                            amountToman = receivableToman,
-                            unit = unit,
-                            color = if (receivableToman > 0) {
-                                WorkshopColors.Warn
-                            } else {
-                                WorkshopColors.Ok
-                            },
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1.4f),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            RollingMoneyText(
+                                amountToman = receivableToman,
+                                unit = unit,
+                                color = if (receivableToman > 0) {
+                                    WorkshopColors.Warn
+                                } else {
+                                    WorkshopColors.Ok
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            AmountWordsCaption(
+                                amountToman = receivableToman,
+                            )
+                        }
                     }
                 }
             }

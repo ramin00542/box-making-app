@@ -236,6 +236,7 @@ internal fun InvoiceDetailConfirmDialogs(
                     "${(availableCredit - applyAmount).toMoneyText(LocalCurrencyUnit.current)} " +
                     "می‌شود. این مبلغ دریافت تازه نیست و در دفتر پرداخت " +
                     "با نوع «بستانکاری» ثبت می‌شود.",
+                amountToman = applyAmount,
                 confirmText = "اعمال کن",
                 onConfirm = {
                     onDismissApplyCredit()
@@ -281,6 +282,7 @@ internal fun InvoiceDetailConfirmDialogs(
             title = "تسویه کامل",
             message = "مانده سند (${invoice.remaining.toMoneyText(LocalCurrencyUnit.current)}) " +
                 "به صورت ${if (uiState.paymentType == PaymentType.CHECK && (uiState.checkNumber.isBlank() || uiState.checkDueAtMillis == null)) "نقدی (چک ناقص است)" else uiState.paymentType.label} تسویه و در دفتر پرداخت ثبت شود؟",
+            amountToman = invoice.remaining,
             confirmText = "تسویه کن",
             onConfirm = {
                 onDismissMarkPaid()
@@ -337,6 +339,8 @@ internal fun InvoiceDetailConfirmDialogs(
                 }
                 append("با تأیید تو حذف و برگشت با هم انجام شود؟")
             },
+            amountToman = plan.reversalAmount.takeIf { it > 0L }
+                ?: plan.availableCreditLost.takeIf { it > 0L },
             confirmText = "برگردان و حذف کن",
             onConfirm = onConfirmCreditReversal,
             onDismiss = onDismissCreditReversal,

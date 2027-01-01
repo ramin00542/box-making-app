@@ -257,7 +257,8 @@ internal fun PurchasesSection(
                 DetailRow(
                     label = item.description,
                     value = "${item.quantity.toString().toPersianDigits()} × " +
-                        item.unitPriceToman.toMoneyText(unit),
+                        item.unitPriceToman.toMoneyText(unit) +
+                        " = " + item.lineTotalToman.toMoneyText(unit),
                     amountToman = item.lineTotalToman,
                     showDivider = false,
                 )

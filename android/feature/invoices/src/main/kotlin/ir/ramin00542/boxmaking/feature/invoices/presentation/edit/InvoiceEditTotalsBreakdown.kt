@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
+import ir.ramin00542.boxmaking.core.common.displayMoneyValueToTomanOrNull
 import ir.ramin00542.boxmaking.core.common.parseOptionalLong
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingAmountText
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -11,7 +12,14 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 
 @Composable
 internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
-    KpiRow(label = "جمع ردیف‌ها") {
+    // مبلغ‌های زنده فرم با واحد نمایشی‌اند؛ حروف از تومان دقیقشان
+    // می‌آید و مبلغ ریالی غیرمضرب ۱۰ حروف نادرست نمی‌گیرد.
+    fun Long.wordsAmount(): Long? =
+        displayMoneyValueToTomanOrNull(uiState.currencyUnit)
+    KpiRow(
+        label = "جمع ردیف‌ها",
+        amountToman = uiState.subtotal.wordsAmount(),
+    ) {
         RollingAmountText(
             displayValue = uiState.subtotal,
             unitLabel = uiState.currencyUnit.label,
@@ -25,6 +33,7 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
         } else {
             "درصد اضافه (${uiState.surchargePercentText.trim()}٪)"
         },
+        amountToman = uiState.surchargeAmount.wordsAmount(),
     ) {
         RollingAmountText(
             displayValue = uiState.surchargeAmount,
@@ -33,7 +42,10 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
             fontWeight = FontWeight.Bold,
         )
     }
-    if (uiState.discountAmount > 0) KpiRow(label = "تخفیف") {
+    if (uiState.discountAmount > 0) KpiRow(
+        label = "تخفیف",
+        amountToman = uiState.discountAmount.wordsAmount(),
+    ) {
         RollingAmountText(
             displayValue = uiState.discountAmount,
             unitLabel = uiState.currencyUnit.label,
@@ -49,6 +61,7 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
         }
         if (chargeAmount > 0) KpiRow(
             label = charge.title.ifBlank { "هزینه اضافی" },
+            amountToman = chargeAmount.wordsAmount(),
         ) {
             RollingAmountText(
                 displayValue = chargeAmount,
@@ -60,7 +73,10 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
     }
     if (uiState.extraCharges.size > 1 &&
         uiState.extraFeeAmount > 0
-    ) KpiRow(label = "جمع هزینه‌های اضافی") {
+    ) KpiRow(
+        label = "جمع هزینه‌های اضافی",
+        amountToman = uiState.extraFeeAmount.wordsAmount(),
+    ) {
         RollingAmountText(
             displayValue = uiState.extraFeeAmount,
             unitLabel = uiState.currencyUnit.label,
@@ -70,6 +86,7 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
     }
     if (uiState.vatEnabled && uiState.vatAmount > 0) KpiRow(
         label = "مالیات بر ارزش افزوده (${uiState.vatPercentText.trim()}٪)",
+        amountToman = uiState.vatAmount.wordsAmount(),
     ) {
         RollingAmountText(
             displayValue = uiState.vatAmount,
@@ -78,7 +95,10 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
             fontWeight = FontWeight.Bold,
         )
     }
-    KpiRow(label = "جمع کل") {
+    KpiRow(
+        label = "جمع کل",
+        amountToman = uiState.total.wordsAmount(),
+    ) {
         RollingAmountText(
             displayValue = uiState.total,
             unitLabel = uiState.currencyUnit.label,
@@ -86,7 +106,10 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
             fontWeight = FontWeight.ExtraBold,
         )
     }
-    KpiRow(label = "مانده") {
+    KpiRow(
+        label = "مانده",
+        amountToman = uiState.remaining.wordsAmount(),
+    ) {
         RollingAmountText(
             displayValue = uiState.remaining,
             unitLabel = uiState.currencyUnit.label,
@@ -114,6 +137,7 @@ internal fun InvoiceEditTotalsBreakdown(uiState: InvoiceEditUiState) {
             } else {
                 "سود شناخته‌شده ردیف‌ها"
             },
+            amountToman = knownProfit.wordsAmount(),
         ) {
             RollingAmountText(
                 displayValue = knownProfit,

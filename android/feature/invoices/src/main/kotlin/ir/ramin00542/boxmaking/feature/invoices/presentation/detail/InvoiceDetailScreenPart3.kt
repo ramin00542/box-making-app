@@ -52,6 +52,7 @@ import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianMeasureText
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
@@ -194,6 +195,8 @@ internal fun PaymentRow(payment: InvoicePayment) {
                 fontWeight = FontWeight.ExtraBold,
             )
         }
+        // حروف مبلغ پرداخت زیر مبلغ و هم‌لبه چپ آن.
+        AmountWordsCaption(amountToman = payment.amount)
         if (payment.paidAt > 0) {
             Text(
                 text = "تاریخ پرداخت: ${formatPersianDate(payment.paidAt)}",

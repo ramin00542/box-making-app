@@ -61,6 +61,7 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                     value = item.unitPrice.toMoneyText(
                         LocalCurrencyUnit.current,
                     ),
+                    amountToman = item.unitPrice,
                 )
                 if (item.unitDiscountValue > 0) {
                     KpiRow(
@@ -74,6 +75,15 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                                 "${(item.unitDiscountValue / 100.0)
                                     .toPersianMeasureText()}٪"
                         },
+                        // تخفیف درصدی مبلغ نیست و حروف نمی‌گیرد.
+                        amountToman = if (
+                            item.unitDiscountMode ==
+                            UnitDiscountMode.AMOUNT
+                        ) {
+                            item.unitDiscountAmount
+                        } else {
+                            null
+                        },
                     )
                 }
                 if (item.lineDiscountAmount > 0) {
@@ -82,6 +92,7 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         value = item.lineDiscountAmount.toMoneyText(
                             LocalCurrencyUnit.current,
                         ),
+                        amountToman = item.lineDiscountAmount,
                     )
                 }
                 KpiRow(label = "جمع ردیف",
@@ -102,6 +113,7 @@ internal fun InvoiceDetailItemsSection(invoice: Invoice) {
                         value = item.purchaseUnitPrice.toMoneyText(
                             LocalCurrencyUnit.current,
                         ),
+                        amountToman = item.purchaseUnitPrice,
                     )
                     item.unitProfit?.let { unitProfit ->
                         KpiRow(label = "سود هر واحد",

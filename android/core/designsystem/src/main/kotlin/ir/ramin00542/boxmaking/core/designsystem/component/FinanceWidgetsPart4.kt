@@ -64,6 +64,8 @@ fun DonutChartCard(
     slices: List<DonutSlice>,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    /** جمع وسط دونات به تومان؛ حروفش زیر ردیف دونات می‌آید. */
+    totalAmountToman: Long? = null,
 ) {
     // راهنما همیشه از بزرگ‌ترین سهم به کوچک‌ترین مرتب است تا چشم
     // اول خرج اصلی دوره را ببیند؛ رنگ برش با همین ترتیب می‌آید.
@@ -222,6 +224,10 @@ fun DonutChartCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            AmountWordsCaption(
+                                amountToman = slice.valueToman,
+                                textAlign = TextAlign.Right,
+                            )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -234,6 +240,15 @@ fun DonutChartCard(
                     }
                 }
             }
+        }
+        // حروف جمع وسط دونات؛ داخل حلقه جا نمی‌شود و زیر ردیف،
+        // هم‌لبه راست دونات می‌نشیند.
+        if (totalAmountToman != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AmountWordsCaption(
+                amountToman = totalAmountToman,
+                textAlign = TextAlign.Right,
+            )
         }
     }
 }

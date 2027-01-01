@@ -13,6 +13,8 @@ import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
+import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceItem
+import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.InvoiceDetailItemsSection
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.detail.InvoiceDetailFolderSection
 import org.junit.Assert.assertEquals
@@ -79,6 +81,41 @@ class DetailRowAlignmentTest {
         }
         composeRule.onNodeWithText("۵۰ میلیون و ۵۲۰ هزار تومان")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun itemRowUnitAndPurchasePricesShowWords() {
+        // عکس کاربر: فی ۷۰۰٬۰۰۰ ریال و قیمت خرید واحد ۵۰۰٬۰۰۰ ریال
+        // حروف نداشتند، ولی جمع ردیف و سودها داشتند.
+        composeRule.setContent {
+            BoxMakingTheme {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    InvoiceDetailItemsSection(
+                        invoice = Invoice(
+                            id = 1,
+                            number = "1001",
+                            items = listOf(
+                                InvoiceItem(
+                                    description = "جعبه نمونه",
+                                    quantity = 10,
+                                    unitPrice = 70_000,
+                                    purchaseUnitPrice = 50_000,
+                                ),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("فی").assertIsDisplayed()
+        composeRule.onNodeWithText("۷۰ هزار تومان").assertIsDisplayed()
+        composeRule.onNodeWithText("قیمت خرید واحد (داخلی)")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("۵۰ هزار تومان").assertIsDisplayed()
+        // جمع ردیف و سودها مثل قبل حروف دارند.
+        composeRule.onNodeWithText("۷۰۰ هزار تومان").assertIsDisplayed()
+        composeRule.onNodeWithText("۲۰ هزار تومان").assertIsDisplayed()
+        composeRule.onNodeWithText("۲۰۰ هزار تومان").assertIsDisplayed()
     }
 
     @Test

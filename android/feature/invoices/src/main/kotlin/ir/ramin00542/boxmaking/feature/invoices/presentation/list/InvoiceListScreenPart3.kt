@@ -101,8 +101,8 @@ internal fun QuickFilterChip(
 ) {
     Box(
         modifier = Modifier
-            // هدف لمسی چیپ فیلتر سریع دست‌کم ۴۸dp است.
-            .heightIn(min = 48.dp)
+            // چیپ فشرده کادر بالا؛ هدف لمسی حداقل ۴۴dp می‌ماند.
+            .heightIn(min = WorkshopSizes.CompactChipHeight)
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) {
@@ -118,7 +118,7 @@ internal fun QuickFilterChip(
                 this.selected = selected
             }
             .clickable { onClick() }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

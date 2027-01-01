@@ -147,6 +147,8 @@ internal fun RecentInvoiceCard(
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
+                // حروف جمع کارت فاکتور اخیر، هم‌لبه چپ مبلغ.
+                AmountWordsCaption(amountToman = invoice.totalToman)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (invoice.remainingToman > 0 && !invoice.isDraft) {
@@ -166,6 +168,11 @@ internal fun RecentInvoiceCard(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
+                if (invoice.remainingToman > 0 && !invoice.isDraft) {
+                    AmountWordsCaption(
+                        amountToman = invoice.remainingToman,
+                    )
+                }
             }
         }
     }

@@ -119,17 +119,18 @@ class FinanceListScreenTest {
         composeRule.onNodeWithText("امروز").performClick()
         assertEquals(FinancePeriod.TODAY, selectedPeriod)
 
-        // کارت KPI جدولی بالای داشبورد با چهار شاخص و وضعیتشان؛ دوره
-        // قبل صفر است پس سه شاخص مبنای مقایسه ندارند و دریافتی هر دو
-        // دوره صفر و بدون تغییر است.
+        // کارت KPI جدولی بالای داشبورد با پنج شاخص و وضعیتشان؛ دوره
+        // قبل صفر است پس سود و فروش و خرج مبنای مقایسه ندارند و
+        // برگشت از فروش و دریافتی هر دو دوره صفر و بدون تغییرند.
         composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY)
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("سود خالص دوره").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("فروش در دوره").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("برگشت از فروش").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("کل خرج‌ها").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("دریافتی ثبت‌شده در دوره").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("بدون مبنای مقایسه").assertCountEquals(3)
-        composeRule.onNodeWithText("بدون تغییر").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("بدون تغییر").assertCountEquals(2)
         // مانده طلب و خرج عمومی از خلاصه حذف نشده‌اند.
         composeRule.onNodeWithTag(FinanceListTestTags.LIST)
             .performScrollToNode(

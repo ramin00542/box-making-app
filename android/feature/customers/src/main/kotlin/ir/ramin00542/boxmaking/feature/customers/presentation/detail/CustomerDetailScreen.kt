@@ -363,6 +363,9 @@ fun CustomerDetailScreen(
         ConfirmDialog(
             title = "حذف «${customer?.name}»؟",
             message = customerDeleteMessage(customerBalance, customerCredit, LocalCurrencyUnit.current, deleteSecondConfirm),
+            amountToman = kotlin.math.abs(customerBalance)
+                .takeIf { it > 0L }
+                ?: customerCredit.takeIf { it > 0L },
             confirmText = if (deleteSecondConfirm) "با وجود مانده حذف کن" else "حذف کن",
             onConfirm = {
                 if (customerNeedsSecondDeleteConfirm(customerBalance, customerCredit) && !deleteSecondConfirm) {

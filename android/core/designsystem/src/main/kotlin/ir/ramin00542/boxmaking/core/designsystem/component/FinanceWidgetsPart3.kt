@@ -352,6 +352,9 @@ fun GoalProgressCard(
     remainingLabel: String,
     message: String,
     onEditGoal: () -> Unit,
+    /** مبلغ اصلی برچسب مانده/هدف و مبلغ پیام؛ حروفشان زیرشان می‌آید. */
+    remainingAmountToman: Long? = null,
+    messageAmountToman: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     val fraction = goalFraction(percent)
@@ -417,6 +420,13 @@ fun GoalProgressCard(
                 )
             }
         }
+        if (remainingAmountToman != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            AmountWordsCaption(
+                amountToman = remainingAmountToman,
+                textAlign = TextAlign.Right,
+            )
+        }
         Spacer(modifier = Modifier.height(14.dp))
         SegmentedProgressBar(
             fraction = fraction,
@@ -431,6 +441,13 @@ fun GoalProgressCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
             )
+            if (messageAmountToman != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                AmountWordsCaption(
+                    amountToman = messageAmountToman,
+                    textAlign = TextAlign.Right,
+                )
+            }
         }
     }
 }

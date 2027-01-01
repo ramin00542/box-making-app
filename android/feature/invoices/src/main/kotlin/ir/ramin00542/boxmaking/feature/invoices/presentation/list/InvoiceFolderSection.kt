@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,56 +88,65 @@ internal fun InvoiceFolderSection(
     val selectedFolder = (selection as? InvoiceFolderSelection.Folder)
         ?.let { selected -> folders.firstOrNull { it.id == selected.folderId } }
 
+    // یک ردیف فشرده: برچسب «پوشه‌ها» ثابت، چیپ‌های پوشه در وسط
+    // اسکرول افقی و «پوشه تازه» کوچک ثابت در انتها؛ هیچ‌کدام ردیف
+    // جدا نمی‌گیرند تا کارت اول فاکتور بالاتر دیده شود.
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(
+            WorkshopSpacing.SmallGap,
+        ),
     ) {
         Text(
             text = "پوشه‌ها",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
         )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(
+                WorkshopSpacing.SmallGap,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            InvoiceFolderChip(
+                name = "همه فاکتورها",
+                invoiceCount = totalInvoiceCount,
+                selected = selection == InvoiceFolderSelection.All,
+                onClick = { onSelect(InvoiceFolderSelection.All) },
+            )
+            folders.forEach { folder ->
+                InvoiceFolderChip(
+                    name = folder.name,
+                    invoiceCount = folder.invoiceCount,
+                    selected = selection ==
+                        InvoiceFolderSelection.Folder(folder.id),
+                    onClick = {
+                        onSelect(InvoiceFolderSelection.Folder(folder.id))
+                    },
+                )
+            }
+            InvoiceFolderChip(
+                name = "بدون پوشه",
+                invoiceCount = noFolderInvoiceCount,
+                selected = selection == InvoiceFolderSelection.NoFolder,
+                onClick = { onSelect(InvoiceFolderSelection.NoFolder) },
+            )
+        }
         GhostPillButton(
             text = "پوشه تازه",
             onClick = { createOpen = true },
             icon = Icons.Filled.Add,
-        )
-    }
-    Spacer(modifier = Modifier.height(WorkshopSpacing.ContentGap))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(WorkshopSpacing.SmallGap),
-    ) {
-        InvoiceFolderChip(
-            name = "همه فاکتورها",
-            invoiceCount = totalInvoiceCount,
-            selected = selection == InvoiceFolderSelection.All,
-            onClick = { onSelect(InvoiceFolderSelection.All) },
-        )
-        folders.forEach { folder ->
-            InvoiceFolderChip(
-                name = folder.name,
-                invoiceCount = folder.invoiceCount,
-                selected = selection ==
-                    InvoiceFolderSelection.Folder(folder.id),
-                onClick = {
-                    onSelect(InvoiceFolderSelection.Folder(folder.id))
-                },
-            )
-        }
-        InvoiceFolderChip(
-            name = "بدون پوشه",
-            invoiceCount = noFolderInvoiceCount,
-            selected = selection == InvoiceFolderSelection.NoFolder,
-            onClick = { onSelect(InvoiceFolderSelection.NoFolder) },
+            compact = true,
         )
     }
     if (selectedFolder != null) {
-        Spacer(modifier = Modifier.height(WorkshopSpacing.ContentGap))
+        Spacer(modifier = Modifier.height(WorkshopSizes.CompactChromeGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(
@@ -149,12 +157,14 @@ internal fun InvoiceFolderSection(
                 text = "تغییر نام پوشه",
                 onClick = { renameTarget = selectedFolder },
                 icon = Icons.Filled.Edit,
+                compact = true,
                 modifier = Modifier.weight(1f),
             )
             GhostPillButton(
                 text = "حذف پوشه",
                 onClick = { deleteTarget = selectedFolder },
                 icon = Icons.Filled.Delete,
+                compact = true,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -217,7 +227,8 @@ private fun InvoiceFolderChip(
     }
     Row(
         modifier = Modifier
-            .heightIn(min = 56.dp)
+            // چیپ یک‌خطی فشرده؛ شمار سند کوچک کنار نام است، نه زیر آن.
+            .heightIn(min = WorkshopSizes.CompactChipHeight)
             .clip(RoundedCornerShape(50))
             .then(
                 if (selected) {
@@ -235,33 +246,32 @@ private fun InvoiceFolderChip(
                     "$name، ${invoiceCount.toPersianText()} سند"
             }
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = WorkshopIcons.Folder,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(16.dp),
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Column {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${invoiceCount.toPersianText()} سند",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (selected) contentColor else WorkshopColors.Muted,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "${invoiceCount.toPersianText()} سند",
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) contentColor else WorkshopColors.Muted,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
 

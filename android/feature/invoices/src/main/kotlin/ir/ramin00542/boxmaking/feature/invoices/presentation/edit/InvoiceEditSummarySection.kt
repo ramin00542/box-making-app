@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ir.ramin00542.boxmaking.core.common.displayMoneyValueToTomanOrNull
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
@@ -75,7 +76,11 @@ internal fun InvoiceEditSummarySection(
         }
         Spacer(modifier = Modifier.height(18.dp))
         KpiPanel {
-            KpiRow(label = "جمع کل") {
+            KpiRow(
+                label = "جمع کل",
+                amountToman = uiState.total
+                    .displayMoneyValueToTomanOrNull(uiState.currencyUnit),
+            ) {
                 RollingAmountText(
                     displayValue = uiState.total,
                     unitLabel = uiState.currencyUnit.label,
@@ -83,7 +88,11 @@ internal fun InvoiceEditSummarySection(
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
-            KpiRow(label = "مانده") {
+            KpiRow(
+                label = "مانده",
+                amountToman = uiState.remaining
+                    .displayMoneyValueToTomanOrNull(uiState.currencyUnit),
+            ) {
                 RollingAmountText(
                     displayValue = uiState.remaining,
                     unitLabel = uiState.currencyUnit.label,

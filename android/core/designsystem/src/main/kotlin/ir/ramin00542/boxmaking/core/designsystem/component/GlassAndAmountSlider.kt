@@ -176,6 +176,9 @@ fun AmountSlider(
                 fontWeight = FontWeight.ExtraBold,
             )
         }
+        // حروف مبلغ اسلایدر زیر مبلغ اصلی و هم‌لبه چپ آن؛ حداقل و
+        // حداکثر زیر مسیر مقیاس‌اند و حروف نمی‌گیرند.
+        AmountWordsCaption(amountToman = clampedAmount)
         val sliderState = remember { SliderState(value = fraction, trackRange = 0f..1f) }
         sliderState.value = fraction
         Slider(

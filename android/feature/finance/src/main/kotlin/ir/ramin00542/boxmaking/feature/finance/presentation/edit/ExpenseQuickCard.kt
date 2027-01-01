@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
@@ -110,6 +111,10 @@ internal fun ExpenseQuickCard(
                 style = MaterialTheme.typography.headlineMedium,
                 color = WorkshopColors.Danger,
                 fontWeight = FontWeight.ExtraBold,
+            )
+            AmountWordsCaption(
+                amountToman = previewAmountToman,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Right,
             )
         } else {
             Text(

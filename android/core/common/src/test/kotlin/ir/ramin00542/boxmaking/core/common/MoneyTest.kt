@@ -167,6 +167,27 @@ class MoneyTest {
     }
 
     @Test
+    fun `display value converts to toman only when exact`() {
+        // جمع زنده فرم با واحد نمایشی است؛ حروفش از تومان دقیق می‌آید.
+        assertEquals(
+            70_000L,
+            700_000L.displayMoneyValueToTomanOrNull(CurrencyUnit.RIAL),
+        )
+        assertEquals(
+            70_000L,
+            70_000L.displayMoneyValueToTomanOrNull(CurrencyUnit.TOMAN),
+        )
+        assertEquals(
+            -50_000L,
+            (-500_000L).displayMoneyValueToTomanOrNull(CurrencyUnit.RIAL),
+        )
+        // ریالی غیرمضرب ۱۰ تومان صحیح ندارد و حروف نادرست نمی‌گیرد.
+        assertNull(
+            700_005L.displayMoneyValueToTomanOrNull(CurrencyUnit.RIAL),
+        )
+    }
+
+    @Test
     fun `rial display saturates instead of overflowing`() {
         // مبلغ افراطی در نمایش ریال منفی یا کوچک نمی‌شود.
         assertEquals(

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.kpiChangeText
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
@@ -100,6 +101,8 @@ internal fun MonthlyChartSelectedSummary(
             )
         }
     }
+    // حروف سود ماه انتخاب‌شده زیر حباب، هم‌لبه چپ مبلغ.
+    AmountWordsCaption(amountToman = point.profit)
 }
 
 /** برچسب ماه‌های زیر نمودار؛ از MonthlyChart جدا شده است. */

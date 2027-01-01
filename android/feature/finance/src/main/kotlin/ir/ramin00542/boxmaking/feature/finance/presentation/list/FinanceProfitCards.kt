@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
@@ -65,6 +66,7 @@ internal fun OutstandingInvoiceCard(
                 )
             }
         }
+        AmountWordsCaption(amountToman = invoice.remaining)
         Spacer(modifier = Modifier.height(10.dp))
         StatusChip(
             text = "مانده‌دار",

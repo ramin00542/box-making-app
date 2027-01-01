@@ -180,11 +180,33 @@ fun TemplateListScreen(
         hasData = !uiState.isLoading && uiState.hasAnyData &&
             uiState.templates.isNotEmpty(),
         extra = {
-            // فیلتر ستاره‌دارها کنار جستجو؛ روی نتیجه جستجو اعمال می‌شود.
-            StarredFilterChip(
-                selected = starredOnly,
-                onSelectedChange = onStarredOnlyChange,
-            )
+            // یک ردیف فشرده: فیلتر ستاره‌دارها و متن وضعیت فهرست
+            // کنارش؛ متن وضعیت ردیف جدا بالای کارت اول نمی‌گیرد.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(
+                    WorkshopSpacing.SmallGap,
+                ),
+            ) {
+                StarredFilterChip(
+                    selected = starredOnly,
+                    onSelectedChange = onStarredOnlyChange,
+                )
+                Text(
+                    text = if (starredOnly) {
+                        "قالب‌های ستاره‌دار"
+                    } else {
+                        "همه قالب‌ها"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = WorkshopColors.Muted,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         },
     ) {
         when {
@@ -235,7 +257,8 @@ fun TemplateListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
-                item { MinimalSectionLabel(text = "همه قالب‌ها") }
+                // متن وضعیت در ردیف فشرده کادر بالاست؛ کارت اول
+                // مستقیم زیر آن می‌آید.
                 items(uiState.templates, key = { it.id }) { template ->
                     TemplateCard(
                         template = template,

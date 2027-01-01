@@ -149,20 +149,15 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(
-                    min = WorkshopSizes.HeaderHeight +
-                        WorkshopSizes.HeaderVerticalPadding * 2,
-                )
-                .padding(
-                    horizontal = WorkshopSizes.ScreenPadding,
-                    vertical = WorkshopSizes.HeaderVerticalPadding,
-                )
-                .padding(horizontal = 0.dp),
+                // سربرگ فشرده یک‌ردیفه مثل بقیه تب‌ها.
+                .heightIn(min = WorkshopSizes.CompactHeaderHeight)
+                .padding(horizontal = WorkshopSizes.ScreenPadding),
         ) {
             if (!searchExpanded || searchProgress < 0.99f) {
                 CurvedHeader(
                     title = "خانه",
                     subtitle = "جعبه‌سازی حرفه‌ای",
+                    compact = true,
                     modifier = Modifier.graphicsLayer {
                         translationX = -searchProgress * 600f
                         alpha = 1f - searchProgress

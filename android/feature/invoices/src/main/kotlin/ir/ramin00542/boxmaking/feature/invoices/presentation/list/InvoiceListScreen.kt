@@ -22,8 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +73,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SegmentedProgressBar
 import ir.ramin00542.boxmaking.core.designsystem.component.paidFraction
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryChip
+import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.SummaryMoneyChip
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
@@ -86,7 +86,6 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolderSelection
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
-import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceListItem
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceStatus
@@ -140,7 +139,6 @@ fun InvoiceListRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InvoiceListScreen(
     isActiveTab: Boolean = true,
@@ -217,129 +215,20 @@ fun InvoiceListScreen(
                 onRenameFolder = onRenameFolder,
                 onDeleteFolder = onDeleteFolder,
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            if (!uiState.isLoading) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SummaryMoneyChip(
-                        label = "مانده کل",
-                        amountToman = uiState.openRemaining,
-                        unit = LocalCurrencyUnit.current,
-                        emphasized = true,
-                        compact = true,
-                    )
-                    SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            // فیلتر سریع؛ یک ردیف لغزنده تا کنار جستجو شلوغ نشود.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                InvoiceQuickFilter.entries.forEach { option ->
-                    QuickFilterChip(
-                        text = option.label,
-                        selected = option == quickFilter,
-                        onClick = { onQuickFilterChange(option) },
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            // فیلترها پیش‌فرض بسته‌اند تا صفحه اول را پر نکنند.
-            val activeFilter = listOfNotNull(
-                statusFilter?.label,
-                typeFilter?.label,
-                deliveryFilter?.label,
-            ).joinToString("، ")
-            GhostPillButton(
-                text = if (activeFilter.isBlank()) {
-                    "فیلترها"
-                } else {
-                    "فیلترها · $activeFilter"
-                },
-                onClick = { filtersOpen = !filtersOpen },
-                icon = if (filtersOpen) {
-                    Icons.Filled.KeyboardArrowUp
-                } else {
-                    Icons.Filled.KeyboardArrowDown
-                },
+            InvoiceListSummaryAndFilters(
+                uiState = uiState,
+                selectedFolder = selectedFolder,
+                statusFilter = statusFilter,
+                typeFilter = typeFilter,
+                deliveryFilter = deliveryFilter,
+                quickFilter = quickFilter,
+                filtersOpen = filtersOpen,
+                onQuickFilterChange = onQuickFilterChange,
+                onToggleFilters = { filtersOpen = !filtersOpen },
+                onStatusFilterChange = onStatusFilterChange,
+                onTypeFilterChange = onTypeFilterChange,
+                onDeliveryFilterChange = onDeliveryFilterChange,
             )
-            if (filtersOpen) {
-                Spacer(modifier = Modifier.height(10.dp))
-                FormSection(title = "فیلتر فاکتورها") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            WorkshopDropdown(
-                                label = "وضعیت",
-                                selectedText = statusFilter?.label ?: "همه وضعیت‌ها",
-                                selectedIndex = if (statusFilter == null) {
-                                    0
-                                } else {
-                                    InvoiceStatus.entries.indexOf(statusFilter) + 1
-                                },
-                                options = listOf("همه وضعیت‌ها") +
-                                    InvoiceStatus.entries.map { it.label },
-                                onSelectIndex = { index ->
-                                    onStatusFilterChange(
-                                        if (index == 0) {
-                                            null
-                                        } else {
-                                            InvoiceStatus.entries[index - 1]
-                                        },
-                                    )
-                                },
-                            )
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            WorkshopDropdown(
-                                label = "نوع سند",
-                                selectedText = typeFilter?.label ?: "فاکتور و پیش‌فاکتور",
-                                selectedIndex = if (typeFilter == null) {
-                                    0
-                                } else {
-                                    InvoiceType.entries.indexOf(typeFilter) + 1
-                                },
-                                options = listOf("فاکتور و پیش‌فاکتور") +
-                                    InvoiceType.entries.map { it.label },
-                                onSelectIndex = { index ->
-                                    onTypeFilterChange(
-                                        if (index == 0) {
-                                            null
-                                        } else {
-                                            InvoiceType.entries[index - 1]
-                                        },
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    WorkshopDropdown(
-                        label = "وضعیت ارسال",
-                        selectedText = deliveryFilter?.label ?: "ارسال‌شده و ارسال‌نشده",
-                        selectedIndex = if (deliveryFilter == null) {
-                            0
-                        } else {
-                            DeliveryStatus.entries.indexOf(deliveryFilter) + 1
-                        },
-                        options = listOf("ارسال‌شده و ارسال‌نشده") +
-                            DeliveryStatus.entries.map { it.label },
-                        onSelectIndex = { index ->
-                            onDeliveryFilterChange(
-                                if (index == 0) {
-                                    null
-                                } else {
-                                    DeliveryStatus.entries[index - 1]
-                                },
-                            )
-                        },
-                    )
-                }
-            }
         },
     ) {
         when {
@@ -433,18 +322,8 @@ fun InvoiceListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
             ) {
-                item {
-                    MinimalSectionLabel(
-                        text = when {
-                            selectedFolder != null ->
-                                "سندهای پوشه «${selectedFolder.name}»"
-                            uiState.folderSelection ==
-                                InvoiceFolderSelection.NoFolder ->
-                                "سندهای بدون پوشه"
-                            else -> "همه سندها"
-                        },
-                    )
-                }
+                // متن وضعیت («همه سندها» و مانند آن) در خط خلاصه
+                // کادر بالاست؛ کارت اول مستقیم زیر فیلترها می‌آید.
                 items(uiState.invoices, key = { it.invoice.id }) { item ->
                     InvoiceCard(
                         item = item,

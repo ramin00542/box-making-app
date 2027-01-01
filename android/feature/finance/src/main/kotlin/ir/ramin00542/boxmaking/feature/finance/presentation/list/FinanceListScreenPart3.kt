@@ -153,7 +153,8 @@ internal fun FilterDropdownPill(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            // قرص فشرده کادر بالا؛ هدف لمسی حداقل ۴۴dp می‌ماند.
+            .heightIn(min = WorkshopSizes.CompactChipHeight)
             .clip(RoundedCornerShape(50))
             .background(
                 if (selected) {
@@ -171,7 +172,7 @@ internal fun FilterDropdownPill(
                 this.contentDescription = contentDescription
             }
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -340,8 +341,9 @@ internal fun trendStatus(
 }
 
 /**
- * کارت KPI جدولی بالای داشبورد: سود خالص دوره و فروش و خرج و دریافتی
- * با تغییر درصدی نسبت به دوره قبل هم‌طول و وضعیت هرکدام.
+ * کارت KPI جدولی بالای داشبورد: سود خالص دوره و فروش و برگشت از
+ * فروش و خرج و دریافتی با تغییر درصدی نسبت به دوره قبل هم‌طول و
+ * وضعیت هرکدام.
  */
 @Composable
 internal fun KpiSection(uiState: FinanceUiState) {
