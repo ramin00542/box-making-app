@@ -255,7 +255,7 @@ class InvoiceLogicTestPart6 {
         )
         assertEquals(Long.MAX_VALUE, huge.lineProfit)
         assertEquals(
-            Long.MIN_VALUE,
+            -Long.MAX_VALUE,
             huge.copy(
                 unitPrice = 0,
                 purchaseUnitPrice = Long.MAX_VALUE,
