@@ -82,6 +82,8 @@ class TemplateListScreenTest {
         composeRule.onNodeWithText("استفاده").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("۰ بار").performScrollTo().assertIsDisplayed()
 
+        composeRule.onNodeWithText("همه قالب‌ها").performScrollTo()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(TemplateListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
 
