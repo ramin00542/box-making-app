@@ -689,10 +689,10 @@ fun KpiTableCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KpiHeaderCell(text = "شاخص", modifier = Modifier.weight(0.95f))
-            KpiHeaderCell(text = "مقدار", modifier = Modifier.weight(1.55f))
-            KpiHeaderCell(text = "تغییر", modifier = Modifier.weight(0.65f))
-            KpiHeaderCell(text = "وضعیت", modifier = Modifier.weight(0.75f))
+            KpiHeaderCell(text = "شاخص", modifier = Modifier.weight(0.8f))
+            KpiHeaderCell(text = "مقدار", modifier = Modifier.weight(1.85f))
+            KpiHeaderCell(text = "تغییر", modifier = Modifier.weight(0.6f))
+            KpiHeaderCell(text = "وضعیت", modifier = Modifier.weight(0.65f))
         }
         metrics.forEach { metric ->
             Spacer(modifier = Modifier.height(10.dp))
@@ -711,15 +711,15 @@ fun KpiTableCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .weight(0.95f)
+                        .weight(0.8f)
                         .padding(end = 6.dp),
                 )
-                Box(modifier = Modifier.weight(1.55f)) {
+                Box(modifier = Modifier.weight(1.85f)) {
                     RollingMoneyText(
                         amountToman = metric.valueToman,
                         unit = unit,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.5.sp,
+                            fontSize = 13.5.sp,
                             lineHeight = 19.sp,
                         ),
                         color = WorkshopColors.Ink,
@@ -738,10 +738,10 @@ fun KpiTableCard(
                     },
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    modifier = Modifier.weight(0.65f),
+                    modifier = Modifier.weight(0.6f),
                 )
                 Row(
-                    modifier = Modifier.weight(0.75f),
+                    modifier = Modifier.weight(0.65f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val statusColor = when (metric.statusPositive) {
@@ -821,7 +821,7 @@ fun GoalProgressCard(
             Spacer(modifier = Modifier.width(12.dp))
             Box(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
                     .background(WorkshopColors.Surface2)
                     .semantics {

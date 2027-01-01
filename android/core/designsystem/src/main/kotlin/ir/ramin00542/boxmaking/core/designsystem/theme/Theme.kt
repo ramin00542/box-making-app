@@ -222,6 +222,9 @@ object WorkshopSpacing {
 
     /** فاصله ریز برچسب و چیپ و نقطه وضعیت. */
     val SmallGap: Dp = 8.dp
+
+    /** تراز واحد شروع برچسب و راهنمای فیلد و عنوان بخش فرم. */
+    val FieldLabelStart: Dp = 6.dp
 }
 
 /**
@@ -242,7 +245,7 @@ object WorkshopSizes {
 
     /** ارتفاع دکمه اصلی و ذخیره؛ دکمه بزرگ سبز نمونه، تمام‌عرض‌پذیر. */
     val PrimaryButtonHeight = 52.dp
-    val SearchHeight = 46.dp
+    val SearchHeight = 48.dp
     val SectionGap = 10.dp
     val CardGap: Dp = WorkshopSpacing.CardGap
 
@@ -325,8 +328,8 @@ private fun appTypography(fontFamily: FontFamily): Typography {
     displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
     displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
     headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
-    headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
-    labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
+    headlineSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
+    labelSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 16.sp),
     headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
     titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 25.sp),
     titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 23.sp),

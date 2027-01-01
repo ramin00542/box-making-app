@@ -36,7 +36,10 @@ import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.SaveButtonState
-import ir.ramin00542.boxmaking.core.designsystem.component.SavePillButton
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveBottomPadding
+import ir.ramin00542.boxmaking.core.designsystem.component.FloatingSaveButton
+import ir.ramin00542.boxmaking.core.designsystem.component.ScrollChromeContainer
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.common.BladeType
@@ -204,7 +207,9 @@ fun TemplateEditScreen(
             onDismiss = { showDiscardConfirm = false },
         )
     }
+    ScrollChromeContainer {
     Column(modifier = Modifier.fillMaxSize()) {
+        CollapsibleChrome {
         CurvedHeader(
             title = if (uiState.isNew) "قالب برش تازه" else "ویرایش قالب",
             subtitle = "مشخصات، ابعاد و محل نگهداری قالب",
@@ -215,6 +220,7 @@ fun TemplateEditScreen(
                 vertical = WorkshopSizes.HeaderVerticalPadding,
             ),
         )
+        }
 
         if (uiState.isLoading) {
             Box(
@@ -624,29 +630,21 @@ fun TemplateEditScreen(
                     onValueChange = { value -> onUpdate { it.copy(notes = value) } },
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(FloatingSaveBottomPadding))
         }
-
-        // خطا کنار دکمه ذخیره هم دیده می‌شود تا کاربر پایین فرم متوجه شود.
-        uiState.fieldErrors.values.firstOrNull()?.let { firstError ->
-            Text(
-                text = firstError,
-                color = WorkshopColors.Danger,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        SavePillButton(
-            text = "ذخیره قالب",
-            state = when {
-                uiState.isSaved -> SaveButtonState.SUCCESS
-                uiState.isSaving -> SaveButtonState.SAVING
-                else -> SaveButtonState.IDLE
-            },
-            onClick = handleSave,
-            enabled = !uiState.notFound,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-        )
+    }
+    // دکمه ذخیره شناور مثل فرم مشتری و فاکتور؛ خطا بالای همان دکمه.
+    if (!uiState.isLoading && !uiState.notFound) FloatingSaveButton(
+        text = "ذخیره قالب",
+        state = when {
+            uiState.isSaved -> SaveButtonState.SUCCESS
+            uiState.isSaving -> SaveButtonState.SAVING
+            else -> SaveButtonState.IDLE
+        },
+        onClick = handleSave,
+        enabled = !uiState.notFound,
+        errorText = uiState.fieldErrors.values.firstOrNull(),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
 }

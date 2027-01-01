@@ -202,7 +202,11 @@ fun ExpenseDetailScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                DetailRow(label = "عنوان", value = expense.title)
+                DetailRow(
+                    label = "عنوان",
+                    value = expense.title,
+                    showDivider = false,
+                )
                 DetailRow(label = "دسته خرج", value = expense.categoryLabel)
                 DetailRow(
                     label = "تاریخ خرج",
@@ -234,6 +238,7 @@ fun ExpenseDetailScreen(
                 SectionTitle(text = "اتصال مستقیم")
                 Spacer(modifier = Modifier.height(8.dp))
                 DetailRow(
+                    showDivider = false,
                     label = "فاکتور",
                     value = expense.invoiceNumber?.let {
                         "فاکتور ${it.toPersianDigits()}"

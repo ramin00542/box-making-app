@@ -1,6 +1,7 @@
 package ir.ramin00542.boxmaking.feature.invoices.presentation.edit
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -315,7 +317,11 @@ fun InvoiceEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    start = WorkshopSpacing.ScreenHorizontal,
+                    end = WorkshopSpacing.ScreenHorizontal,
+                    top = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             uiState.fieldErrors["form"]?.let { formError ->
@@ -677,7 +683,14 @@ fun InvoiceEditScreen(
                     icon = Icons.Filled.Add,
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = uiState.vatEnabled,
+                            role = Role.Switch,
+                        ) { checked ->
+                            onUpdate { it.copy(vatEnabled = checked) }
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -694,9 +707,7 @@ fun InvoiceEditScreen(
                     }
                     Switch(
                         checked = uiState.vatEnabled,
-                        onCheckedChange = { checked ->
-                            onUpdate { it.copy(vatEnabled = checked) }
-                        },
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = WorkshopColors.OnKraft,
                             checkedTrackColor = WorkshopColors.Kraft,
@@ -806,16 +817,16 @@ fun InvoiceEditScreen(
                     RollingAmountText(
                         displayValue = uiState.total,
                         unitLabel = uiState.currencyUnit.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                 }
                 KpiRow(label = "مانده") {
                     RollingAmountText(
                         displayValue = uiState.remaining,
                         unitLabel = uiState.currencyUnit.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                 }
                 if (uiState.overpaidAmount > 0) {
@@ -866,7 +877,7 @@ fun InvoiceEditScreen(
                     helper = "در پیش‌نمایش و چاپ فاکتور دیده می‌شود",
                     placeholder = "شرایط پرداخت، تحویل و هر نکته‌ای…",
                     singleLine = false,
-                    minLines = 3,
+                    minLines = 2,
                     onValueChange = { value ->
                         onUpdate { it.copy(printNotes = value) }
                     },
@@ -1047,7 +1058,11 @@ private fun InvoiceRowEditor(
             templateOptions
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = onlyStarred, role = Role.Switch) {
+                    onlyStarred = it
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1058,7 +1073,7 @@ private fun InvoiceRowEditor(
             )
             Switch(
                 checked = onlyStarred,
-                onCheckedChange = { onlyStarred = it },
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = WorkshopColors.OnKraft,
                     checkedTrackColor = WorkshopColors.Kraft,
@@ -1471,7 +1486,11 @@ private fun TemplateMultiPickerSheet(
                 placeholder = "جستجو با نام یا کد قالب…",
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = onlyStarred, role = Role.Switch) {
+                        onlyStarred = it
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -1482,7 +1501,7 @@ private fun TemplateMultiPickerSheet(
                 )
                 Switch(
                     checked = onlyStarred,
-                    onCheckedChange = { onlyStarred = it },
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = WorkshopColors.OnKraft,
                         checkedTrackColor = WorkshopColors.Kraft,

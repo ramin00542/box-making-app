@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -214,6 +215,14 @@ fun InvoiceShareSheet(
                     .clip(RoundedCornerShape(20.dp))
                     .background(WorkshopColors.Surface2)
                     .border(1.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
+                    .toggleable(
+                        value = shareTextWithFile,
+                        enabled = busyFormat == null,
+                        role = Role.Switch,
+                    ) { checked ->
+                        shareTextWithFile = checked
+                        onShareTextWithFileChange(checked)
+                    }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -239,10 +248,7 @@ fun InvoiceShareSheet(
                 }
                 Switch(
                     checked = shareTextWithFile,
-                    onCheckedChange = { checked ->
-                        shareTextWithFile = checked
-                        onShareTextWithFileChange(checked)
-                    },
+                    onCheckedChange = null,
                     enabled = busyFormat == null,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = WorkshopColors.OnKraft,

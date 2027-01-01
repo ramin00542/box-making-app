@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -618,7 +619,16 @@ fun ExpenseEditScreen(
             }
             FormSection(title = "تکرار، رسید و یادداشت") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = uiState.isRecurring &&
+                                !uiState.isRecurringInstance,
+                            enabled = !uiState.isRecurringInstance,
+                            role = Role.Switch,
+                        ) { checked ->
+                            onUpdate { it.copy(isRecurring = checked) }
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -637,9 +647,7 @@ fun ExpenseEditScreen(
                     Switch(
                         enabled = !uiState.isRecurringInstance,
                         checked = uiState.isRecurring && !uiState.isRecurringInstance,
-                        onCheckedChange = { checked ->
-                            onUpdate { it.copy(isRecurring = checked) }
-                        },
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(checkedThumbColor = WorkshopColors.OnKraft, checkedTrackColor = WorkshopColors.Kraft),
                     )
                 }

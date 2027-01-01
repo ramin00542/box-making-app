@@ -69,6 +69,7 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.templates.data.repository.AddCustomOptionResult
 import ir.ramin00542.boxmaking.feature.templates.data.repository.CustomOptionItem
 import ir.ramin00542.boxmaking.feature.templates.data.repository.RenameCustomOptionResult
@@ -193,7 +194,10 @@ fun BoxTypeOptionField(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSpacing.FieldLabelStart,
+                bottom = 7.dp,
+            ),
         )
         Row(
             modifier = Modifier
@@ -243,11 +247,14 @@ fun BoxTypeOptionField(
                     .rotate(chevronRotation),
             )
         }
-        Box(
+        if (error != null || isOrphan) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 20.dp)
-                .padding(start = 8.dp, top = 4.dp),
+                .padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
         ) {
             when {
                 error != null -> Text(

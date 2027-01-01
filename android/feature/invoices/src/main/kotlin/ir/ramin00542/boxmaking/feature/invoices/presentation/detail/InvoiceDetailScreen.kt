@@ -238,7 +238,11 @@ fun InvoiceDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(detailScrollState)
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                .padding(
+                    start = WorkshopSpacing.ScreenHorizontal,
+                    end = WorkshopSpacing.ScreenHorizontal,
+                    top = WorkshopSizes.SectionGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
         ) {
             // کارت قهرمان سند: شماره و مشتری بزرگ، وضعیت‌های نقطه‌ای
@@ -626,8 +630,8 @@ fun InvoiceDetailScreen(
                     RollingMoneyText(
                         amountToman = invoice.total,
                         unit = LocalCurrencyUnit.current,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                 }
                 KpiRow(label = "پرداخت‌شده") {
@@ -657,7 +661,7 @@ fun InvoiceDetailScreen(
                     RollingMoneyText(
                         amountToman = invoice.remaining,
                         unit = LocalCurrencyUnit.current,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (invoice.remaining > 0) {
                             WorkshopColors.Warn

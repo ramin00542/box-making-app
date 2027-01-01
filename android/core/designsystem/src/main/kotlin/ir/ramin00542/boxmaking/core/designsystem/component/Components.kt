@@ -121,6 +121,8 @@ import ir.ramin00542.boxmaking.core.common.CurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
+import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import java.util.Date
 import kotlinx.coroutines.launch
 
@@ -178,7 +180,7 @@ fun CurvedHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WorkshopSizes.HeaderHeight)
+            .heightIn(min = WorkshopSizes.HeaderHeight)
             // سربرگ تخت روی پس‌زمینه است؛ قرص براق کروم حذف شد تا
             // مثل عکس مرجع فقط عنوان و دو دایره کوچک دیده شود.
             .then(if (pill) Modifier.padding(horizontal = 4.dp) else Modifier),
@@ -360,7 +362,7 @@ fun GhostPillButton(
             .height(WorkshopSizes.HeaderActionHeight)
             .clip(RoundedCornerShape(50))
             .background(WorkshopColors.Surface)
-            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
             .alpha(if (enabled) 1f else 0.55f)
             .semantics { role = Role.Button }
             .pressClickable(enabled = enabled) { onClick() }
@@ -547,7 +549,7 @@ fun PillSearchField(
             .background(WorkshopColors.Surface)
             .border(
                 1.dp,
-                WorkshopColors.Line.copy(alpha = 0.4f),
+                WorkshopColors.Line,
                 RoundedCornerShape(50),
             )
             .padding(horizontal = 16.dp)
@@ -778,7 +780,12 @@ fun FormSection(
     // فقط خود فیلدها سطح داخلی خودشان را دارند.
     Box(modifier = modifier.fillMaxWidth()) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                ),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(7.dp)
@@ -788,14 +795,14 @@ fun FormSection(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = content,
@@ -831,7 +838,10 @@ fun WorkshopTextField(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSpacing.FieldLabelStart,
+                bottom = 7.dp,
+            ),
         )
         OutlinedTextField(
             value = value,
@@ -893,11 +903,16 @@ fun WorkshopTextField(
         )
         // جای ثابت یک خط برای راهنما/خطا تا فرم با آمدن خطا نپرد و
         // فیلدهای کنار هم هم‌ارتفاع بمانند.
-        Box(
+        // رزرو زیر فیلد فقط وقتی راهنما یا خطا هست؛ وگرنه فضای
+        // خالی ثابت فرم را بی‌دلیل بلند نمی‌کند.
+        if (error != null || helper != null) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 20.dp)
-                .padding(start = 8.dp, top = 4.dp),
+                .padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
         ) {
             when {
                 error != null -> Text(
@@ -988,7 +1003,10 @@ fun WorkshopDropdown(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSpacing.FieldLabelStart,
+                bottom = 7.dp,
+            ),
         )
         Row(
             modifier = Modifier
@@ -1025,11 +1043,16 @@ fun WorkshopDropdown(
                     .rotate(chevronRotation),
             )
         }
-        Box(
+        // رزرو زیر فیلد فقط وقتی راهنما یا خطا هست؛ وگرنه فضای
+        // خالی ثابت فرم را بی‌دلیل بلند نمی‌کند.
+        if (error != null || helper != null) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 20.dp)
-                .padding(start = 8.dp, top = 4.dp),
+                .padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
         ) {
             when {
                 error != null -> Text(
@@ -1148,8 +1171,16 @@ fun WorkshopDropdown(
 
 /** ردیف جزئیات جدولی نمونه؛ برچسب کم‌رنگ و مقدار پررنگ با خط مویی. */
 @Composable
-fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
+fun DetailRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    // خط جداکننده بالای ردیف است تا زیر ردیف آخر گروه خط نماند؛
+    // ردیف اول هر گروه آن را خاموش می‌کند.
+    showDivider: Boolean = true,
+) {
     Column(modifier = modifier.fillMaxWidth()) {
+        if (showDivider) DashedDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1160,6 +1191,10 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                // برچسب وزن می‌گیرد تا مبلغ فشرده و بریده نشود.
+                modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
@@ -1171,7 +1206,6 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
             )
         }
-        DashedDivider()
     }
 }
 
@@ -1180,9 +1214,11 @@ fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
 fun DetailRow(
     label: String,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
     value: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
+        if (showDivider) DashedDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1194,11 +1230,13 @@ fun DetailRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = WorkshopColors.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(modifier = Modifier.width(16.dp))
             value()
         }
-        DashedDivider()
     }
 }
 
@@ -1232,6 +1270,14 @@ fun SummaryChip(
             .background(
                 if (emphasized) WorkshopColors.Kraft else WorkshopColors.Surface,
             )
+            .then(
+                if (emphasized) {
+                    Modifier
+                } else {
+                    // حاشیه کامل بدون آلفا تا روی سفید تم روشن دیده شود.
+                    Modifier.border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(
@@ -1250,10 +1296,10 @@ fun SummaryChip(
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
         color = WorkshopColors.Ink,
         fontWeight = FontWeight.ExtraBold,
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier,
     )
 }
 
@@ -1344,7 +1390,9 @@ fun ConfirmDialog(
                     GhostPillButton(
                         text = dismissText,
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(WorkshopSizes.PrimaryButtonHeight),
                     )
                 }
             }
@@ -1520,6 +1568,7 @@ fun CollapsibleSearchField(
                 // پشت آن خوانده نمی‌شود.
                 .clip(RoundedCornerShape(50))
                 .background(WorkshopColors.Surface2)
+                .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(
                     if (!expanded) {
@@ -1641,7 +1690,6 @@ fun FloatingAddButton(
             .size(52.dp)
             .clip(CircleShape)
             .background(WorkshopColors.KraftGradient)
-            .border(0.75.dp, WorkshopColors.GlassBorder, CircleShape)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -1899,8 +1947,8 @@ fun WorkshopListScaffold(
                     // ارتفاع ثابت سربرگ: با رفتن عنوان هنگام بازشدن
                     // جستجو، ردیف به ارتفاع کادر جستجو (۵۰) نمی‌افتد و
                     // صفحه ۶dp نمی‌پرد.
-                    .height(
-                        WorkshopSizes.HeaderHeight +
+                    .heightIn(
+                        min = WorkshopSizes.HeaderHeight +
                             WorkshopSizes.HeaderVerticalPadding * 2,
                     )
                     .padding(
@@ -2228,12 +2276,15 @@ fun WorkshopSegmentedSelector(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSpacing.FieldLabelStart,
+                bottom = 7.dp,
+            ),
         )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(58.dp)
                 .clip(RoundedCornerShape(50))
                 .background(WorkshopColors.Surface2)
                 .alpha(if (enabled) 1f else 0.55f)
@@ -2315,7 +2366,10 @@ fun WorkshopSegmentedSelector(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
                 color = WorkshopColors.Muted,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                modifier = Modifier.padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
             )
         }
     }
@@ -2329,12 +2383,22 @@ fun SummaryMoneyChip(
     unit: CurrencyUnit,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    // نمایش فشرده میلیون/میلیارد برای چیپ خلاصه؛ مبلغ دقیق در
+    // جزئیات و توضیح دسترس‌پذیری می‌ماند.
+    compact: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
                 if (emphasized) WorkshopColors.Kraft else WorkshopColors.Surface,
+            )
+            .then(
+                if (emphasized) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+                },
             )
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2348,12 +2412,22 @@ fun SummaryMoneyChip(
             maxLines = 1,
         )
         Spacer(modifier = Modifier.width(7.dp))
-        RollingMoneyText(
-            amountToman = amountToman,
-            unit = unit,
-            style = MaterialTheme.typography.labelLarge,
-            color = contentColor,
-            fontWeight = FontWeight.ExtraBold,
-        )
+        if (compact) {
+            Text(
+                text = amountToman.toCompactMoneyText(unit),
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+        } else {
+            RollingMoneyText(
+                amountToman = amountToman,
+                unit = unit,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
 }

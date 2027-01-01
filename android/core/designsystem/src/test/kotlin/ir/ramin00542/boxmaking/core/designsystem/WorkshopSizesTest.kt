@@ -14,7 +14,7 @@ class WorkshopSizesTest {
         assertEquals(52.dp, WorkshopSizes.HeaderHeight)
         assertTrue(WorkshopSizes.SearchHeight > 0.dp)
         assertEquals(56.dp, WorkshopSizes.BottomNavHeight)
-        assertEquals(46.dp, WorkshopSizes.SearchHeight)
+        assertEquals(48.dp, WorkshopSizes.SearchHeight)
         // پدینگ پایین اسکرول فهرست تب‌ها منوی شناور و دکمه + بالای
         // آن و فاصله امن را پوشش می‌دهد تا آخرین کارت زیرشان نرود.
         assertEquals(
@@ -47,5 +47,6 @@ class WorkshopSizesTest {
         assertEquals(WorkshopSpacing.CardGap, WorkshopSizes.CardGap)
         assertEquals(WorkshopSpacing.CardPadding, WorkshopSizes.CardPadding)
         assertTrue(WorkshopSpacing.ContentGap > WorkshopSpacing.SmallGap)
+        assertEquals(6.dp, WorkshopSpacing.FieldLabelStart)
     }
 }

@@ -1,7 +1,8 @@
 package ir.ramin00542.boxmaking.feature.settings.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,6 @@ import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.FormSection
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
@@ -183,7 +183,7 @@ fun SettingsScreen(
                     horizontal = WorkshopSpacing.ScreenHorizontal,
                     vertical = WorkshopSizes.SectionGap,
                 ),
-            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             // خلاصه زنده تنظیمات مثل KPI نمونه؛ با هر تغییر همان لحظه
             // مقدار تازه را نشان می‌دهد.
@@ -256,7 +256,7 @@ fun SettingsScreen(
                     placeholder = "مثل شهر، خیابان، پلاک…",
                     helper = "در پیش‌نمایش و چاپ فاکتور کنار نام کارگاه می‌آید",
                     singleLine = false,
-                    minLines = 2,
+                    minLines = 1,
                     onValueChange = { value ->
                         workshopAddress = value
                         onWorkshopAddressChange(value)
@@ -296,9 +296,12 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(WorkshopColors.Surface2)
-                        .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
+                        .toggleable(
+                            value = settings.showWorkshopContactOnInvoice,
+                            role = Role.Switch,
+                        ) { onShowWorkshopContactOnInvoiceChange(it) }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     Row(
@@ -315,7 +318,7 @@ fun SettingsScreen(
                         )
                         Switch(
                             checked = settings.showWorkshopContactOnInvoice,
-                            onCheckedChange = onShowWorkshopContactOnInvoiceChange,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = WorkshopColors.OnKraft,
                                 checkedTrackColor = WorkshopColors.Kraft,
@@ -443,7 +446,7 @@ private fun AccountCard() {
             color = WorkshopColors.Muted,
         )
         Spacer(modifier = Modifier.height(16.dp))
-        PrimaryPillButton(
+        GhostPillButton(
             text = "ورود با گوگل · به‌زودی",
             onClick = {},
             enabled = false,
@@ -467,9 +470,8 @@ private fun SettingsKpiPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(WorkshopColors.Surface2)
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,

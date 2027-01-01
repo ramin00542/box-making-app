@@ -250,7 +250,7 @@ private fun CustomerCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = customer.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,

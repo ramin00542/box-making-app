@@ -84,7 +84,6 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
-import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
@@ -190,6 +189,7 @@ fun InvoiceListScreen(
                         amountToman = uiState.openRemaining,
                         unit = LocalCurrencyUnit.current,
                         emphasized = true,
+                        compact = true,
                     )
                     SummaryChip(text = "${uiState.invoices.size.toPersianText()} سند")
                 }
@@ -405,7 +405,7 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = invoice.displayCustomer,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 2,
@@ -426,7 +426,8 @@ private fun InvoiceCard(item: InvoiceListItem, onClick: () -> Unit) {
             }
         }
         Spacer(modifier = Modifier.height(18.dp))
-        KpiPanel {
+        // بدون قاب داخلی دوم؛ ردیف‌ها مستقیم روی کارت فهرست‌اند.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiRow(
                 label = "تاریخ صدور",
                 value = formatPersianDate(invoice.issuedAt),

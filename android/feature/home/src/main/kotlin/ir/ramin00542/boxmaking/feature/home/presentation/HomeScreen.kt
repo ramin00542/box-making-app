@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -146,8 +148,8 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(
-                    WorkshopSizes.HeaderHeight +
+                .heightIn(
+                    min = WorkshopSizes.HeaderHeight +
                         WorkshopSizes.HeaderVerticalPadding * 2,
                 )
                 .padding(
@@ -496,12 +498,16 @@ private fun RecentInvoiceCard(
                         formatPersianDate(invoice.issuedAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = WorkshopColors.Muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End) {
+            // ستون مبلغ و وضعیت سقف عرض دارد تا نام مشتری فشرده نشود.
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.widthIn(max = 150.dp),
+            ) {
                 Text(
                     text = invoice.totalToman.toCompactMoneyText(unit),
                     style = MaterialTheme.typography.bodyLarge,
@@ -524,8 +530,9 @@ private fun RecentInvoiceCard(
                         else -> WorkshopColors.Ok
                     },
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
             }
         }

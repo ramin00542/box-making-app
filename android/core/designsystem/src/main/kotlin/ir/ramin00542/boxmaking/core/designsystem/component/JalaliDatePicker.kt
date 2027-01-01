@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -55,6 +54,7 @@ import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
+import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -110,7 +110,10 @@ fun WorkshopDateField(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = WorkshopSpacing.FieldLabelStart,
+                bottom = 7.dp,
+            ),
         )
         Row(
             modifier = Modifier
@@ -152,11 +155,14 @@ fun WorkshopDateField(
                 tint = WorkshopColors.Muted,
             )
         }
-        Box(
+        if (error != null || helper != null) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 20.dp)
-                .padding(start = 8.dp, top = 4.dp),
+                .padding(
+                    start = WorkshopSpacing.FieldLabelStart,
+                    top = 4.dp,
+                ),
         ) {
             when {
                 error != null -> Text(
@@ -234,7 +240,7 @@ private fun JalaliCalendarSheet(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = WorkshopMotion.sectionSpec())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 12.dp)
             .padding(bottom = 28.dp),
     ) {
         Text(
@@ -457,7 +463,7 @@ private fun JalaliMonthGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1f),
+                            .height(48.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (day in 1..daysInMonth) {
@@ -467,7 +473,7 @@ private fun JalaliMonthGrid(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(1f)
+                                    .height(48.dp)
                                     .clip(CircleShape)
                                     .then(
                                         if (isSelected) {

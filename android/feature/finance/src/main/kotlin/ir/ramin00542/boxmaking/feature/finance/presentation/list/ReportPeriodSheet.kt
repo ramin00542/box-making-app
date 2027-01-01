@@ -118,7 +118,7 @@ fun ReportPeriodSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = WorkshopColors.SheetSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
         dragHandle = { WorkshopSheetDragHandle() },
@@ -129,7 +129,8 @@ fun ReportPeriodSheet(
                 .heightIn(max = 760.dp)
                 .verticalScroll(rememberScrollState())
                 .animateContentSize(animationSpec = WorkshopMotion.sectionSpec())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -260,6 +261,7 @@ fun ReportPeriodSheet(
                 Text(
                     text = reportMonthLabel(draftYear, draftMonth),
                     modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     color = WorkshopColors.Ink,
                     fontWeight = FontWeight.ExtraBold,
                     style = MaterialTheme.typography.titleMedium,

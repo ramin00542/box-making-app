@@ -56,7 +56,6 @@ import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerInvoiceSummary
-import ir.ramin00542.boxmaking.feature.customers.presentation.KpiPanel
 import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.customers.presentation.customerDeleteMessage
 import ir.ramin00542.boxmaking.feature.customers.presentation.customerNeedsSecondDeleteConfirm
@@ -187,7 +186,7 @@ fun CustomerDetailScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(18.dp))
-                KpiPanel {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     KpiRow(
                         label = if (customerBalance < 0) {
                             "بستانکاری حساب"
@@ -401,7 +400,7 @@ private fun CustomerTemplateCard(
         }
         StatusDotLabel(text = label, color = color)
         Spacer(modifier = Modifier.height(14.dp))
-        KpiPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiRow(
                 label = "ابعاد",
                 value = template.dimensionsText?.let { "$it میلی‌متر" }
@@ -444,7 +443,7 @@ private fun CustomerInvoiceCard(
         }
         StatusDotLabel(text = label, color = color)
         Spacer(modifier = Modifier.height(14.dp))
-        KpiPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiRow(
                 label = "تاریخ صدور",
                 value = formatPersianDate(invoice.issuedAt),

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -86,6 +87,7 @@ import ir.ramin00542.boxmaking.core.common.JalaliCalendar
 import ir.ramin00542.boxmaking.core.common.checkMoneyInput
 import ir.ramin00542.boxmaking.core.common.normalizeNumberText
 import ir.ramin00542.boxmaking.core.common.toMoneyInputText
+import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
 import ir.ramin00542.boxmaking.core.common.toMoneyText
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
@@ -514,7 +516,7 @@ fun FinanceListScreen(
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش فاکتور") {
+                            DetailRow(label = "فروش فاکتور", showDivider = false) {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
@@ -561,7 +563,7 @@ fun FinanceListScreen(
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش فاکتورهای صادرشده") {
+                            DetailRow(label = "فروش فاکتورهای صادرشده", showDivider = false) {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
@@ -600,7 +602,7 @@ fun FinanceListScreen(
                                 percentBasisPoints =
                                     profit.profitPercentBasisPoints,
                             )
-                            DetailRow(label = "فروش ردیف‌های قالب برش") {
+                            DetailRow(label = "فروش ردیف‌های قالب برش", showDivider = false) {
                                 RollingMoneyText(
                                     amountToman = profit.sales,
                                     unit = unit,
@@ -974,7 +976,10 @@ private fun SummaryExtraCard(uiState: FinanceUiState) {
     val summary = uiState.summary
     val unit = LocalCurrencyUnit.current
     WorkshopCard {
-        DetailRow(label = "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)") {
+        DetailRow(
+            label = "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
+            showDivider = false,
+        ) {
             RollingMoneyText(
                 amountToman = summary.receivable,
                 unit = unit,
@@ -1074,7 +1079,17 @@ private fun MonthlyGoalDialog(
     }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss) {
-        WorkshopCard {
+        // WorkshopCard بی‌قاب است؛ دیالوگ سطح و حاشیه و پدینگ خودش
+        // را می‌گیرد تا روی پس‌زمینه شناور و بی‌مرز دیده نشود.
+        Surface(
+            shape = RoundedCornerShape(WorkshopSizes.CardRadius),
+            color = WorkshopColors.Surface,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                WorkshopColors.Line,
+            ),
+        ) {
+        Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = "هدف سود خالص ماهانه",
                 style = MaterialTheme.typography.titleLarge,
@@ -1213,6 +1228,7 @@ private fun MonthlyGoalDialog(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
         }
     }
 }
@@ -1548,10 +1564,11 @@ private fun MonthlyChart(points: List<MonthlyFinancePoint>) {
                     text = point.label,
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(50))
                         .semantics { selected = index == selectedIndex }
                         .clickable { selectedIndex = index }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 12.dp),
                     color = if (index == selectedIndex) {
                         WorkshopColors.KraftDeep
                     } else {
@@ -1660,12 +1677,19 @@ private fun ChartMetricCell(
             )
         }
         Spacer(modifier = Modifier.height(5.dp))
-        RollingMoneyText(
-            amountToman = amountToman,
-            unit = unit,
+        // نمایش فشرده سلول نمودار؛ مبلغ دقیق در حباب ماه و
+        // توضیح دسترس‌پذیری همین سلول می‌ماند.
+        Text(
+            text = amountToman.toCompactMoneyText(unit),
             style = MaterialTheme.typography.bodyMedium,
             color = WorkshopColors.Ink,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics {
+                contentDescription = "$label: " +
+                    amountToman.toMoneyText(unit)
+            },
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
@@ -1868,12 +1892,19 @@ private fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
         RollingMoneyText(
             amountToman = expense.amount,
             unit = unit,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = 20.sp,
+                lineHeight = 28.sp,
+            ),
             color = WorkshopColors.Danger,
             fontWeight = FontWeight.ExtraBold,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        DetailRow(label = "دسته خرج", value = expense.categoryLabel)
+        DetailRow(
+            label = "دسته خرج",
+            value = expense.categoryLabel,
+            showDivider = false,
+        )
         DetailRow(
             label = "تاریخ خرج",
             value = formatPersianDate(expense.expenseAt),
@@ -2331,7 +2362,7 @@ private fun CalendarDayCell(
                 color = when {
                     selected -> WorkshopColors.KraftDeep
                     isToday -> WorkshopColors.KraftDeep
-                    else -> WorkshopColors.Line.copy(alpha = 0.45f)
+                    else -> Color.Transparent
                 },
                 shape = RoundedCornerShape(16.dp),
             )
