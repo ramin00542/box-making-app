@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import ir.ramin00542.boxmaking.core.designsystem.theme.BoxMakingTheme
 import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -221,6 +223,11 @@ class FinanceListScreenTest {
         // سربرگ با اسکرول جمع شده؛ اول به بالای فهرست برگرد تا برگردد.
         composeRule.onNodeWithTag(FinanceListTestTags.LIST)
             .performScrollToIndex(0)
+        composeRule.waitForIdle()
+        // برگشت برنامه‌ای به بالا حرکت اسکرول تو‌در‌تو نمی‌سازد؛
+        // مثل کاربر فهرست را پایین بکش تا سربرگ جمع‌شده برگردد.
+        composeRule.onNodeWithTag(FinanceListTestTags.LIST)
+            .performTouchInput { swipeDown() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(FinanceListTestTags.SEARCH_FIELD).performClick()
         composeRule.onNodeWithText(
