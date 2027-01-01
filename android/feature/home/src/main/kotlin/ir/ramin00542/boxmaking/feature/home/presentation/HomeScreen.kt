@@ -3,25 +3,20 @@ package ir.ramin00542.boxmaking.feature.home.presentation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,38 +27,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
-import ir.ramin00542.boxmaking.core.common.toPersianDigits
+import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleSearchField
 import ir.ramin00542.boxmaking.core.designsystem.component.CurvedHeader
 import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
-import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.CollapsibleChrome
 import ir.ramin00542.boxmaking.core.designsystem.component.rememberScrollChromeState
 import ir.ramin00542.boxmaking.core.designsystem.component.scrollChrome
-import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
-import ir.ramin00542.boxmaking.feature.home.domain.model.HomeRecentInvoice
 import ir.ramin00542.boxmaking.feature.home.domain.model.HomeSummary
 
 @Composable
@@ -97,9 +87,11 @@ fun HomeRoute(
 }
 
 /**
- * خانه به طرح فایل کاربر: پروفایل سمت راست سربرگ، عنوان وسط، جستجو
- * سمت چپ؛ خلاصه ماه و نوار تسویه در یک کارت، فاکتورهای اخیر و سه
- * دکمه سریع و شروع سفارش. عدد ساختگی و موجودی مواد جعلی ندارد.
+ * خانه به طرح نمونه مرجع: پروفایل سمت راست سربرگ، عنوان وسط، جستجو
+ * سمت چپ؛ کارت خلاصه ماه و کارت تسویه جدا با باکس‌های داخلی،
+ * فاکتورهای اخیر فشرده و داک شناور سه دکمه سریع و شروع سفارش بالای
+ * منوی پایین. عدد ساختگی و موجودی مواد جعلی ندارد و همه دکمه‌ها و
+ * متن‌های قبلی سر جایشان‌اند.
  */
 @Composable
 fun HomeScreen(
@@ -129,317 +121,196 @@ fun HomeScreen(
         label = "homeSearchProgress",
     )
     val chromeState = rememberScrollChromeState()
-    val unit = LocalCurrencyUnit.current
     val recent = summary?.recentInvoices.orEmpty().filter { invoice ->
         searchQuery.isBlank() ||
             invoice.number.contains(searchQuery.trim()) ||
             invoice.customerName.contains(searchQuery.trim())
     }
+    // ارتفاع واقعی داک اندازه گرفته می‌شود تا پدینگ پایین محتوا در
+    // هر اندازه فونتی دقیقاً به اندازه داک و منوی پایین باشد و
+    // آخرین کارت هیچ‌وقت زیر داک نرود. مقدار آغازین ارتفاع اسمی
+    // داک نمونه است: پدینگ ۱۶ + دکمه سریع ۴۸ + فاصله ۶ + شروع ۵۲.
+    val density = LocalDensity.current
+    var dockHeight by remember { mutableStateOf(122.dp) }
+    val dockBottomOffset = WorkshopSizes.BottomNavHeight +
+        WorkshopSizes.BottomNavBottomPadding + 8.dp
 
-    // محتوا تمام‌قد پشت دکمه‌های پایین خانه و منوی شناور تب‌ها
-    // می‌رود؛ پس‌زمینه یکدست است و نوار خالی جدا نیست. آخرین کارت
-    // با پدینگ پایین اسکرول بالای هر دو دیده می‌شود.
+    // محتوا تمام‌قد پشت داک و منوی شناور تب‌ها می‌رود؛ پس‌زمینه
+    // یکدست است و نوار خالی یا سیاه جدا نیست. با بازشدن صفحه‌کلید
+    // (adjustResize) داک بالای صفحه‌کلید می‌ماند و محتوا با همان
+    // پدینگ پایین اسکرول می‌شود تا کارت‌ها زیرش گیر نکنند.
     Box(modifier = Modifier.fillMaxSize()) {
-    Column(modifier = Modifier.fillMaxSize().scrollChrome(chromeState)) {
-        CollapsibleChrome(
-            state = chromeState,
-            forceVisible = searchExpanded ||
-                searchQuery.isNotBlank(),
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                // سربرگ فشرده یک‌ردیفه مثل بقیه تب‌ها.
-                .heightIn(min = WorkshopSizes.CompactHeaderHeight)
-                .padding(horizontal = WorkshopSizes.ScreenPadding),
-        ) {
-            if (!searchExpanded || searchProgress < 0.99f) {
-                CurvedHeader(
-                    title = "خانه",
-                    subtitle = "جعبه‌سازی حرفه‌ای",
-                    compact = true,
-                    modifier = Modifier.graphicsLayer {
-                        translationX = -searchProgress * 600f
-                        alpha = 1f - searchProgress
-                    },
-                )
-            }
-            if (searchProgress < 0.99f) {
+        Column(modifier = Modifier.fillMaxSize().scrollChrome(chromeState)) {
+            CollapsibleChrome(
+                state = chromeState,
+                forceVisible = searchExpanded ||
+                    searchQuery.isNotBlank(),
+            ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(48.dp)
-                        .graphicsLayer { alpha = 1f - searchProgress }
-                        .clip(CircleShape)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "پروفایل و تنظیمات"
-                        }
-                        .clickable(enabled = !searchExpanded) { onOpenProfile() },
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        // سربرگ فشرده یک‌ردیفه مثل بقیه تب‌ها.
+                        .heightIn(min = WorkshopSizes.CompactHeaderHeight)
+                        .padding(horizontal = WorkshopSizes.ScreenPadding),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(WorkshopColors.Surface2),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Person,
-                            contentDescription = null,
-                            tint = WorkshopColors.KraftDeep,
-                            modifier = Modifier.size(20.dp),
+                    if (!searchExpanded || searchProgress < 0.99f) {
+                        CurvedHeader(
+                            title = "خانه",
+                            subtitle = "جعبه‌سازی حرفه‌ای",
+                            compact = true,
+                            modifier = Modifier.graphicsLayer {
+                                translationX = -searchProgress * 600f
+                                alpha = 1f - searchProgress
+                            },
                         )
                     }
-                }
-            }
-            CollapsibleSearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = "جستجو در فاکتورهای اخیر",
-                expanded = searchExpanded,
-                onExpandedChange = { expanded ->
-                    searchExpanded = expanded
-                    if (!expanded) searchQuery = ""
-                },
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-        }
-
-        }
-        if (summary == null) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = WorkshopColors.KraftDeep)
-            }
-        } else {
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
-            verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
-        ) {
-            item(key = "month") {
-                Spacer(modifier = Modifier.height(2.dp))
-                WorkshopCard {
-                    Text(
-                        text = "خلاصه این ماه",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = WorkshopColors.Ink,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HomeKpiRow(
-                        label = "فروش",
-                        value = summary.monthSalesToman.toCompactMoneyText(unit),
-                        amountToman = summary.monthSalesToman,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HomeKpiRow(
-                        label = "سود خالص",
-                        value = summary.monthNetProfitToman.toCompactMoneyText(unit),
-                        amountToman = summary.monthNetProfitToman,
-                        valueColor = if (summary.monthNetProfitToman < 0) {
-                            WorkshopColors.Danger
-                        } else {
-                            WorkshopColors.Ok
-                        },
-                    )
-                    if (summary.monthSalesToman > 0 &&
-                        summary.monthNetProfitToman == summary.monthSalesToman
-                    ) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "هزینه‌ای ثبت نشده؛ سود هنوز دقیق نیست.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WorkshopColors.Warn,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(WorkshopColors.Line),
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "تسویه فاکتورهای صادرشده: " +
-                            summary.settlementPercentLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = WorkshopColors.Ink,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(WorkshopColors.Surface2),
-                    ) {
+                    if (searchProgress < 0.99f) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(
-                                    summary.settlementFraction.coerceIn(0f, 1f),
+                                .align(Alignment.CenterStart)
+                                .size(48.dp)
+                                .graphicsLayer { alpha = 1f - searchProgress }
+                                .clip(CircleShape)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "پروفایل و تنظیمات"
+                                }
+                                .clickable(enabled = !searchExpanded) {
+                                    onOpenProfile()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(WorkshopColors.Surface2),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = WorkshopColors.KraftDeep,
+                                    modifier = Modifier.size(20.dp),
                                 )
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(WorkshopColors.Kraft),
-                        )
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HomeKpiRow(
-                        label = "تسویه‌شده",
-                        value = summary.issuedPaidToman.toCompactMoneyText(unit),
-                        amountToman = summary.issuedPaidToman,
-                        valueColor = WorkshopColors.Ok,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HomeKpiRow(
-                        label = "مانده طلب",
-                        value = summary.receivableToman.toCompactMoneyText(unit),
-                        amountToman = summary.receivableToman,
-                        valueColor = if (summary.receivableToman > 0) {
-                            WorkshopColors.Warn
-                        } else {
-                            WorkshopColors.Ink
+                    CollapsibleSearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "جستجو در فاکتورهای اخیر",
+                        expanded = searchExpanded,
+                        onExpandedChange = { expanded ->
+                            searchExpanded = expanded
+                            if (!expanded) searchQuery = ""
                         },
+                        modifier = Modifier.align(Alignment.CenterEnd),
                     )
                 }
             }
-            item(key = "recent-title") {
-                Text(
-                    text = "فاکتورهای اخیر",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-            if (recent.isEmpty()) {
-                item(key = "recent-empty") {
-                    WorkshopCard {
-                        Text(
-                            text = if (searchQuery.isBlank()) {
-                                "هنوز فاکتوری ثبت نشده است"
-                            } else {
-                                "فاکتوری با این جستجو پیدا نشد"
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = WorkshopColors.Ink,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "با دکمه شروع سفارش اولین فاکتور را بساز؛ " +
-                                "خلاصه خانه از همان داده واقعی پر می‌شود.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WorkshopColors.Muted,
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        PrimaryPillButton(
-                            text = "فاکتور تازه",
-                            onClick = onNewInvoice,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+            if (summary == null) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = WorkshopColors.KraftDeep)
                 }
             } else {
-                items(recent, key = { it.id }) { invoice ->
-                    RecentInvoiceCard(
-                        invoice = invoice,
-                        onClick = { onOpenInvoice(invoice.id) },
-                    )
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = WorkshopSpacing.ScreenHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(
+                        WorkshopSpacing.CardGap,
+                    ),
+                ) {
+                    item(key = "month") {
+                        Column {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            MonthSummaryCard(summary = summary)
+                        }
+                    }
+                    item(key = "settlement") {
+                        SettlementCard(summary = summary)
+                    }
+                    item(key = "recent-title") {
+                        Text(
+                            text = "فاکتورهای اخیر",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = WorkshopColors.Ink,
+                        )
+                    }
+                    if (recent.isEmpty()) {
+                        item(key = "recent-empty") {
+                            HomeCard {
+                                Text(
+                                    text = if (searchQuery.isBlank()) {
+                                        "هنوز فاکتوری ثبت نشده است"
+                                    } else {
+                                        "فاکتوری با این جستجو پیدا نشد"
+                                    },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = WorkshopColors.Ink,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "با دکمه شروع سفارش اولین فاکتور " +
+                                        "را بساز؛ خلاصه خانه از همان داده " +
+                                        "واقعی پر می‌شود.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = WorkshopColors.Muted,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                PrimaryPillButton(
+                                    text = "فاکتور تازه",
+                                    onClick = onNewInvoice,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    } else {
+                        items(recent, key = { it.id }) { invoice ->
+                            RecentInvoiceCard(
+                                invoice = invoice,
+                                onClick = { onOpenInvoice(invoice.id) },
+                            )
+                        }
+                    }
+                    item(key = "bottom") {
+                        // پدینگ پایین اسکرول از ارتفاع اندازه‌گرفته‌شده
+                        // داک و منوی شناور و ۱۲ فاصله امن؛ آخرین کارت
+                        // کامل بالای هر دو دیده می‌شود.
+                        Spacer(
+                            modifier = Modifier.height(
+                                dockBottomOffset + dockHeight + 12.dp,
+                            ),
+                        )
+                    }
                 }
             }
-            item(key = "bottom") {
-                // پدینگ پایین اسکرول: منوی شناور و دکمه‌های پایین
-                // خانه و فاصله امن؛ آخرین کارت بالای هر دو می‌ایستد.
-                Spacer(
-                    modifier = Modifier.height(
-                        WorkshopSizes.BottomNavHeight +
-                            WorkshopSizes.BottomNavBottomPadding + 138.dp,
-                    ),
-                )
-            }
         }
-        }
-    }
-        // سه دکمه سریع و شروع سفارش شناور پایین خانه و بالای منوی
-        // تب‌ها‌اند؛ داخل اسکرول نیستند تا زیر محتوا گم نشوند و قاب
-        // یا نوار سیاه پشتشان نیست، فقط خود دکمه‌ها روی محتوا دیده
-        // می‌شوند.
-        Column(
+        // داک شناور خانه بالای منوی تب‌ها ثابت است و داخل اسکرول
+        // نیست؛ حاشیه کناری‌اش مثل نمونه از کارت‌ها کمتر است.
+        HomeDock(
+            onNewInvoice = onNewInvoice,
+            onRecordReceipt = onRecordReceipt ?: onOpenInvoices,
+            onNewCustomer = onNewCustomer ?: onOpenCustomers,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(
-                    start = WorkshopSpacing.ScreenHorizontal,
-                    end = WorkshopSpacing.ScreenHorizontal,
-                    bottom = WorkshopSizes.BottomNavHeight +
-                        WorkshopSizes.BottomNavBottomPadding + 10.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QuickActionButton("فاکتور جدید", Modifier.weight(1f), onNewInvoice)
-                QuickActionButton(
-                    "ثبت دریافتی",
-                    Modifier.weight(1f),
-                    onRecordReceipt ?: onOpenInvoices,
+                    start = 12.dp,
+                    end = 12.dp,
+                    bottom = dockBottomOffset,
                 )
-                QuickActionButton(
-                    "مشتری جدید",
-                    Modifier.weight(1f),
-                    onNewCustomer ?: onOpenCustomers,
-                )
-            }
-            PrimaryPillButton(
-                text = "شروع سفارش",
-                onClick = onNewInvoice,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun QuickActionButton(
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(WorkshopColors.Surface)
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(20.dp))
-            .semantics { role = Role.Button }
-            .clickable { onClick() }
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = WorkshopColors.Ink,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+                .onSizeChanged { size ->
+                    dockHeight = with(density) { size.height.toDp() }
+                },
         )
     }
 }

@@ -4,13 +4,10 @@ import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -18,8 +15,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,28 +29,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
-import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.ConfirmDialog
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCardIconButton
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.customers.domain.model.Customer
-import ir.ramin00542.boxmaking.feature.customers.domain.model.CustomerListItem
-import ir.ramin00542.boxmaking.feature.customers.presentation.KpiRow
 import ir.ramin00542.boxmaking.feature.customers.presentation.customerDeleteMessage
 import ir.ramin00542.boxmaking.feature.customers.presentation.customerNeedsSecondDeleteConfirm
-import ir.ramin00542.boxmaking.feature.customers.presentation.MinimalSectionLabel
-import ir.ramin00542.boxmaking.feature.customers.presentation.StatusDotLabel
 
 object CustomerListTestTags {
     const val SEARCH_FIELD = "customer_search_field"
@@ -136,16 +122,32 @@ fun CustomerListScreen(
         hasData = !uiState.isLoading && uiState.hasAnyData &&
             uiState.customers.isNotEmpty(),
         extra = {
-            // متن وضعیت کوچک در کادر بالاست و با اسکرول جمع می‌شود؛
-            // ردیف جدا بالای کارت اول نمی‌گیرد.
-            Text(
-                text = "همه مشتری‌ها",
-                style = MaterialTheme.typography.labelMedium,
-                color = WorkshopColors.Muted,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // ردیف وضعیت فهرست در کادر بالاست و با اسکرول جمع می‌شود:
+            // «همه مشتری‌ها» راست و شمار همه مشتری‌ها روبه‌رویش؛ شمار
+            // کل است، نه نتیجه جستجو، تا با عنوانش یکی بماند.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "همه مشتری‌ها",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = WorkshopColors.Muted,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!uiState.isLoading) {
+                    Text(
+                        text = "${uiState.totalCount.toPersianText()} مشتری",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = WorkshopColors.Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
     ) {
         when {
@@ -188,6 +190,12 @@ fun CustomerListScreen(
                 contentPadding = PaddingValues(
                     start = WorkshopSizes.ScreenPadding,
                     end = WorkshopSizes.ScreenPadding,
+                    top = WorkshopSpacing.CardGap,
+                    // پدینگ پایین از توکن مشترک است: منوی شناور و
+                    // دکمه + بالای آن و فاصله امن؛ آخرین کارت و
+                    // دکمه حذفش در پایان اسکرول کامل بالای + می‌ایستد
+                    // و با کیبورد باز هم پنجره جمع می‌شود و همین
+                    // فاصله می‌ماند.
                     bottom = WorkshopSizes.ListBottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(WorkshopSpacing.CardGap),
@@ -237,92 +245,5 @@ fun CustomerListScreen(
             },
             onDismiss = { customerIdToDelete = null; deleteSecondConfirm = false },
         )
-    }
-}
-
-/**
- * کارت فشرده مشتری طرح کاربر: بدون آواتار بزرگ؛ نام راست و وضعیت مانده
- * چپ با نقطه، و ردیف‌های برند/موبایل/قالب‌ها/مانده حساب با برچسب راست
- * و مقدار چپ. مانده در فهرست کوتاه میلیارد/میلیون است و در جزئیات دقیق.
- */
-@Composable
-private fun CustomerCard(
-    item: CustomerListItem,
-    onClick: () -> Unit,
-    onEdit: () -> Unit = {},
-    onDelete: () -> Unit = {},
-) {
-    val customer = item.customer
-    val hasBalance = item.balance > 0
-    val isCreditor = item.balance < 0
-    WorkshopCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = customer.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = WorkshopColors.Ink,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                StatusDotLabel(
-                    text = when {
-                        isCreditor -> "بستانکار است"
-                        hasBalance -> "مانده دارد"
-                        else -> "بدون مانده"
-                    },
-                    color = if (hasBalance) {
-                        WorkshopColors.Warn
-                    } else {
-                        WorkshopColors.Ok
-                    },
-                )
-            }
-            WorkshopCardIconButton(
-                icon = Icons.Filled.Edit,
-                description = "ویرایش مشتری",
-                onClick = onEdit,
-            )
-            WorkshopCardIconButton(
-                icon = Icons.Filled.Delete,
-                description = "حذف مشتری",
-                tint = WorkshopColors.Danger,
-                onClick = onDelete,
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiRow(label = "برند", value = customer.brand ?: "بدون برند")
-            KpiRow(
-                label = "موبایل",
-                value = (customer.mobile ?: customer.phone)?.toPersianDigits()
-                    ?: "ثبت نشده",
-            )
-            KpiRow(
-                label = "قالب‌ها",
-                value = "${item.templateCount.toPersianText()} قالب",
-            )
-            KpiRow(
-                label = if (isCreditor) "بستانکاری حساب" else "مانده حساب",
-                value = (if (isCreditor) -item.balance else item.balance)
-                    .toCompactMoneyText(LocalCurrencyUnit.current),
-                valueColor = if (hasBalance) WorkshopColors.Warn else WorkshopColors.Ok,
-                amountToman = if (isCreditor) -item.balance else item.balance,
-            )
-            if (item.availableCredit > 0) {
-                KpiRow(
-                    label = "بستانکاری قابل اعمال",
-                    value = item.availableCredit
-                        .toCompactMoneyText(LocalCurrencyUnit.current),
-                    valueColor = WorkshopColors.Ok,
-                    amountToman = item.availableCredit,
-                )
-            }
-        }
     }
 }

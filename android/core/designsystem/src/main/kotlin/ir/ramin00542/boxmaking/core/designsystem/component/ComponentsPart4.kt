@@ -140,6 +140,9 @@ fun WorkshopDropdown(
     error: String? = null,
     helper: String? = null,
     selectedIndex: Int? = null,
+    // حالت فشرده کادر بالای فهرست: بدون برچسب جدا و با ارتفاع
+    // چیپ؛ برچسب در توضیح دسترسی و عنوان برگه انتخاب می‌ماند.
+    compact: Boolean = false,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -158,7 +161,7 @@ fun WorkshopDropdown(
         label = "dropdownBorder",
     )
     Column(modifier = modifier) {
-        Text(
+        if (!compact) Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = WorkshopColors.Muted,
@@ -173,10 +176,20 @@ fun WorkshopDropdown(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(WorkshopSizes.FieldHeight)
-                .clip(RoundedCornerShape(20.dp))
+                .height(
+                    if (compact) {
+                        WorkshopSizes.CompactChipHeight
+                    } else {
+                        WorkshopSizes.FieldHeight
+                    },
+                )
+                .clip(RoundedCornerShape(if (compact) 14.dp else 20.dp))
                 .background(WorkshopColors.Surface2)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                .border(
+                    1.dp,
+                    borderColor,
+                    RoundedCornerShape(if (compact) 14.dp else 20.dp),
+                )
                 .semantics {
                     role = Role.Button
                     contentDescription = "$label: $selectedText"
@@ -185,12 +198,16 @@ fun WorkshopDropdown(
                     focusManager.clearFocus()
                     sheetOpen = true
                 }
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (compact) 10.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = selectedText,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (compact) {
+                    MaterialTheme.typography.labelLarge
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
                 color = WorkshopColors.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

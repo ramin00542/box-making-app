@@ -67,7 +67,7 @@ internal fun OutstandingInvoiceCard(
             }
         }
         AmountWordsCaption(amountToman = invoice.remaining)
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         StatusChip(
             text = "مانده‌دار",
             containerColor = WorkshopColors.DangerSoft,
@@ -133,7 +133,7 @@ internal fun CustomerProfitCard(
     profit: CustomerProfit,
     unit: CurrencyUnit,
 ) {
-    WorkshopCard {
+    FinanceSectionCard {
         ProfitHeader(
             title = profit.label,
             subtitle = "${profit.invoiceCount} فاکتور صادرشده"
@@ -175,7 +175,7 @@ internal fun TemplateProfitCard(
     profit: TemplateProfit,
     unit: CurrencyUnit,
 ) {
-    WorkshopCard {
+    FinanceSectionCard {
         ProfitHeader(
             title = profit.label,
             subtitle = "فروش ردیف‌های قالب برش",

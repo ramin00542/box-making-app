@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.stateIn
 data class CustomerListUiState(
     val isLoading: Boolean = true,
     val customers: List<CustomerListItem> = emptyList(),
+    /** شمار همه مشتری‌ها بدون جستجو؛ کنار «همه مشتری‌ها» می‌آید. */
+    val totalCount: Int = customers.size,
     /** کل داده بدون جستجو؛ مبنای دکمه + شناور است، نه نتیجه فیلتر. */
     val hasAnyData: Boolean = false,
     /** خطای خواندن مشتری‌ها برای نمایش به کاربر. */
@@ -54,6 +56,7 @@ class CustomerListViewModel @Inject constructor(
         CustomerListUiState(
             isLoading = false,
             customers = customers,
+            totalCount = all.size,
             hasAnyData = all.isNotEmpty(),
             actionError = error,
         )

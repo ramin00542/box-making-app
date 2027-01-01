@@ -115,7 +115,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
@@ -156,9 +155,9 @@ internal fun CalendarEntryRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(WorkshopColors.Surface2)
-            .border(1.dp, WorkshopColors.Line.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(14.dp))
             .semantics {
                 role = Role.Button
                 contentDescription = "$label: ${entry.title}"
@@ -237,12 +236,12 @@ internal fun UpcomingPaymentsSection(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 6.dp),
         )
-        WorkshopCard(glass = true) {
+        FinanceSectionCard {
             payments.forEachIndexed { index, payment ->
                 if (index > 0) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     DashedDivider()
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
                 UpcomingPaymentRow(
                     payment = payment,

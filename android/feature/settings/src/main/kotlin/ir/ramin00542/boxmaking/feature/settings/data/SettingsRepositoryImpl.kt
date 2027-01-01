@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import ir.ramin00542.boxmaking.core.common.AppSettings
 import ir.ramin00542.boxmaking.core.common.BladeType
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.InvoiceListMode
 import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.core.common.ThemeMode
 import ir.ramin00542.boxmaking.core.common.DEFAULT_ACCENT_ARGB
@@ -75,6 +76,9 @@ class SettingsRepositoryImpl @Inject constructor(
         // مسیر خالی یعنی لوگو ندارد؛ مقدار خراب قدیمی لوگوی خالی نمی‌سازد.
         workshopLogoPath = preferences.getString(KEY_WORKSHOP_LOGO_PATH, null)
             ?.takeIf { it.isNotBlank() },
+        invoiceListMode = InvoiceListMode.fromValue(
+            preferences.getString(KEY_INVOICE_LIST_MODE, null),
+        ),
     )
 
     override fun update(transform: (AppSettings) -> AppSettings) {
@@ -107,6 +111,7 @@ class SettingsRepositoryImpl @Inject constructor(
                     KEY_WORKSHOP_LOGO_PATH,
                     next.workshopLogoPath?.takeIf { it.isNotBlank() },
                 )
+                .putString(KEY_INVOICE_LIST_MODE, next.invoiceListMode.value)
                 .apply()
             next
         }
@@ -131,6 +136,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_SIGNATURE_TEXT = "signature_text"
         const val KEY_INVOICE_FOOTER_TEXT = "invoice_footer_text"
         const val KEY_WORKSHOP_LOGO_PATH = "workshop_logo_path"
+        const val KEY_INVOICE_LIST_MODE = "invoice_list_mode"
     }
 }
 

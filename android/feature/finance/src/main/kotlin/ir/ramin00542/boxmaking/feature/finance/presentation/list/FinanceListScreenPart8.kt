@@ -115,7 +115,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
 import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
 import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
 import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
@@ -171,7 +170,7 @@ internal fun FinanceCalendarSection(
     }
     val selected = days.firstOrNull { it.date.day == selectedDay }
         ?: days.firstOrNull()
-    WorkshopCard(glass = true) {
+    FinanceSectionCard {
         SectionTitle(text = "تقویم حرکت‌های حساب کارگاه")
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -421,7 +420,9 @@ internal fun CalendarTotalChip(
     val unit = LocalCurrencyUnit.current
     Column(
         modifier = modifier
-            .workshopGlass(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(WorkshopColors.Surface2)
+            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(

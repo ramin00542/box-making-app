@@ -27,7 +27,6 @@ import ir.ramin00542.boxmaking.core.designsystem.component.AmountWordsCaption
 import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
 import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.feature.finance.domain.model.CustomerProfit
@@ -146,7 +145,7 @@ private fun TopReportCard(
     rows: List<TopReportRow>,
     unit: CurrencyUnit,
 ) {
-    WorkshopCard {
+    FinanceSectionCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +195,7 @@ private fun TopReportRowContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = WorkshopSpacing.ContentGap),
+            .padding(vertical = WorkshopSpacing.SmallGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

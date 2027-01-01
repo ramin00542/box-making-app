@@ -210,7 +210,7 @@ fun FinanceListScreen(
                         onClick = onOpenWorkshop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(WorkshopSizes.PrimaryButtonHeight),
                     )
                 }
                 item(key = "chart") {
@@ -265,7 +265,7 @@ fun FinanceListScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(WorkshopSizes.PrimaryButtonHeight),
                     )
                 }
                 if (uiState.outstanding.isNotEmpty()) {
@@ -355,7 +355,7 @@ fun FinanceListScreen(
                 }
                 if (uiState.filteredExpenses.isEmpty()) {
                     item(key = "expenses-empty") {
-                        WorkshopCard {
+                        FinanceSectionCard {
                             Text(
                                 text = if (uiState.data.expenses.isEmpty()) {
                                     "هنوز خرجی ثبت نشده است؛ با دکمه + " +

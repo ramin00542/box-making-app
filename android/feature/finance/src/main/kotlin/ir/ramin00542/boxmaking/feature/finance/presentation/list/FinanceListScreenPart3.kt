@@ -1,147 +1,59 @@
 package ir.ramin00542.boxmaking.feature.finance.presentation.list
 
-import android.content.Intent
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.ramin00542.boxmaking.core.common.CurrencyUnit
-import ir.ramin00542.boxmaking.core.common.JALALI_WEEKDAY_NAMES
-import ir.ramin00542.boxmaking.core.common.JalaliCalendar
-import ir.ramin00542.boxmaking.core.common.checkMoneyInput
-import ir.ramin00542.boxmaking.core.common.normalizeNumberText
-import ir.ramin00542.boxmaking.core.common.toMoneyInputText
-import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
-import ir.ramin00542.boxmaking.core.common.toMoneyText
-import ir.ramin00542.boxmaking.core.common.toPersianDigits
-import ir.ramin00542.boxmaking.core.designsystem.component.AmountChipsRow
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopSheetDragHandle
-import ir.ramin00542.boxmaking.core.designsystem.component.AmountSlider
-import ir.ramin00542.boxmaking.core.designsystem.component.DashedDivider
-import ir.ramin00542.boxmaking.core.designsystem.component.DetailRow
-import ir.ramin00542.boxmaking.core.designsystem.component.DonutChartCard
-import ir.ramin00542.boxmaking.core.designsystem.component.DonutSlice
-import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
-import ir.ramin00542.boxmaking.core.designsystem.component.ExpenseCategoryIcon
 import ir.ramin00542.boxmaking.core.designsystem.component.GhostPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.GoalProgressCard
-import ir.ramin00542.boxmaking.core.designsystem.component.KpiMetric
-import ir.ramin00542.boxmaking.core.designsystem.component.KpiTableCard
-import ir.ramin00542.boxmaking.core.designsystem.component.PrimaryPillButton
-import ir.ramin00542.boxmaking.core.designsystem.component.RollingMoneyText
-import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
-import ir.ramin00542.boxmaking.core.designsystem.component.StatusChip
-import ir.ramin00542.boxmaking.core.designsystem.component.compactAxisMoneyText
-import ir.ramin00542.boxmaking.core.designsystem.component.kpiChangeText
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDateField
 import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopDropdown
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopListScaffold
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopTextField
-import ir.ramin00542.boxmaking.core.designsystem.component.workshopGlass
-import ir.ramin00542.boxmaking.core.designsystem.component.expenseAmountChips
-import ir.ramin00542.boxmaking.core.designsystem.component.formatPersianDate
-import ir.ramin00542.boxmaking.core.designsystem.component.jalaliDisplayText
 import ir.ramin00542.boxmaking.core.designsystem.component.SettlementRingCard
-import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
-import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
-import ir.ramin00542.boxmaking.feature.finance.domain.model.Expense
 import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
-import ir.ramin00542.boxmaking.feature.finance.domain.model.FinancePeriod
-import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarDay
-import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntry
-import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalendarEntryKind
-import ir.ramin00542.boxmaking.feature.finance.domain.model.MonthlyFinancePoint
-import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
-import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
-import kotlin.math.abs
-import kotlin.math.max
 import ir.ramin00542.boxmaking.feature.finance.domain.model.reportInsight
 
 /**
- * کشویی کوچک فیلتر مثل نمونه داشبورد: قرص تخت با برچسب و پیکان پایین؛
- * انتخاب‌شده سبز لیمویی با متن مشکی است و نقطه وضعیت دارد تا فقط به
- * رنگ وابسته نباشد.
+ * کشویی دوره و دکمه فیلترها هم‌ردیف مثل نمونه مرجع: دوره باکس داخلی
+ * تیره با گوشه ۱۴ و پیکان پایین در سمت چپ، فیلترها قرص مات با آیکون
+ * فیلتر؛ فیلتر باز یا فعال لیمویی با متن خوانا و نقطه وضعیت است تا
+ * فقط به رنگ وابسته نباشد. متن دکمه بریده نمی‌شود و در عرض ۳۶۰ و
+ * فونت بزرگ دوخطی می‌شود و ردیف بلندتر می‌شود، روی هم نمی‌افتد.
  */
 @Composable
 internal fun FilterDropdownPill(
@@ -150,22 +62,27 @@ internal fun FilterDropdownPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    showChevron: Boolean = false,
 ) {
+    val shape = if (showChevron) {
+        RoundedCornerShape(14.dp)
+    } else {
+        RoundedCornerShape(50)
+    }
     Row(
         modifier = modifier
-            // قرص فشرده کادر بالا؛ هدف لمسی حداقل ۴۴dp می‌ماند.
             .heightIn(min = WorkshopSizes.CompactChipHeight)
-            .clip(RoundedCornerShape(50))
+            .clip(shape)
             .background(
-                if (selected) {
-                    WorkshopColors.KraftGradient
-                } else {
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(WorkshopColors.Surface, WorkshopColors.Surface),
-                    )
+                when {
+                    emphasized -> WorkshopColors.Kraft
+                    showChevron -> WorkshopColors.Surface2
+                    else -> WorkshopColors.Surface
                 },
             )
-            .border(1.dp, WorkshopColors.Line, RoundedCornerShape(50))
+            .border(1.dp, WorkshopColors.Line, shape)
             .semantics {
                 role = Role.Button
                 this.selected = selected
@@ -176,7 +93,7 @@ internal fun FilterDropdownPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (selected) {
+        if (emphasized) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
@@ -185,21 +102,48 @@ internal fun FilterDropdownPill(
             )
             Spacer(modifier = Modifier.width(7.dp))
         }
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = if (emphasized) {
+                    WorkshopColors.OnKraft
+                } else {
+                    WorkshopColors.Ink
+                },
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         Text(
             text = text,
-            color = if (selected) WorkshopColors.OnKraft else WorkshopColors.Ink,
-            fontWeight = FontWeight.ExtraBold,
+            color = if (emphasized) {
+                WorkshopColors.OnKraft
+            } else {
+                WorkshopColors.Ink
+            },
+            fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = if (showChevron) {
+                TextAlign.Right
+            } else {
+                TextAlign.Center
+            },
+            modifier = if (showChevron) {
+                Modifier.weight(1f)
+            } else {
+                Modifier
+            },
         )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = if (selected) WorkshopColors.OnKraft else WorkshopColors.KraftDeep,
-            modifier = Modifier.size(20.dp),
-        )
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = WorkshopColors.Muted,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -341,9 +285,12 @@ internal fun trendStatus(
 }
 
 /**
- * کارت KPI جدولی بالای داشبورد: سود خالص دوره و فروش و برگشت از
- * فروش و خرج و دریافتی با تغییر درصدی نسبت به دوره قبل هم‌طول و
- * وضعیت هرکدام.
+ * خلاصه دوره طبق نمونه مرجع: عنوان دوره، کارت جمع‌شونده «نحوه
+ * محاسبه» و شاخص‌ها (سود خالص دوره و فروش و برگشت از فروش و کل
+ * خرج‌ها و دریافتی) به‌صورت فهرست داخل یک کارت با جداکننده، هرکدام
+ * با مبلغ و حروف و خط تغییر و مبنای مقایسه نسبت به دوره قبل هم‌طول.
+ * حلقه تسویه طلب‌ها زیر همان فهرست و داخل کارت مات خودش می‌ماند.
+ * داده و منطق پول همان قبلی است؛ فقط چیدمان عوض شده است.
  */
 @Composable
 internal fun KpiSection(uiState: FinanceUiState) {
@@ -371,22 +318,48 @@ internal fun KpiSection(uiState: FinanceUiState) {
     )
     Column(
         modifier = Modifier.testTag(FinanceListTestTags.SUMMARY),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(
+            WorkshopSpacing.SmallGap,
+        ),
     ) {
+        // عنوان خلاصه دوره با نقطه تأکید، مثل عنوان کارت‌های نمونه؛
+        // برچسب بازه بلند دوخطی می‌شود و بریده نمی‌شود.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(WorkshopSpacing.SmallGap)
+                    .clip(RoundedCornerShape(50))
+                    .background(WorkshopColors.Kraft),
+            )
+            Spacer(modifier = Modifier.width(WorkshopSpacing.SmallGap))
+            Text(
+                text = "خلاصه ${uiState.range.label}",
+                style = MaterialTheme.typography.titleLarge,
+                color = WorkshopColors.Ink,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f),
+            )
+        }
         val insight = FinanceCalculator.reportInsight(summary)
-        KpiTableCard(
-            title = "خلاصه ${uiState.range.label}",
-            subtitle = "تغییر هر عدد نسبت به " +
+        FinanceCalculationDetails(
+            text = "تغییر هر عدد نسبت به " +
                 comparison.previousRange.label +
-                " است؛ فروش و سود پس از کسر برگشت و بدون مالیات و هزینه اضافی است؛ " +
-                "درصد سود خالص از فروش: " +
+                " است؛ فروش و سود پس از کسر برگشت و بدون مالیات و " +
+                "هزینه اضافی است؛ درصد سود خالص از فروش: " +
                 FinanceCalculator.formatProfitPercent(
                     summary.profitPercentBasisPoints,
-                ),
+                ) +
+                "؛ سود خالص دوره از فروش منهای کل خرج‌های دوره " +
+                "حساب شده است.",
+        )
+        FinanceMetricListCard(
             insightText = insight.text,
             insightPositive = insight.positive,
             metrics = listOf(
-                KpiMetric(
+                FinanceAccountMetric(
                     label = if (summary.netProfit < 0) {
                         "زیان خالص دوره"
                     } else {
@@ -396,51 +369,62 @@ internal fun KpiSection(uiState: FinanceUiState) {
                     changePercent = comparison.netProfitChangePercent,
                     statusLabel = profitStatus.first,
                     statusPositive = profitStatus.second,
+                    amountColor = if (summary.netProfit < 0) {
+                        WorkshopColors.Danger
+                    } else {
+                        WorkshopColors.Ok
+                    },
                 ),
-                KpiMetric(
+                FinanceAccountMetric(
                     label = "فروش در دوره",
                     valueToman = summary.sales,
                     changePercent = comparison.salesChangePercent,
                     statusLabel = salesStatus.first,
                     statusPositive = salesStatus.second,
+                    amountColor = WorkshopColors.Ink,
                 ),
-                KpiMetric(
+                FinanceAccountMetric(
                     label = "برگشت از فروش",
                     valueToman = summary.returnsToman,
                     changePercent = comparison.returnsChangePercent,
                     statusLabel = returnsStatus.first,
                     statusPositive = returnsStatus.second,
+                    amountColor = WorkshopColors.Ink,
                 ),
-                KpiMetric(
+                FinanceAccountMetric(
                     label = "کل خرج‌ها",
                     valueToman = summary.expenses,
                     changePercent = comparison.expensesChangePercent,
                     statusLabel = expensesStatus.first,
                     statusPositive = expensesStatus.second,
+                    amountColor = WorkshopColors.Ink,
                 ),
-                KpiMetric(
+                FinanceAccountMetric(
                     label = "دریافتی ثبت‌شده در دوره",
                     valueToman = summary.received,
                     changePercent = comparison.receivedChangePercent,
                     statusLabel = receivedStatus.first,
                     statusPositive = receivedStatus.second,
+                    amountColor = WorkshopColors.Ink,
                 ),
             ),
         )
-        SettlementRingCard(
-            fraction = FinanceCalculator.settlementFraction(
-                paidToman = summary.issuedPaid,
-                totalToman = summary.issuedTotal,
-            ),
-            percentLabel = FinanceCalculator.formatProfitPercent(
-                FinanceCalculator.settlementPercentBasisPoints(
+        FinanceSectionCard {
+            SettlementRingCard(
+                fraction = FinanceCalculator.settlementFraction(
                     paidToman = summary.issuedPaid,
                     totalToman = summary.issuedTotal,
                 ),
-            ),
-            paidToman = summary.issuedPaid,
-            receivableToman = summary.receivable,
-            hasBasis = summary.issuedTotal > 0L,
-        )
+                percentLabel = FinanceCalculator.formatProfitPercent(
+                    FinanceCalculator.settlementPercentBasisPoints(
+                        paidToman = summary.issuedPaid,
+                        totalToman = summary.issuedTotal,
+                    ),
+                ),
+                paidToman = summary.issuedPaid,
+                receivableToman = summary.receivable,
+                hasBasis = summary.issuedTotal > 0L,
+            )
+        }
     }
 }

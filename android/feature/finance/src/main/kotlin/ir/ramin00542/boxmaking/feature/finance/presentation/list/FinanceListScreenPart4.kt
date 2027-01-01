@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -149,7 +150,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.goalProgress
 internal fun SummaryExtraCard(uiState: FinanceUiState) {
     val summary = uiState.summary
     val unit = LocalCurrencyUnit.current
-    WorkshopCard {
+    FinanceSectionCard {
         DetailRow(
             label = "کل مانده طلب مشتری‌ها (همه فاکتورهای صادرشده)",
             showDivider = false,
@@ -195,6 +196,7 @@ internal fun MonthlyGoalSection(
     val unit = LocalCurrencyUnit.current
     val achievedText = goal.currentMonthNetProfitToman.toMoneyText(unit)
     if (!goal.isSet) {
+        FinanceSectionCard {
         GoalProgressCard(
             title = "هدف سود خالص ماه جاری شمسی",
             percent = 0f,
@@ -205,8 +207,10 @@ internal fun MonthlyGoalSection(
             onEditGoal = onEditGoal,
             messageAmountToman = goal.currentMonthNetProfitToman,
         )
+        }
         return
     }
+    FinanceSectionCard {
     GoalProgressCard(
         title = "هدف سود خالص ماه جاری شمسی",
         percent = goal.fraction,
@@ -238,6 +242,7 @@ internal fun MonthlyGoalSection(
         },
         messageAmountToman = goal.currentMonthNetProfitToman,
     )
+    }
 }
 
 /**
@@ -273,7 +278,14 @@ internal fun MonthlyGoalDialog(
                 WorkshopColors.Line,
             ),
         ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        // با فونت بزرگ و کیبورد باز دیالوگ اسکرول می‌شود تا فیلد و
+        // اسلایدر و دکمه ذخیره روی هم نیفتند و از صفحه بیرون نزنند.
+        Column(
+            modifier = Modifier
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+        ) {
             Text(
                 text = "هدف سود خالص ماهانه",
                 style = MaterialTheme.typography.titleLarge,
@@ -409,7 +421,7 @@ internal fun MonthlyGoalDialog(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(WorkshopSizes.PrimaryButtonHeight),
             )
             Spacer(modifier = Modifier.height(10.dp))
             GhostPillButton(

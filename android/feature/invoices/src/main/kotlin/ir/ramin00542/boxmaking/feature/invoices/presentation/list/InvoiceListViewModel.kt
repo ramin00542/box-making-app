@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.core.common.InvoiceListMode
+import ir.ramin00542.boxmaking.core.common.SettingsRepository
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.DeliveryStatus
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.Invoice
 import ir.ramin00542.boxmaking.feature.invoices.domain.model.InvoiceFolder
@@ -46,6 +48,12 @@ data class InvoiceListUiState(
     val totalInvoiceCount: Int = 0,
     /** شمار فاکتورهای بدون پوشه، برای چیپ «بدون پوشه». */
     val noFolderInvoiceCount: Int = 0,
+    /** کلید «پوشه‌ها / همه کارت‌ها»؛ از تنظیمات ماندگار می‌آید. */
+    val listMode: InvoiceListMode = InvoiceListMode.FOLDERS,
+    /** مانده باز هر پوشه با همان قاعده مانده کل. */
+    val folderRemaining: Map<Long, Long> = emptyMap(),
+    /** مانده باز فاکتورهای بدون پوشه. */
+    val noFolderRemaining: Long = 0,
 )
 
 private data class InvoiceFilter(
@@ -104,6 +112,7 @@ class InvoiceListViewModel @Inject constructor(
     private val renameInvoiceFolder: RenameInvoiceFolderUseCase,
     private val deleteInvoiceFolder: DeleteInvoiceFolderUseCase,
     private val moveInvoiceToFolder: MoveInvoiceToFolderUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     // جستجو و فیلترها در SavedStateHandle می‌مانند تا مرگ پروسه در
@@ -157,11 +166,15 @@ class InvoiceListViewModel @Inject constructor(
         observeOpenRemaining(),
         filter,
         observeInvoices("", null, null),
-        combine(observeInvoiceFolders(), folderSelection) { folders, sel ->
-            folders to sel
+        combine(
+            observeInvoiceFolders(),
+            folderSelection,
+            settingsRepository.settings,
+        ) { folders, sel, settings ->
+            Triple(folders, sel, settings.invoiceListMode)
         },
     ) { invoices, openRemaining, current, all, folderState ->
-        val (folders, selection) = folderState
+        val (folders, selection, listMode) = folderState
         // پوشه حذف‌شده نمای فهرست را قفل نمی‌کند؛ به همه برمی‌گردد.
         val effectiveSelection = when (selection) {
             is InvoiceFolderSelection.Folder ->
@@ -194,6 +207,11 @@ class InvoiceListViewModel @Inject constructor(
             folderSelection = effectiveSelection,
             totalInvoiceCount = all.size,
             noFolderInvoiceCount = all.countWithoutFolder(),
+            listMode = listMode,
+            folderRemaining = folders.associate { folder ->
+                folder.id to all.openRemainingOf { it.folderId == folder.id }
+            },
+            noFolderRemaining = all.openRemainingOf { it.folderId == null },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -238,6 +256,11 @@ class InvoiceListViewModel @Inject constructor(
             is InvoiceFolderSelection.Folder -> selection.folderId.toString()
         }
         folderSelection.value = selection
+    }
+
+    /** کلید «پوشه‌ها / همه کارت‌ها»؛ انتخاب در تنظیمات ذخیره می‌شود. */
+    fun onListModeChange(mode: InvoiceListMode) {
+        settingsRepository.update { it.copy(invoiceListMode = mode) }
     }
 
     /** ساخت پوشه؛ نتیجه null یعنی ساخته شد، متن یعنی خطای فارسی. */
@@ -293,3 +316,20 @@ private fun restoredFolderSelection(
             InvoiceFolderSelection.Folder(it)
         } ?: InvoiceFolderSelection.All
     }
+
+/**
+ * مانده باز زیرمجموعه‌ای از فاکتورها با همان قاعده مانده کل:
+ * فقط فاکتور صادرشده و مانده‌دار؛ پیش‌فاکتور و لغوشده نمی‌آیند.
+ */
+private fun List<InvoiceListItem>.openRemainingOf(
+    predicate: (Invoice) -> Boolean,
+): Long = filter { item ->
+    val invoice = item.invoice
+    invoice.type == InvoiceType.INVOICE &&
+        (invoice.status == InvoiceStatus.ISSUED ||
+            invoice.status == InvoiceStatus.PARTIAL) &&
+        predicate(invoice)
+}.fold(0L) { sum, item ->
+    val remaining = item.invoice.remaining
+    if (sum > Long.MAX_VALUE - remaining) Long.MAX_VALUE else sum + remaining
+}

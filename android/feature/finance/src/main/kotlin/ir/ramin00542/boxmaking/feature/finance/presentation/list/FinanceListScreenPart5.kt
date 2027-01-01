@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import ir.ramin00542.boxmaking.core.designsystem.component.SectionTitle
-import ir.ramin00542.boxmaking.core.designsystem.component.WorkshopCard
 import ir.ramin00542.boxmaking.core.designsystem.theme.LocalCurrencyUnit
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
@@ -58,7 +57,7 @@ internal fun MonthlyChart(points: List<MonthlyFinancePoint>) {
     // با فونت بزرگ گوشی نمودار بلندتر می‌شود تا برچسب محور و ماه‌ها
     // روی هم نیفتند و بریده نشوند.
     val chartHeight = (218f * density.fontScale.coerceIn(1f, 1.35f)).dp
-    WorkshopCard {
+    FinanceSectionCard {
         SectionTitle(text = "نمودار شش ماه اخیر: فروش، خرج‌ها و سود خالص")
         Spacer(modifier = Modifier.height(6.dp))
         Text(

@@ -58,10 +58,19 @@ class CustomerListScreenTest {
         }
         composeRule.onNodeWithText("مشتری‌ها").assertIsDisplayed()
         composeRule.onNodeWithText("فروشگاه نمونه").assertIsDisplayed()
-        // کارت تازه: شاخص‌های برند/موبایل/قالب‌ها/مانده و وضعیت نقطه‌ای.
-        composeRule.onNodeWithText("برند نمونه").assertIsDisplayed()
-        composeRule.onNodeWithText("۳ قالب").assertIsDisplayed()
+        // ردیف «همه مشتری‌ها» با شمار کل و کارت فشرده نمونه: نام و
+        // وضعیت نقطه‌ای، خط برند و موبایل و شمار قالب و باکس مانده.
+        composeRule.onNodeWithText("همه مشتری‌ها").assertIsDisplayed()
+        composeRule.onNodeWithText("۱ مشتری").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "برند: برند نمونه · موبایل: ۰۹۱۲۳۴۵۶۷۸۹ · ۳ قالب",
+        ).assertIsDisplayed()
         composeRule.onNodeWithText("مانده دارد").assertIsDisplayed()
+        // دکمه‌های قرصی ویرایش و حذف هم‌ردیف پایین کارت‌اند.
+        composeRule.onNodeWithContentDescription("ویرایش مشتری")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("حذف مشتری")
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.SEARCH_FIELD).assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerListTestTags.ADD_BUTTON).performClick()
         assertTrue(addClicked)
@@ -122,6 +131,56 @@ class CustomerListScreenTest {
         composeRule.runOnIdle { isActiveTab = true }
         composeRule.onNodeWithText("جستجو با نام، برند یا موبایل").assertDoesNotExist()
         composeRule.onNodeWithText("مشتری‌ها").assertIsDisplayed()
+    }
+
+    @Test
+    fun editAndDeleteButtonsWorkWithBalanceWarning() {
+        var editedId: Long? = null
+        var deletedId: Long? = null
+        composeRule.setContent {
+            BoxMakingTheme {
+                CustomerListScreen(
+                    uiState = CustomerListUiState(
+                        isLoading = false,
+                        hasAnyData = true,
+                        customers = listOf(
+                            CustomerListItem(
+                                customer = Customer(
+                                    id = 7,
+                                    name = "مشتری بدهکار",
+                                    brand = "برند بدهکار",
+                                    mobile = "09123456789",
+                                ),
+                                templateCount = 1,
+                                openRemaining = 6_000_000,
+                                availableCredit = 2_000_000,
+                            ),
+                        ),
+                    ),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onAddCustomer = {},
+                    onOpenCustomer = {},
+                    onEditCustomer = { editedId = it },
+                    onDeleteCustomer = { deletedId = it.id },
+                )
+            }
+        }
+        // باکس بستانکاری قابل اعمال فقط وقتی هست دیده می‌شود.
+        composeRule.onNodeWithText("بستانکاری قابل اعمال")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("ویرایش مشتری")
+            .performScrollTo().performClick()
+        assertTrue(editedId == 7L)
+        // حذف با مانده و بستانکاری هشدار و تأیید دوم می‌خواهد.
+        composeRule.onNodeWithContentDescription("حذف مشتری")
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText("حذف «مشتری بدهکار»؟").assertIsDisplayed()
+        composeRule.onNodeWithText("حذف کن").performClick()
+        composeRule.onNodeWithText("با وجود مانده حذف کن").assertIsDisplayed()
+        assertTrue(deletedId == null)
+        composeRule.onNodeWithText("با وجود مانده حذف کن").performClick()
+        assertTrue(deletedId == 7L)
     }
 
     @Test

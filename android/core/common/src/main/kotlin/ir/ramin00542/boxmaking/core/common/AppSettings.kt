@@ -45,6 +45,18 @@ enum class BladeType(val value: String, val label: String, val thicknessMm: Doub
     }
 }
 
+/** نمای فهرست فاکتورها؛ انتخاب کاربر ماندگار ذخیره می‌شود. */
+enum class InvoiceListMode(val value: String) {
+    FOLDERS("folders"),
+    ALL_CARDS("all_cards"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): InvoiceListMode =
+            entries.firstOrNull { it.value == value } ?: FOLDERS
+    }
+}
+
 /** تنظیمات ماندگار برنامه که روی گوشی ذخیره می‌شود. */
 data class AppSettings(
     val workshopName: String = "",
@@ -96,6 +108,8 @@ data class AppSettings(
      * ندارد و سربرگ سند همان حرف اول نام کارگاه را نشان می‌دهد.
      */
     val workshopLogoPath: String? = null,
+    /** کلید «پوشه‌ها / همه کارت‌ها» در فهرست فاکتورها. */
+    val invoiceListMode: InvoiceListMode = InvoiceListMode.FOLDERS,
 )
 
 /**

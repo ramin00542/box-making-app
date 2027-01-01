@@ -119,11 +119,28 @@ class FinanceListScreenTest {
         composeRule.onNodeWithText("امروز").performClick()
         assertEquals(FinancePeriod.TODAY, selectedPeriod)
 
-        // کارت KPI جدولی بالای داشبورد با پنج شاخص و وضعیتشان؛ دوره
-        // قبل صفر است پس سود و فروش و خرج مبنای مقایسه ندارند و
+        // خلاصه دوره طبق نمونه: عنوان دوره، کارت جمع‌شونده «نحوه
+        // محاسبه» و پنج شاخص به‌صورت فهرست داخل یک کارت با وضعیتشان؛
+        // دوره قبل صفر است پس سود و فروش و خرج مبنای مقایسه ندارند و
         // برگشت از فروش و دریافتی هر دو دوره صفر و بدون تغییرند.
         composeRule.onNodeWithTag(FinanceListTestTags.SUMMARY)
             .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "خلاصه ${state.range.label}",
+        ).performScrollTo().assertIsDisplayed()
+        // توضیح محاسبه پیش‌فرض جمع است و با لمس سربرگ باز می‌شود.
+        composeRule.onNodeWithText(
+            "تغییر هر عدد نسبت به",
+            substring = true,
+        ).assertDoesNotExist()
+        composeRule.onNodeWithText("نحوه محاسبه")
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(
+            "تغییر هر عدد نسبت به",
+            substring = true,
+        ).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("نحوه محاسبه")
+            .performScrollTo().performClick()
         composeRule.onNodeWithText("سود خالص دوره").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("فروش در دوره").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("برگشت از فروش").performScrollTo().assertIsDisplayed()

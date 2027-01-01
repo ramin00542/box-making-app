@@ -150,9 +150,9 @@ internal fun ChartMetricCell(
     val unit = LocalCurrencyUnit.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(WorkshopColors.Surface2)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -226,6 +226,7 @@ internal fun LegendDot(color: Color, text: String) {
 @Composable
 internal fun CategoryDonutSection(uiState: FinanceUiState) {
     val unit = LocalCurrencyUnit.current
+    FinanceSectionCard {
     DonutChartCard(
         title = "سهم دسته‌های خرج از کل خرج‌های ${uiState.range.label}",
         subtitle = "دسته‌ها از بزرگ‌ترین خرج مرتب‌اند؛ مبلغ و سهم " +
@@ -240,6 +241,7 @@ internal fun CategoryDonutSection(uiState: FinanceUiState) {
             )
         },
     )
+    }
 }
 
 @Composable
@@ -255,21 +257,22 @@ internal fun ProfitHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            // نام بلند مشتری یا قالب در عرض ۳۶۰ و فونت بزرگ دوخطی
+            // می‌شود و بریده نمی‌شود؛ مبلغ لبه چپ ثابت خودش را دارد.
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
             )
             Text(
                 text = subtitle,
                 color = WorkshopColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = "سود ناخالص",
@@ -382,7 +385,7 @@ internal fun ExpenseCard(expense: Expense, onClick: () -> Unit) {
                 contentColor = statusContent,
             )
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "مبلغ خرج",
             color = WorkshopColors.Muted,

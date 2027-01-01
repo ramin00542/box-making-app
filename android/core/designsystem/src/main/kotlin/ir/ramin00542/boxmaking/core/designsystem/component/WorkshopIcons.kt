@@ -138,4 +138,29 @@ object WorkshopIcons {
         lineTo(3.5f, 18.5f)
         close()
     }
+
+    /** پوشه تازه با نشان افزودن. */
+    val FolderPlus: ImageVector = lineIcon("WorkshopFolderPlus") {
+        moveTo(3.5f, 6.5f)
+        lineTo(9f, 6.5f)
+        lineTo(11f, 9f)
+        lineTo(20.5f, 9f)
+        lineTo(20.5f, 18.5f)
+        lineTo(3.5f, 18.5f)
+        close()
+        moveTo(12f, 12f)
+        lineTo(12f, 16.5f)
+        moveTo(9.75f, 14.25f)
+        lineTo(14.25f, 14.25f)
+    }
+
+    /** فیلترها؛ سه خط با طول کاهنده. */
+    val Filter: ImageVector = lineIcon("WorkshopFilter") {
+        moveTo(4f, 6f)
+        lineTo(20f, 6f)
+        moveTo(7f, 12f)
+        lineTo(17f, 12f)
+        moveTo(10f, 18f)
+        lineTo(14f, 18f)
+    }
 }

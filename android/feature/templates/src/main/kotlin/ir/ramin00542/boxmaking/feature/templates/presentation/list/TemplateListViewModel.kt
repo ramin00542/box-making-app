@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ir.ramin00542.boxmaking.feature.templates.domain.model.BOX_TYPES
 import ir.ramin00542.boxmaking.feature.templates.domain.model.CuttingTemplate
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateResult
 import ir.ramin00542.boxmaking.feature.templates.domain.usecase.DeleteTemplateUseCase
@@ -27,6 +28,8 @@ data class TemplateListUiState(
     val templates: List<CuttingTemplate> = emptyList(),
     /** کل داده بدون جستجو و فیلتر ستاره؛ مبنای دکمه + شناور است. */
     val hasAnyData: Boolean = false,
+    /** نوع‌های جعبه موجود در کل قالب‌ها؛ گزینه‌های کشویی فیلتر نوع. */
+    val availableBoxTypes: List<String> = emptyList(),
     /** خطای حذف یا ستاره برای نمایش به کاربر؛ null یعنی خطایی نیست. */
     val actionError: String? = null,
 )
@@ -37,6 +40,33 @@ internal fun filterStarredTemplates(
     starredOnly: Boolean,
 ): List<CuttingTemplate> =
     if (starredOnly) templates.filter { it.isStarred } else templates
+
+/** فیلتر نوع جعبه روی نتیجه جستجو و ستاره؛ null یعنی همه نوع‌ها. */
+internal fun filterBoxTypeTemplates(
+    templates: List<CuttingTemplate>,
+    boxType: String?,
+): List<CuttingTemplate> =
+    if (boxType.isNullOrBlank()) {
+        templates
+    } else {
+        templates.filter { it.boxType.trim() == boxType.trim() }
+    }
+
+/**
+ * گزینه‌های کشویی نوع جعبه از کل قالب‌ها (نه فقط نتیجه فیلترها) تا
+ * انتخاب یک نوع، بقیه گزینه‌ها را از کشویی حذف نکند. ترتیب نوع‌های
+ * شناخته‌شده همان فهرست برنامه است و نوع‌های سفارشی کاربر بعد از
+ * آن‌ها به ترتیب الفبا می‌آیند؛ هیچ نوعی دوبار نمی‌آید.
+ */
+internal fun availableBoxTypes(
+    templates: List<CuttingTemplate>,
+): List<String> {
+    val present = templates.map { it.boxType.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    return BOX_TYPES.filter { it in present } +
+        (present - BOX_TYPES.toSet()).sorted()
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -55,18 +85,27 @@ class TemplateListViewModel @Inject constructor(
     val starredOnly: StateFlow<Boolean> =
         savedStateHandle.getStateFlow(KEY_STARRED_ONLY, false)
 
+    /** نوع جعبه انتخاب‌شده در کشویی فیلتر؛ null یعنی همه نوع‌ها. */
+    val boxTypeFilter: StateFlow<String?> =
+        savedStateHandle.getStateFlow(KEY_BOX_TYPE_FILTER, null)
+
     private val actionError = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<TemplateListUiState> = combine(
         searchQuery.flatMapLatest { query -> observeTemplates(query) },
         starredOnly,
+        boxTypeFilter,
         observeTemplates(""),
         actionError,
-    ) { templates, starredOnly, all, error ->
+    ) { templates, starredOnly, boxType, all, error ->
         TemplateListUiState(
             isLoading = false,
-            templates = filterStarredTemplates(templates, starredOnly),
+            templates = filterBoxTypeTemplates(
+                filterStarredTemplates(templates, starredOnly),
+                boxType,
+            ),
             hasAnyData = all.isNotEmpty(),
+            availableBoxTypes = availableBoxTypes(all),
             actionError = error,
         )
     }.catch {
@@ -89,6 +128,11 @@ class TemplateListViewModel @Inject constructor(
 
     fun onStarredOnlyChange(starredOnly: Boolean) {
         savedStateHandle[KEY_STARRED_ONLY] = starredOnly
+    }
+
+    fun onBoxTypeFilterChange(boxType: String?) {
+        savedStateHandle[KEY_BOX_TYPE_FILTER] =
+            boxType?.trim()?.ifBlank { null }
     }
 
     fun clearActionError() {
@@ -131,5 +175,6 @@ class TemplateListViewModel @Inject constructor(
     companion object {
         const val KEY_SEARCH_QUERY = "templateList.searchQuery"
         const val KEY_STARRED_ONLY = "templateList.starredOnly"
+        const val KEY_BOX_TYPE_FILTER = "templateList.boxTypeFilter"
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ramin00542.boxmaking.core.common.InvoiceListMode
 import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.common.toPersianText
 import ir.ramin00542.boxmaking.core.designsystem.component.EmptyState
@@ -129,6 +130,7 @@ fun InvoiceListRoute(
         onDeliveryFilterChange = viewModel::onDeliveryFilterChange,
         onQuickFilterChange = viewModel::onQuickFilterChange,
         onFolderSelectionChange = viewModel::onFolderSelectionChange,
+        onListModeChange = viewModel::onListModeChange,
         onCreateFolder = viewModel::onCreateFolder,
         onRenameFolder = viewModel::onRenameFolder,
         onDeleteFolder = viewModel::onDeleteFolder,
@@ -157,6 +159,7 @@ fun InvoiceListScreen(
     quickFilter: InvoiceQuickFilter = InvoiceQuickFilter.ALL,
     onQuickFilterChange: (InvoiceQuickFilter) -> Unit = {},
     onFolderSelectionChange: (InvoiceFolderSelection) -> Unit = {},
+    onListModeChange: (InvoiceListMode) -> Unit = {},
     onCreateFolder: (String, (String?) -> Unit) -> Unit = { _, r -> r(null) },
     onRenameFolder: (Long, String, (String?) -> Unit) -> Unit =
         { _, _, r -> r(null) },
@@ -204,30 +207,30 @@ fun InvoiceListScreen(
         isActiveTab = isActiveTab,
         hasData = !uiState.isLoading && uiState.hasAnyData,
         extra = {
-            // پوشه‌ها بالای فهرست‌اند تا فاکتورهای هر مشتری مرتب دیده شوند.
-            InvoiceFolderSection(
-                folders = uiState.folders,
-                selection = uiState.folderSelection,
-                totalInvoiceCount = uiState.totalInvoiceCount,
-                noFolderInvoiceCount = uiState.noFolderInvoiceCount,
-                onSelect = onFolderSelectionChange,
+            // بازطراحی نمونه: کلید پوشه‌ها/همه کارت‌ها، خلاصه
+            // فشرده و ردیف ابزارها؛ پنل فیلترها همان قبلی است.
+            InvoiceListRedesignChrome(
+                uiState = uiState,
+                selectedFolder = selectedFolder,
+                quickFilter = quickFilter,
+                filtersOpen = filtersOpen,
+                onModeChange = onListModeChange,
+                onFolderSelectionChange = onFolderSelectionChange,
+                onQuickFilterChange = onQuickFilterChange,
+                onToggleFilters = { filtersOpen = !filtersOpen },
                 onCreateFolder = onCreateFolder,
                 onRenameFolder = onRenameFolder,
                 onDeleteFolder = onDeleteFolder,
-            )
-            InvoiceListSummaryAndFilters(
-                uiState = uiState,
-                selectedFolder = selectedFolder,
-                statusFilter = statusFilter,
-                typeFilter = typeFilter,
-                deliveryFilter = deliveryFilter,
-                quickFilter = quickFilter,
-                filtersOpen = filtersOpen,
-                onQuickFilterChange = onQuickFilterChange,
-                onToggleFilters = { filtersOpen = !filtersOpen },
-                onStatusFilterChange = onStatusFilterChange,
-                onTypeFilterChange = onTypeFilterChange,
-                onDeliveryFilterChange = onDeliveryFilterChange,
+                filtersPanel = {
+                    InvoiceFiltersPanel(
+                        statusFilter = statusFilter,
+                        typeFilter = typeFilter,
+                        deliveryFilter = deliveryFilter,
+                        onStatusFilterChange = onStatusFilterChange,
+                        onTypeFilterChange = onTypeFilterChange,
+                        onDeliveryFilterChange = onDeliveryFilterChange,
+                    )
+                },
             )
         },
     ) {
@@ -237,6 +240,52 @@ fun InvoiceListScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = WorkshopColors.KraftDeep)
+            }
+
+            // نمای پوشه‌ها بدون پوشه انتخاب‌شده و بدون جستجو:
+            // کارت هر پوشه و «بدون پوشه»؛ لمس هر کارت فقط
+            // فاکتورهای همان پوشه را نشان می‌دهد.
+            uiState.listMode == InvoiceListMode.FOLDERS &&
+                uiState.folderSelection == InvoiceFolderSelection.All &&
+                searchQuery.isBlank() && uiState.hasAnyData -> LazyColumn(
+                state = listState ?: rememberLazyListState(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(InvoiceListTestTags.LIST),
+                contentPadding = PaddingValues(
+                    start = WorkshopSizes.ScreenPadding,
+                    end = WorkshopSizes.ScreenPadding,
+                    bottom = WorkshopSizes.ListBottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(
+                    WorkshopSpacing.CardGap,
+                ),
+            ) {
+                items(uiState.folders, key = { it.id }) { folder ->
+                    InvoiceFolderCard(
+                        name = folder.name,
+                        invoiceCount = folder.invoiceCount,
+                        remainingToman =
+                            uiState.folderRemaining[folder.id] ?: 0L,
+                        onClick = {
+                            onFolderSelectionChange(
+                                InvoiceFolderSelection.Folder(folder.id),
+                            )
+                        },
+                    )
+                }
+                item(key = "no-folder") {
+                    InvoiceFolderCard(
+                        name = "بدون پوشه",
+                        invoiceCount = uiState.noFolderInvoiceCount,
+                        remainingToman = uiState.noFolderRemaining,
+                        onClick = {
+                            onFolderSelectionChange(
+                                InvoiceFolderSelection.NoFolder,
+                            )
+                        },
+                    )
+                }
             }
 
             uiState.invoices.isEmpty() -> Box(
