@@ -100,7 +100,6 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDe
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
 import ir.ramin00542.boxmaking.feature.finance.domain.model.frequentExpenseCategories
-
 @Composable
 fun ExpenseEditScreen(
     uiState: ExpenseEditUiState,

@@ -101,7 +101,6 @@ import ir.ramin00542.boxmaking.feature.invoices.presentation.MinimalSectionLabel
 import ir.ramin00542.boxmaking.feature.invoices.presentation.StatusDotLabel
 import kotlinx.coroutines.launch
 import ir.ramin00542.boxmaking.feature.finance.domain.model.formatGoalPercent
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InvoiceDetailScreen(
