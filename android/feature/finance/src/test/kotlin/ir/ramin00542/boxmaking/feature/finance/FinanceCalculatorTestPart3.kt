@@ -32,6 +32,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ir.ramin00542.boxmaking.feature.finance.domain.model.calendarMonth
+import ir.ramin00542.boxmaking.feature.finance.domain.model.daysRemaining
+import ir.ramin00542.boxmaking.feature.finance.domain.model.reportInsight
+import ir.ramin00542.boxmaking.feature.finance.domain.model.upcomingPayments
 
 class FinanceCalculatorTestPart3 {
     private val zone: ZoneId = ZoneId.of("Asia/Tehran")

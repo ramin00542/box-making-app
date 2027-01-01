@@ -7,6 +7,8 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ir.ramin00542.boxmaking.feature.finance.domain.model.formatGoalPercent
+import ir.ramin00542.boxmaking.feature.finance.domain.model.recurringDues
 
 class SmallFixes0123Test {
 

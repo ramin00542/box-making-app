@@ -136,6 +136,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
 import kotlin.math.abs
 import kotlin.math.max
+import ir.ramin00542.boxmaking.feature.finance.domain.model.reportText
 
 @Composable
 fun FinanceListScreen(

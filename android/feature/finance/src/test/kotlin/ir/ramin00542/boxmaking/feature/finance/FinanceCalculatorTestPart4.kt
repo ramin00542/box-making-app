@@ -32,6 +32,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ir.ramin00542.boxmaking.feature.finance.domain.model.frequentExpenseCategories
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelIndex
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelOptions
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelOptionsForSelection
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthlyPoints
+import ir.ramin00542.boxmaking.feature.finance.domain.model.recurringInstanceForCurrentMonth
 
 class FinanceCalculatorTestPart4 {
     private val zone: ZoneId = ZoneId.of("Asia/Tehran")

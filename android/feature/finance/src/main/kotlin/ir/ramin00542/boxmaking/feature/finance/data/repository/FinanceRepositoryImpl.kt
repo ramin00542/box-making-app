@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import ir.ramin00542.boxmaking.feature.finance.domain.model.recurringInstanceForCurrentMonth
 
 class FinanceRepositoryImpl @Inject constructor(
     private val dao: FinanceDao,

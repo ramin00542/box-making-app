@@ -9,6 +9,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.repository.FinanceReposito
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import ir.ramin00542.boxmaking.feature.finance.domain.model.invoiceProfit
 
 class ObserveFinanceDataUseCase @Inject constructor(
     private val repository: FinanceRepository,

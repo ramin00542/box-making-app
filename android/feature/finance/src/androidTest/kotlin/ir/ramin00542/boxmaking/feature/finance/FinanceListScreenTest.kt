@@ -25,6 +25,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import ir.ramin00542.boxmaking.feature.finance.domain.model.categoryShares
+import ir.ramin00542.boxmaking.feature.finance.domain.model.customerProfits
+import ir.ramin00542.boxmaking.feature.finance.domain.model.invoiceProfits
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthlyGoalProgress
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthlyPoints
 
 class FinanceListScreenTest {
 

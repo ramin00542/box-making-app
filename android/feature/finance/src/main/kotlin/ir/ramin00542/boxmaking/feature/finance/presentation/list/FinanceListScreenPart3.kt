@@ -136,6 +136,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
 import kotlin.math.abs
 import kotlin.math.max
+import ir.ramin00542.boxmaking.feature.finance.domain.model.reportInsight
 
 /**
  * کشویی کوچک فیلتر مثل نمونه داشبورد: قرص تخت با برچسب و پیکان پایین؛

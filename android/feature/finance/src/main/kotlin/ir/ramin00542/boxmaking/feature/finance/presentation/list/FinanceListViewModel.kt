@@ -35,6 +35,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ir.ramin00542.boxmaking.feature.finance.domain.model.categoryShares
+import ir.ramin00542.boxmaking.feature.finance.domain.model.customerProfits
+import ir.ramin00542.boxmaking.feature.finance.domain.model.goalProgress
+import ir.ramin00542.boxmaking.feature.finance.domain.model.invoiceProfits
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthlyGoalProgress
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthlyPoints
+import ir.ramin00542.boxmaking.feature.finance.domain.model.outstandingInvoices
+import ir.ramin00542.boxmaking.feature.finance.domain.model.recurringDues
+import ir.ramin00542.boxmaking.feature.finance.domain.model.templateProfits
+import ir.ramin00542.boxmaking.feature.finance.domain.model.upcomingChecks
+import ir.ramin00542.boxmaking.feature.finance.domain.model.upcomingPayments
 
 /** فیلترهای فهرست خرج‌ها؛ خالی یعنی همه. */
 data class FinanceFilters(

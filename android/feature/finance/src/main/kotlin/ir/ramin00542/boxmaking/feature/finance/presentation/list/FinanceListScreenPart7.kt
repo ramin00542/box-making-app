@@ -136,6 +136,9 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPayment
 import ir.ramin00542.boxmaking.feature.finance.domain.model.UpcomingPaymentKind
 import kotlin.math.abs
 import kotlin.math.max
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelIndex
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelOptions
+import ir.ramin00542.boxmaking.feature.finance.domain.model.monthWheelOptionsForSelection
 
 /**
  * چرخ ماه شمسی گزارش: ماه‌ها در یک ردیف افقی قوسی حرکت می‌کنند، ماه

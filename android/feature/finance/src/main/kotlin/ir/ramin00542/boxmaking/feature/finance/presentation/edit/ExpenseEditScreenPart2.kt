@@ -99,6 +99,7 @@ import ir.ramin00542.boxmaking.feature.finance.domain.model.ExpensePaymentType
 import ir.ramin00542.boxmaking.feature.finance.domain.model.buildBladeCategoryDetail
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceCalculator
 import ir.ramin00542.boxmaking.feature.finance.domain.model.FinanceLinkOption
+import ir.ramin00542.boxmaking.feature.finance.domain.model.frequentExpenseCategories
 
 @Composable
 fun ExpenseEditScreen(
