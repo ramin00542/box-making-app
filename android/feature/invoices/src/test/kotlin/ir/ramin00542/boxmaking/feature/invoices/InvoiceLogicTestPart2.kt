@@ -182,7 +182,7 @@ class FakeInvoiceRepositoryPart2 {
         }
 }
 
-class InvoiceLogicTest {
+class InvoiceLogicTestPart2 {
 
     private val items = listOf(
         InvoiceItem(description = "جعبه درب‌دار", quantity = 1000, unitPrice = 8500),
@@ -261,7 +261,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `record payment passes type and check details to repository`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart2()
         val invoice = invoiceWith().copy(
             id = 5,
             status = InvoiceStatus.ISSUED,
@@ -296,7 +296,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `mark paid validates check details and passes type`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart2()
         val invalid = MarkInvoicePaidUseCase(repository)(
             id = 5,
             type = PaymentType.CHECK,
@@ -321,7 +321,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `issue revert and delivery status delegate to repository`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart2()
         assertTrue(IssueInvoiceUseCase(repository)(5, issuedAt = 7_000))
         assertEquals(5L, repository.issuedId)
         assertTrue(RevertInvoiceToProformaUseCase(repository)(5))
@@ -349,7 +349,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `save computes totals and partial status`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart2()
         val result = SaveInvoiceUseCase(repository)(
             Invoice(
                 number = "1001",
@@ -368,7 +368,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `save stores surcharge amount from percent`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart2()
         val result = SaveInvoiceUseCase(repository)(
             invoiceWith(
                 surchargeBasisPoints = 750,

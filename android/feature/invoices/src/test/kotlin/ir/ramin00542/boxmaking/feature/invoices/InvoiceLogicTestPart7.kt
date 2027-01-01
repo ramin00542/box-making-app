@@ -182,7 +182,7 @@ class FakeInvoiceRepositoryPart7 {
         }
 }
 
-class InvoiceLogicTest {
+class InvoiceLogicTestPart7 {
 
     private val items = listOf(
         InvoiceItem(description = "جعبه درب‌دار", quantity = 1000, unitPrice = 8500),
@@ -321,7 +321,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `record overpayment and reject credit as ordinary payment`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart7()
         val invoice = creditInvoice(
             id = 5,
             total = 100_000,
@@ -350,7 +350,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `apply customer credit validates available and remaining`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart7()
         repository.creditSummary = CustomerCreditSummary(
             customerId = 7,
             availableCredit = 40_000,

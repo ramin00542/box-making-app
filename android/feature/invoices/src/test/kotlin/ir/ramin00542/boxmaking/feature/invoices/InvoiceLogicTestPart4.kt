@@ -182,7 +182,7 @@ class FakeInvoiceRepositoryPart4 {
         }
 }
 
-class InvoiceLogicTest {
+class InvoiceLogicTestPart4 {
 
     private val items = listOf(
         InvoiceItem(description = "جعبه درب‌دار", quantity = 1000, unitPrice = 8500),

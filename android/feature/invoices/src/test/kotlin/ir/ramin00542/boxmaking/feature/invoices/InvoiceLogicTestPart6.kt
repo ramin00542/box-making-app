@@ -182,7 +182,7 @@ class FakeInvoiceRepositoryPart6 {
         }
 }
 
-class InvoiceLogicTest {
+class InvoiceLogicTestPart6 {
 
     private val items = listOf(
         InvoiceItem(description = "جعبه درب‌دار", quantity = 1000, unitPrice = 8500),
@@ -351,7 +351,7 @@ class InvoiceLogicTest {
 
     @Test
     fun `save stores multiple extra charges and their sum`() = runTest {
-        val repository = FakeInvoiceRepository()
+        val repository = FakeInvoiceRepositoryPart6()
         val result = SaveInvoiceUseCase(repository)(
             Invoice(
                 number = "1001",
