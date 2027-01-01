@@ -24,7 +24,8 @@ Kotlin و Jetpack Compose و Room و Hilt و Coroutines و Gradle چندماژو
 - معماری و ماژول‌های اندروید: [`docs/ANDROID.md`](docs/ANDROID.md)
 - نقشه ساخت: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - فیلدهای قالب، مشتری و فاکتور: [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md)
-- طراحی و هویت ظاهری: [`docs/DESIGN.md`](docs/DESIGN.md)
+- مشخصات عددی و الزام‌آور طراحی: [`DESIGN.md`](DESIGN.md) (قبل از هر تغییر رابط خوانده و بعد از تغییر با آن چک شود)
+- تاریخچه طراحی و هویت ظاهری: [`docs/DESIGN.md`](docs/DESIGN.md)
 - گزارش کارهای انجام‌شده: [`docs/WORKLOG.md`](docs/WORKLOG.md)
 
 ## ساخت APK
