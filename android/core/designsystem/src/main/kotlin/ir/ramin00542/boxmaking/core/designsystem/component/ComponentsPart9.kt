@@ -1,7 +1,5 @@
 package ir.ramin00542.boxmaking.core.designsystem.component
 
-import android.icu.text.DateFormat
-import android.icu.util.ULocale
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState

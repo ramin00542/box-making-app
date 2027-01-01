@@ -1,7 +1,5 @@
 package ir.ramin00542.boxmaking.core.designsystem.component
 
-import android.icu.text.DateFormat
-import android.icu.util.ULocale
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -118,28 +116,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.ramin00542.boxmaking.core.common.CurrencyUnit
+import ir.ramin00542.boxmaking.core.common.JalaliCalendar
+import ir.ramin00542.boxmaking.core.common.toPersianDigits
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopColors
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopMotion
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSizes
 import ir.ramin00542.boxmaking.core.designsystem.theme.WorkshopSpacing
 import ir.ramin00542.boxmaking.core.common.toCompactMoneyText
-import java.util.Date
+import java.util.Calendar
 import kotlinx.coroutines.launch
 
-/** نمایش تاریخ شمسی از میلی‌ثانیه epoch، مثل `faDate` نسخه وب. */
-internal val persianDateFormat: DateFormat by lazy {
-    DateFormat.getDateInstance(
-        DateFormat.MEDIUM,
-        ULocale("fa_IR@calendar=persian"),
-    )
-}
-
+/**
+ * نمایش تاریخ شمسی از میلی‌ثانیه epoch، مثل «۱۰ دی ۱۴۰۵».
+ * با تقویم شمسی خالص خود برنامه ساخته می‌شود تا در تست واحد روی JVM
+ * هم کار کند و به android.icu وابسته نباشد.
+ */
 fun formatPersianDate(millis: Long?): String {
     if (millis == null) return "—"
-    // DateFormat نخ‌امن نیست؛ نمونه مشترک با قفل استفاده می‌شود.
-    return synchronized(persianDateFormat) {
-        persianDateFormat.format(Date(millis))
-    }
+    val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+    val jalali = JalaliCalendar.fromGregorian(
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH) + 1,
+        calendar.get(Calendar.DAY_OF_MONTH),
+    )
+    return "${jalali.day} ${jalali.monthName} ${jalali.year}"
+        .toPersianDigits()
 }
 
 /** پس‌زمینه کاملاً ساده و بدون تزئین؛ در تم تیره مشکی خالص مثل عکس مرجع. */
